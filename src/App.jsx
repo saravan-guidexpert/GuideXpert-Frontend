@@ -38,6 +38,17 @@ import AssessmentForm5 from './pages/AssessmentForm5';
 import AssessmentFormCounsellorTest from './pages/AssessmentFormCounsellorTest';
 import AssessmentLayout from './components/Layout/AssessmentLayout';
 import AdminLayout from './components/Admin/AdminLayout';
+const UgcLoginPage = lazy(() => import('./pages/ugc/workspace/UgcLoginPage'));
+const UgcWorkspaceLayout = lazy(() => import('./pages/ugc/workspace/UgcWorkspaceLayout'));
+const UgcLegacyRedirect = lazy(() => import('./pages/ugc/workspace/UgcLegacyRedirect'));
+const UgcOverviewPage = lazy(() => import('./pages/ugc/analytics/OverviewPage'));
+const UgcCreatorsPage = lazy(() => import('./pages/ugc/UgcCreatorsPage'));
+const UgcCreatorAnalyticsPage = lazy(() => import('./pages/ugc/analytics/CreatorPage'));
+const UgcAccountAnalyticsPage = lazy(() => import('./pages/ugc/analytics/AccountPage'));
+const UgcContentAnalyticsPage = lazy(() => import('./pages/ugc/analytics/ContentPage'));
+const UgcContentLibraryPage = lazy(() => import('./pages/ugc/workspace/ContentLibraryPage'));
+const UgcPlatformPage = lazy(() => import('./pages/ugc/workspace/PlatformPage'));
+const UgcPendingPages = lazy(() => import('./pages/ugc/workspace/PendingPages'));
 import Overview from './pages/admin/Overview';
 import ConsultanciesPage from './pages/admin/crm/ConsultanciesPage';
 import ConsultancyProfilePage from './pages/admin/crm/ConsultancyProfilePage';
@@ -283,7 +294,10 @@ function SessionExpiryRedirects() {
   useEffect(() => {
     const offAdmin = onAdminUnauthorized(() => {
       adminLogout();
-      if (!location.pathname.startsWith('/admin/login')) {
+      if (location.pathname.startsWith('/ugc/admin') && !location.pathname.startsWith('/ugc/admin/login')) {
+        const next = encodeURIComponent(`${location.pathname}${location.search || ''}`);
+        navigate(`/ugc/admin/login?next=${next}`, { replace: true });
+      } else if (!location.pathname.startsWith('/admin/login')) {
         navigate('/admin/login', { replace: true });
       }
     });
@@ -647,6 +661,25 @@ function App() {
             <Route path="intelligence" element={<CrmWorkspaceIntelligencePage />} />
           </Route>
           <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/ugc/admin/login" element={<Suspense fallback={null}><UgcLoginPage /></Suspense>} />
+          <Route path="/ugc/admin" element={<Suspense fallback={null}><UgcWorkspaceLayout /></Suspense>}>
+            <Route index element={<Suspense fallback={null}><UgcOverviewPage /></Suspense>} />
+            <Route path="creators" element={<Suspense fallback={null}><UgcCreatorsPage /></Suspense>} />
+            <Route path="creators/:creatorId" element={<Suspense fallback={null}><UgcCreatorAnalyticsPage /></Suspense>} />
+            <Route path="instagram" element={<Suspense fallback={null}><UgcPlatformPage platform="instagram" /></Suspense>} />
+            <Route path="youtube" element={<Suspense fallback={null}><UgcPlatformPage platform="youtube" /></Suspense>} />
+            <Route path="accounts/:accountId" element={<Suspense fallback={null}><UgcAccountAnalyticsPage /></Suspense>} />
+            <Route path="content" element={<Suspense fallback={null}><UgcContentLibraryPage /></Suspense>} />
+            <Route path="content/:contentId" element={<Suspense fallback={null}><UgcContentAnalyticsPage /></Suspense>} />
+            <Route path="genres" element={<Suspense fallback={null}><UgcPendingPages page="genres" /></Suspense>} />
+            <Route path="comparisons" element={<Suspense fallback={null}><UgcPendingPages page="comparisons" /></Suspense>} />
+            <Route path="sync" element={<Suspense fallback={null}><UgcPendingPages page="sync" /></Suspense>} />
+            <Route path="reports" element={<Suspense fallback={null}><UgcPendingPages page="reports" /></Suspense>} />
+            <Route path="settings" element={<Suspense fallback={null}><UgcPendingPages page="settings" /></Suspense>} />
+            <Route path="*" element={<Suspense fallback={null}><UgcPendingPages page="missing" /></Suspense>} />
+          </Route>
+          <Route path="/ugc-admin" element={<Suspense fallback={null}><UgcLegacyRedirect /></Suspense>} />
+          <Route path="/ugc-admin/*" element={<Suspense fallback={null}><UgcLegacyRedirect /></Suspense>} />
           <Route
             path="/admin"
             element={

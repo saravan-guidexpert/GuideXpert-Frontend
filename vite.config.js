@@ -34,7 +34,11 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     server: {
+      host: 'localhost',
+      port: 5173,
       proxy: {
+        // Local read-only UGC preview. Other /api calls stay on the normal proxy.
+        '/api/admin/ugc': { target: 'http://127.0.0.1:5099', changeOrigin: true, secure: false },
         // CRM sign-in uses the local API so the dev account is not created on production.
         '/api/crm-auth': { target: localApi, changeOrigin: true, secure: false },
         '/api/crm': { target: localApi, changeOrigin: true, secure: false },
