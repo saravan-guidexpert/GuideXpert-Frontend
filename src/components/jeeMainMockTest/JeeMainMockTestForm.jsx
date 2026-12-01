@@ -5,6 +5,7 @@ import { FormInput, FormSelect, FormTextarea, NeoField } from '../oneOnOneSessio
 import {
   CURRENT_STUDYING_OPTIONS,
   INITIAL_JEE_MAIN_MOCK_TEST_FORM,
+  requiresInterMarks,
 } from '../../constants/jeeMainMockTestForm';
 import { saveJeeMainMockTestSection1, saveJeeMainMockTestSection2 } from '../../utils/api';
 import { getApiBaseUrl } from '../../utils/apiBaseUrl';
@@ -219,7 +220,9 @@ export default function JeeMainMockTestForm({ scrollContainerRef = null }) {
     const result = await saveJeeMainMockTestSection2({
       leadId,
       whatsappNumber: form.whatsappNumber.replace(/\D/g, ''),
+      email: form.email.trim(),
       currentStudying: form.currentStudying,
+      interMarks: requiresInterMarks(form.currentStudying) ? form.interMarks.trim() : '',
       collegeName: form.collegeName.trim(),
       location: form.location.trim(),
       remarks: form.remarks.trim(),
@@ -344,18 +347,57 @@ export default function JeeMainMockTestForm({ scrollContainerRef = null }) {
               />
             </NeoField>
 
+            <NeoField label="Email" error={errors.email} required>
+              <FormInput
+                id="jee-main-email"
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+                value={form.email}
+                onChange={(e) => setField('email', e.target.value)}
+                error={errors.email}
+                placeholder="name@email.com"
+              />
+            </NeoField>
+
             <NeoField label="Current studying" error={errors.currentStudying} required>
               <FormSelect
                 id="jee-main-current-studying"
                 name="currentStudying"
                 required
                 value={form.currentStudying}
-                onChange={(e) => setField('currentStudying', e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    currentStudying: value,
+                    interMarks: requiresInterMarks(value) ? prev.interMarks : '',
+                  }));
+                  setErrors((prev) => ({ ...prev, currentStudying: '', interMarks: '' }));
+                }}
                 error={errors.currentStudying}
                 options={CURRENT_STUDYING_OPTIONS}
                 placeholder="Select current studying"
               />
             </NeoField>
+
+            {requiresInterMarks(form.currentStudying) ? (
+              <NeoField label="Inter marks" error={errors.interMarks} required>
+                <FormInput
+                  id="jee-main-inter-marks"
+                  name="interMarks"
+                  inputMode="decimal"
+                  required
+                  value={form.interMarks}
+                  onChange={(e) => setField('interMarks', e.target.value)}
+                  error={errors.interMarks}
+                  placeholder="Percentage or marks, from 1 to 1000"
+                />
+              </NeoField>
+            ) : null}
 
             <NeoField label="College Name" error={errors.collegeName} required>
               <FormInput

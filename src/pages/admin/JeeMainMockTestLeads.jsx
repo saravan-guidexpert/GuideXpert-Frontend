@@ -9,6 +9,7 @@ import {
   FiCopy,
   FiInbox,
   FiSearch,
+  FiUser,
   FiUsers,
 } from 'react-icons/fi';
 import CopyToSheetsModal from '../../components/Admin/CopyToSheetsModal';
@@ -152,7 +153,9 @@ const COPY_FIELDS = [
   { key: 'studentName', label: 'Student name' },
   { key: 'mobileNumber', label: 'Mobile number' },
   { key: 'whatsappNumber', label: 'WhatsApp number' },
+  { key: 'email', label: 'Email' },
   { key: 'currentStudying', label: 'Current studying' },
+  { key: 'interMarks', label: 'Inter marks' },
   { key: 'collegeName', label: 'College name' },
   { key: 'location', label: 'Location (City/Town)' },
   { key: 'remarks', label: 'Remarks' },
@@ -417,7 +420,7 @@ export default function JeeMainMockTestLeads() {
     setCopyModalOpen(true);
   };
 
-  const kpis = summary?.kpis || { total: 0, completed: 0, incomplete: 0, today: 0 };
+  const kpis = summary?.kpis || { total: 0, unique: 0, completed: 0, incomplete: 0, today: 0 };
   const todayKey = summary?.calendar?.today || istTodayKey();
   const completionRate = kpis.total ? Math.round((kpis.completed / kpis.total) * 100) : 0;
   const studyingRows = summary?.byStudying || CURRENT_STUDYING_OPTIONS.map((label) => ({ label, count: 0 }));
@@ -428,7 +431,7 @@ export default function JeeMainMockTestLeads() {
         JEE Main mock test registrations, kept separate from Mock Test and 1-on-1 counselling. Times are India time.
       </p>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <KpiCard
           label="Registrations"
           value={summary ? kpis.total : '—'}
@@ -436,6 +439,15 @@ export default function JeeMainMockTestLeads() {
           active={!filters.status}
           onClick={() => handleFilterChange('status', '')}
           icon={FiUsers}
+          tone="navy"
+        />
+        <KpiCard
+          label="Unique registrations"
+          value={summary ? kpis.unique : '—'}
+          hint="Distinct mobile numbers"
+          active={false}
+          onClick={() => handleFilterChange('status', '')}
+          icon={FiUser}
           tone="navy"
         />
         <KpiCard
@@ -720,7 +732,7 @@ export default function JeeMainMockTestLeads() {
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50/80 text-left">
-                  {['Started', 'Status', 'Influencer', 'Student', 'Mobile', 'WhatsApp', 'Studying', 'College', 'Location', 'Remarks'].map((heading) => (
+                  {['Started', 'Status', 'Influencer', 'Student', 'Mobile', 'WhatsApp', 'Email', 'Studying', 'Inter marks', 'College', 'Location', 'Remarks'].map((heading) => (
                     <th key={heading} className="whitespace-nowrap px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">
                       {heading}
                     </th>
@@ -751,6 +763,7 @@ export default function JeeMainMockTestLeads() {
                       <td className="whitespace-nowrap px-4 py-3.5 font-medium text-gray-950">{row.studentName || <EmptyMark />}</td>
                       <td className="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums tracking-tight text-gray-800">{row.mobileNumber || <EmptyMark />}</td>
                       <td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-gray-600">{row.whatsappNumber || <EmptyMark />}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-gray-700">{row.email || <EmptyMark />}</td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-gray-700">
                         {row.currentStudying ? (
                           <span className="inline-flex rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-700">
@@ -759,6 +772,9 @@ export default function JeeMainMockTestLeads() {
                         ) : (
                           <EmptyMark />
                         )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-gray-700">
+                        {row.interMarks == null || row.interMarks === '' ? <EmptyMark /> : row.interMarks}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-gray-700">{row.collegeName || <EmptyMark />}</td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-gray-600">{row.location || <EmptyMark />}</td>

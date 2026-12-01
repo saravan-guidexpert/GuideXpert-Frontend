@@ -1,5 +1,7 @@
 import { INDIAN_MOBILE_REGEX } from '../constants/oneOnOneCounselingForm';
-import { CURRENT_STUDYING_OPTIONS } from '../constants/jeeMainMockTestForm';
+import { CURRENT_STUDYING_OPTIONS, requiresInterMarks } from '../constants/jeeMainMockTestForm';
+
+const EMAIL_PATTERN = /^[a-zA-Z0-9](?:[a-zA-Z0-9._%+-]{0,62}[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/;
 
 export function validateStudentName(value) {
   const text = typeof value === 'string' ? value.trim() : '';
@@ -19,6 +21,25 @@ export function validateIndianMobile(value, label) {
 export function validateCurrentStudying(value) {
   if (!value) return 'Current studying is required';
   if (!CURRENT_STUDYING_OPTIONS.includes(value)) return 'Select a current studying option';
+  return '';
+}
+
+export function validateEmailAddress(value) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text) return 'Email is required';
+  if (text.length > 254 || text.includes('..') || !EMAIL_PATTERN.test(text)) return 'Enter a valid email address';
+  const tld = text.split('@')[1]?.split('.').pop() || '';
+  if (!/^[a-zA-Z]{2,}$/.test(tld)) return 'Enter a valid email address';
+  return '';
+}
+
+export function validateInterMarks(value, currentStudying) {
+  if (!requiresInterMarks(currentStudying)) return '';
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text) return 'Inter marks are required';
+  if (!/^\d{1,4}(\.\d{1,2})?$/.test(text)) return 'Enter inter marks as a number from 1 to 1000';
+  const marks = Number(text);
+  if (!Number.isFinite(marks) || marks <= 0 || marks > 1000) return 'Enter inter marks as a number from 1 to 1000';
   return '';
 }
 
@@ -49,7 +70,9 @@ export function validateJeeMainMockTestStep(form, step) {
   }
   return {
     whatsappNumber: validateIndianMobile(form.whatsappNumber, 'WhatsApp number'),
+    email: validateEmailAddress(form.email),
     currentStudying: validateCurrentStudying(form.currentStudying),
+    interMarks: validateInterMarks(form.interMarks, form.currentStudying),
     collegeName: validateRequiredText(form.collegeName, 'College name', 150),
     location: validateRequiredText(form.location, 'Location', 120),
     remarks: validateRemarks(form.remarks),
