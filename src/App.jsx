@@ -49,6 +49,9 @@ const UgcContentAnalyticsPage = lazy(() => import('./pages/ugc/analytics/Content
 const UgcContentLibraryPage = lazy(() => import('./pages/ugc/workspace/ContentLibraryPage'));
 const UgcPlatformPage = lazy(() => import('./pages/ugc/workspace/PlatformPage'));
 const UgcPendingPages = lazy(() => import('./pages/ugc/workspace/PendingPages'));
+const UgcComparisonPage = lazy(() => import('./pages/ugc/analytics/ComparisonPage'));
+const UgcOperationsPages = lazy(() => import('./pages/ugc/workspace/OperationsPages'));
+const UgcDeletionPage = lazy(() => import('./pages/ugc/workspace/DeletionPage'));
 import Overview from './pages/admin/Overview';
 import ConsultanciesPage from './pages/admin/crm/ConsultanciesPage';
 import ConsultancyProfilePage from './pages/admin/crm/ConsultancyProfilePage';
@@ -672,10 +675,11 @@ function App() {
             <Route path="content" element={<Suspense fallback={null}><UgcContentLibraryPage /></Suspense>} />
             <Route path="content/:contentId" element={<Suspense fallback={null}><UgcContentAnalyticsPage /></Suspense>} />
             <Route path="genres" element={<Suspense fallback={null}><UgcPendingPages page="genres" /></Suspense>} />
-            <Route path="comparisons" element={<Suspense fallback={null}><UgcPendingPages page="comparisons" /></Suspense>} />
-            <Route path="sync" element={<Suspense fallback={null}><UgcPendingPages page="sync" /></Suspense>} />
+            <Route path="comparisons" element={<Suspense fallback={null}><UgcComparisonPage /></Suspense>} />
+            <Route path="sync" element={<Suspense fallback={null}><UgcOperationsPages /></Suspense>} />
+            <Route path="deletion" element={<Suspense fallback={null}><UgcDeletionPage /></Suspense>} />
             <Route path="reports" element={<Suspense fallback={null}><UgcPendingPages page="reports" /></Suspense>} />
-            <Route path="settings" element={<Suspense fallback={null}><UgcPendingPages page="settings" /></Suspense>} />
+            <Route path="settings" element={<Suspense fallback={null}><UgcOperationsPages /></Suspense>} />
             <Route path="*" element={<Suspense fallback={null}><UgcPendingPages page="missing" /></Suspense>} />
           </Route>
           <Route path="/ugc-admin" element={<Suspense fallback={null}><UgcLegacyRedirect /></Suspense>} />

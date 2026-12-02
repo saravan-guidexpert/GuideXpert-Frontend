@@ -17,6 +17,19 @@ vi.mock('../../utils/adminApi', () => ({
   restoreUgcCreatorAccount: vi.fn(),
   listUgcAnalyticsCreators: vi.fn(async () => ({ success: true, data: { creators: [] } })),
   getUgcAnalyticsCreator: vi.fn(async () => ({ success: false })),
+  getUgcAnalyticsOverview: vi.fn(async () => ({
+    success: true,
+    data: {
+      overview: {
+        activeCreators: 1,
+        instagramAccounts: 1,
+        youtubeAccounts: 0,
+        verifiedAccounts: 0,
+        collectedContent: 0,
+      },
+    },
+  })),
+  getUgcOperationsOverview: vi.fn(async () => ({ success: true, data: { accounts: [] } })),
 }))
 
 import {
@@ -25,6 +38,7 @@ import {
   createUgcCreatorAccount,
   getUgcCreator,
   getUgcStatus,
+  listUgcAnalyticsCreators,
   listUgcCreators,
   restoreUgcCreator,
 } from '../../utils/adminApi'
@@ -109,7 +123,8 @@ describe('UGC creator management UI', () => {
     expect(await screen.findByText('Ada')).toBeInTheDocument()
     expect(screen.getByText('Studio')).toBeInTheDocument()
     expect(screen.getByText('Pending verification')).toBeInTheDocument()
-    expect(screen.queryByText(/followers/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Followers')).not.toBeInTheDocument()
+    expect(screen.queryByText('Subscribers')).not.toBeInTheDocument()
     expect(screen.queryByText(/genre distribution/i)).not.toBeInTheDocument()
 
     listUgcCreators.mockResolvedValueOnce({
@@ -117,14 +132,14 @@ describe('UGC creator management UI', () => {
       data: { creators: [], page: 1, limit: 20, total: 0 },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    expect(await screen.findByText('No creators match this view.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'No creators yet' })).toBeInTheDocument()
   })
 
   it('validates the add form and reports a partial account-link failure', async () => {
     getUgcStatus.mockResolvedValue(enabled)
     listUgcCreators.mockResolvedValue({ success: true, data: { creators: [], page: 1, limit: 20, total: 0 } })
     renderAt({ isSuperAdmin: false, sectionAccess: ['ugc'] })
-    fireEvent.click(await screen.findByRole('button', { name: 'Add creator' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Add creator' }))[0])
     fireEvent.click(screen.getByRole('button', { name: 'Save creator' }))
     expect(await screen.findByText('Display name is required.')).toBeInTheDocument()
     expect(createUgcCreator).not.toHaveBeenCalled()
@@ -166,5 +181,79 @@ describe('UGC creator management UI', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Restore creator' }))
     expect(await screen.findByRole('button', { name: 'Archive creator' })).toBeInTheDocument()
     expect(restoreUgcCreator).toHaveBeenCalledWith('creator-1')
+  })
+
+  it('keeps Instagram followers and YouTube subscribers separate', async () => {
+    getUgcStatus.mockResolvedValue(enabled)
+    listUgcCreators.mockResolvedValue({
+      success: true,
+      data: {
+        creators: [creator({
+          displayName: 'Validation creator',
+          organizationName: '',
+          accountCount: 2,
+          accounts: [
+            { id: 'ig-1', platform: 'instagram', handle: 'venkat', identityStatus: 'verified', status: 'active' },
+            { id: 'yt-1', platform: 'youtube', handle: 'adityamusic', identityStatus: 'pending_verification', status: 'active' },
+          ],
+        })],
+        page: 1,
+        limit: 20,
+        total: 1,
+      },
+    })
+    listUgcAnalyticsCreators.mockResolvedValue({
+      success: true,
+      data: {
+        creators: [{
+          creatorId: 'creator-1',
+          collected: { tracked: 5 },
+          accounts: [
+            {
+              accountId: 'ig-1',
+              platform: 'instagram',
+              followers: { value: 645, availability: 'present' },
+              subscribers: { value: null, availability: 'unsupported' },
+              providerReportedContentCount: { value: 10, availability: 'present' },
+              lastObservedAt: '2026-11-30T16:14:00.000Z',
+            },
+            {
+              accountId: 'yt-1',
+              platform: 'youtube',
+              followers: { value: null, availability: 'unsupported' },
+              subscribers: { value: 37100000, availability: 'present' },
+              providerReportedContentCount: { value: 34005, availability: 'present' },
+              lastObservedAt: '2026-11-30T15:55:00.000Z',
+            },
+          ],
+        }],
+      },
+    })
+    renderAt({ isSuperAdmin: false, sectionAccess: ['ugc'] })
+    expect(await screen.findByTitle('645 followers')).toHaveTextContent('645')
+    expect(screen.getByTitle('37,100,000 subscribers')).toHaveTextContent('37.1M')
+    expect(screen.getByText('Followers')).toBeInTheDocument()
+    expect(screen.getByText('Subscribers')).toBeInTheDocument()
+    expect(screen.getByText('Not assigned')).toBeInTheDocument()
+    expect(screen.getByText('venkat')).toBeInTheDocument()
+    expect(screen.getByText('adityamusic')).toBeInTheDocument()
+    expect(screen.getByText('1 verified · 1 pending')).toBeInTheDocument()
+    expect(screen.queryByText(/37,?100,?645|44,015 provider-reported/)).not.toBeInTheDocument()
+    expect(screen.queryByText('44,015 provider-reported')).not.toBeInTheDocument()
+  })
+
+  it('clears a status filter that has no matches', async () => {
+    getUgcStatus.mockResolvedValue(enabled)
+    listUgcCreators
+      .mockResolvedValueOnce({ success: true, data: { creators: [creator()], page: 1, limit: 20, total: 1 } })
+      .mockResolvedValueOnce({ success: true, data: { creators: [], page: 1, limit: 20, total: 0 } })
+      .mockResolvedValueOnce({ success: true, data: { creators: [creator()], page: 1, limit: 20, total: 1 } })
+    renderAt({ isSuperAdmin: false, sectionAccess: ['ugc'] })
+    expect(await screen.findByText('Ada')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'archived' } })
+    expect(await screen.findByRole('heading', { name: 'No matching creators' })).toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0])
+    expect(await screen.findByText('Ada')).toBeInTheDocument()
+    expect(listUgcCreators).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'active', page: 1 }))
   })
 })

@@ -83,6 +83,27 @@ export function DistributionChart({ title, rows, label }) {
   );
 }
 
+export function GroupedBars({ title, note, rows, series }) {
+  const data = rows || [];
+  if (data.length === 0 || data.every((row) => series.every((item) => row[item.key] == null))) {
+    return <ChartFrame title={title}><p className="text-sm text-slate-600">No comparable values for this chart.</p></ChartFrame>;
+  }
+  return (
+    <ChartFrame title={title} note={note}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data}>
+          <CartesianGrid stroke="#e2e8f0" />
+          <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={0} />
+          <YAxis domain={[0, 'dataMax']} tick={{ fontSize: 11 }} />
+          <Tooltip />
+          <Legend />
+          {series.map((item) => <Bar key={item.key} dataKey={item.key} name={item.name} fill={item.color} />)}
+        </BarChart>
+      </ResponsiveContainer>
+    </ChartFrame>
+  );
+}
+
 export function PerformanceBars({ items }) {
   const rows = (items || []).slice(0, 5).map((item) => ({
     label: item.platformContentId,

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { getUgcAnalyticsOverview } from '../../../utils/adminApi';
 import { formatNumber, formatTimestamp } from '../analytics/format';
 import { EmptyState } from '../analytics/ui';
-import { useUgcWorkspace } from './UgcWorkspaceLayout';
+import { useUgcWorkspace } from './ugcWorkspaceContext';
 
 const RESERVED = [
   'Genre distribution',
@@ -56,7 +56,7 @@ export default function PendingPages({ page }) {
     return (
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-semibold">Genre analytics is not available</h2>
-        <p className="mt-2 text-sm text-slate-600">AI classification has not been enabled. No genre has been assigned, and this page does not show estimated categories.</p>
+        <p className="mt-2 text-sm text-slate-600">AI classification has not been enabled. Content categorization is a derived use and stays unavailable until YouTube approves it. No genre has been assigned.</p>
         <ReservedList items={RESERVED} />
       </section>
     );

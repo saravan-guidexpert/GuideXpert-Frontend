@@ -13,20 +13,27 @@ vi.mock('../../../utils/adminApi', () => ({
   getUgcAnalyticsOverview: vi.fn(),
   listUgcAnalyticsCreators: vi.fn(),
   getUgcAnalyticsAccount: vi.fn(),
+  getUgcComparison: vi.fn(),
   listUgcContentLibrary: vi.fn(),
+  getUgcOperationsOverview: vi.fn(),
+  getUgcOperationsHistory: vi.fn(),
+  getUgcProviderReadiness: vi.fn(),
 }))
 vi.mock('../../../utils/api', () => ({
   sendOtp: vi.fn(),
   verifyOtp: vi.fn(),
 }))
+vi.mock('../../crm-app/RippleGrid', () => ({ default: () => null }))
 
-import { getUgcAnalyticsAccount, getUgcAnalyticsOverview, getUgcStatus, listUgcAnalyticsCreators, listUgcContentLibrary } from '../../../utils/adminApi'
+import { getUgcAnalyticsAccount, getUgcAnalyticsOverview, getUgcComparison, getUgcOperationsHistory, getUgcOperationsOverview, getUgcStatus, listUgcAnalyticsCreators, listUgcContentLibrary } from '../../../utils/adminApi'
+import ComparisonPage from '../analytics/ComparisonPage'
 import UgcWorkspaceLayout from './UgcWorkspaceLayout'
 import UgcLoginPage from './UgcLoginPage'
 import UgcLegacyRedirect from './UgcLegacyRedirect'
 import PlatformPage from './PlatformPage'
 import ContentLibraryPage from './ContentLibraryPage'
 import PendingPages from './PendingPages'
+import { SyncCenterPage } from './OperationsPages'
 
 const enabled = {
   success: true,
@@ -48,8 +55,8 @@ function renderWorkspace(path, page) {
             <Route path="youtube" element={<PlatformPage platform="youtube" />} />
             <Route path="content" element={<ContentLibraryPage />} />
             <Route path="genres" element={<PendingPages page="genres" />} />
-            <Route path="comparisons" element={<PendingPages page="comparisons" />} />
-            <Route path="sync" element={<PendingPages page="sync" />} />
+            <Route path="comparisons" element={<ComparisonPage />} />
+            <Route path="sync" element={<SyncCenterPage />} />
             <Route path="*" element={<PendingPages page="missing" />} />
           </Route>
           {page}
@@ -78,8 +85,8 @@ describe('UGC workspace shell', () => {
         </MemoryRouter>
       </AuthContext.Provider>
     )
-    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'ada' } })
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'ada' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     expect(await screen.findByRole('heading', { name: 'Content destination' })).toBeInTheDocument()
@@ -154,11 +161,16 @@ describe('UGC workspace shell', () => {
     expect(await screen.findByText('Besties')).toBeInTheDocument()
     expect(screen.getByText('68.50%')).toBeInTheDocument()
     cleanup()
+    listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
+    getUgcComparison.mockResolvedValue({ success: true, data: { subjects: [], pairs: [], insights: [], warnings: [], rankings: { overall: { status: 'unsupported', reason: 'No overall influencer ranking is calculated.' } }, genres: { availability: 'unavailable' }, aiInsights: { available: false, reason: 'unavailable' }, sharedContent: { contentIds: [] } } })
     renderWorkspace('/ugc/admin/comparisons')
-    expect(await screen.findByText('AI comparison is not available')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Compare influencers' })).toBeInTheDocument()
     cleanup()
+    getUgcOperationsOverview.mockResolvedValue({ success: true, data: { totals: { trackedAccounts: 0, awaitingVerification: 0, analyticsAvailable: 0, synchronizationRows: 0 }, accounts: [], historyNote: 'No operational synchronization history is stored.' } })
+    getUgcOperationsHistory.mockResolvedValue({ success: true, data: { history: [] } })
     renderWorkspace('/ugc/admin/sync')
-    expect(await screen.findByText(/Live synchronization is disabled/)).toBeInTheDocument()
+    expect(await screen.findByText(/The operations response did not include an execution status/)).toBeInTheDocument()
+    expect(screen.queryByText(/Account synchronization history is not exposed here/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /sync now/i })).not.toBeInTheDocument()
   })
 })

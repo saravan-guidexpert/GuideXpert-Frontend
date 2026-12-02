@@ -66,6 +66,31 @@
   color-scheme: dark;
 }
 
+.gx-login[data-accent="cherry"] {
+  --lime: #e60023;
+  --lime-hover: #c4001e;
+  --lime-press: #a30019;
+  --on-lime: #ffffff;
+  --stage: #160f12;
+  --ok: #8a2340;
+  --ok-line: #f0c3d0;
+  --ok-wash: #fdf4f7;
+  --ring: rgba(230, 0, 35, 0.18);
+}
+
+.gx-login[data-accent="cherry"][data-theme="dark"] {
+  --lime: #e60023;
+  --lime-hover: #ff1a3c;
+  --lime-press: #c4001e;
+  --on-lime: #ffffff;
+  --stage: #120c0e;
+  --ring: rgba(230, 0, 35, 0.28);
+}
+
+.gx-login[data-accent="cherry"] .gx-login-preview-card {
+  background: #241418;
+}
+
 .gx-login * {
   box-sizing: border-box;
   font-family: inherit;
@@ -118,8 +143,8 @@
   line-height: 1.1;
 }
 
-.gx-login-lockup span,
-.gx-login-brand span {
+.gx-login-lockup span:not(.gx-login-mark),
+.gx-login-brand span:not(.gx-login-mark) {
   display: block;
   margin-top: 2px;
   color: var(--stage-muted);
@@ -129,7 +154,7 @@
   text-transform: uppercase;
 }
 
-.gx-login-brand span { color: var(--muted); letter-spacing: 0.06em; }
+.gx-login-brand span:not(.gx-login-mark) { color: var(--muted); letter-spacing: 0.06em; }
 .gx-login-brand strong { font-size: 15px; }
 
 .gx-login-mark {
@@ -157,7 +182,7 @@
   display: inline-flex;
   margin: 0 0 16px;
   padding: 4px 10px;
-  border: 1px solid rgba(223, 255, 0, 0.45);
+  border: 1px solid color-mix(in srgb, var(--lime) 45%, transparent);
   border-radius: 999px;
   color: var(--lime);
   font-size: 12px;
@@ -499,7 +524,7 @@
 .gx-login[data-theme="dark"] .gx-login-box { border-color: #555b66; }
 
 .gx-login-check input:checked + .gx-login-box {
-  border-color: #c6e400;
+  border-color: var(--lime);
   background: var(--lime);
 }
 
@@ -531,6 +556,13 @@
   min-height: 44px;
 }
 
+button.gx-login-recover {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 .gx-login-recover:hover,
 .gx-login-note a:hover { text-decoration: underline; }
 
@@ -560,8 +592,8 @@
 .gx-login-spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgba(22, 22, 22, 0.22);
-  border-top-color: #161616;
+  border: 2px solid color-mix(in srgb, var(--on-lime) 28%, transparent);
+  border-top-color: var(--on-lime);
   border-radius: 50%;
   animation: gx-login-spin 0.7s linear infinite;
 }

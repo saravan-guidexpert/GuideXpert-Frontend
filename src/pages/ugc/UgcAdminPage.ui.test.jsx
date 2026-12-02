@@ -85,7 +85,7 @@ describe('UGC admin shell', () => {
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
     listUgcContentLibrary.mockResolvedValue({ success: true, data: { content: { items: [] } } })
     renderAt({ isSuperAdmin: false, sectionAccess: ['ugc'] })
-    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Creator intelligence' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Creators' })).toBeInTheDocument()
     expect(await screen.findByText(/No tracked creators match this search/)).toBeInTheDocument()
     expect(screen.queryByText(/genre distribution/i)).not.toBeInTheDocument()

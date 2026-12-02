@@ -3,6 +3,12 @@ export function formatNumber(value) {
   return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(value);
 }
 
+export function formatCompactNumber(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  if (Math.abs(value) < 10000) return formatNumber(value);
+  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}
+
 export function formatPercent(value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 'Unavailable';
   const digits = value !== 0 && Math.abs(value) < 0.01 ? 6 : 2;

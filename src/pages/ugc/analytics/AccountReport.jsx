@@ -2,6 +2,7 @@ import { formatNumber, formatPercent, formatTimestamp, metricText } from './form
 import { DistributionChart, ObservationChart, PerformanceBars } from './charts';
 import { Kpi, QualityNotes } from './ui';
 import ContentTable from './ContentTable';
+import YouTubePolicyNotice from './YouTubePolicyNotice';
 
 function rateCard(title, engagement) {
   const mean = engagement?.meanOfIndividualRates;
@@ -32,7 +33,11 @@ export default function AccountReport({ report, section, timezone, contentItems,
       </div>
     );
   }
+  const pending = report.policy?.derivedAnalytics === 'approval_pending';
   if (section === 'growth') {
+    if (pending || report.growth?.status === 'withheld') {
+      return <p className="text-sm text-slate-600">Historical charts are unavailable until YouTube approves derived analytics.</p>;
+    }
     const accountGrowth = report.growth.account;
     const series = platform === 'youtube' ? accountGrowth.subscribers : accountGrowth.followers;
     const label = platform === 'youtube' ? 'Subscribers' : 'Followers';
@@ -44,6 +49,9 @@ export default function AccountReport({ report, section, timezone, contentItems,
     );
   }
   if (section === 'posting') {
+    if (pending || report.posting?.status === 'withheld') {
+      return <p className="text-sm text-slate-600">Posting analysis is unavailable until YouTube approves derived analytics.</p>;
+    }
     return (
       <div className="space-y-4">
         <p className="text-sm text-slate-600">
@@ -58,6 +66,7 @@ export default function AccountReport({ report, section, timezone, contentItems,
     );
   }
   if (section === 'engagement') {
+    if (pending) return <p className="text-sm text-slate-600">Engagement ratios are unavailable until YouTube approves derived analytics.</p>;
     return (
       <div className="grid gap-3 lg:grid-cols-2">
         {platform === 'instagram' ? rateCard('Follower-based engagement', report.engagement.followerBased) : null}
@@ -67,6 +76,7 @@ export default function AccountReport({ report, section, timezone, contentItems,
     );
   }
   if (section === 'formats') {
+    if (pending) return <p className="text-sm text-slate-600">Format shares and averages are unavailable until YouTube approves derived analytics.</p>;
     return (
       <div className="space-y-4">
         <p className="text-sm text-slate-600">Shorts classification unavailable. A format is not a genre.</p>
@@ -92,6 +102,7 @@ export default function AccountReport({ report, section, timezone, contentItems,
   }
   return (
     <div className="space-y-4">
+      {platform === 'youtube' ? <YouTubePolicyNotice policy={report.policy || report.youtubePolicy} /> : null}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {platform === 'instagram' ? (
           <>
@@ -108,20 +119,21 @@ export default function AccountReport({ report, section, timezone, contentItems,
             <Kpi label="Collected videos" value={formatNumber(collected.tracked)} detail="Collected sample" />
           </>
         )}
-        <Kpi label="Observed likes" value={formatNumber(report.performance.likes.sum)} detail={`Average ${formatNumber(report.performance.likes.average)}`} />
-        <Kpi label="Observed comments" value={formatNumber(report.performance.comments.sum)} detail={`Average ${formatNumber(report.performance.comments.average)}`} />
-        <Kpi label="Observed views" value={formatNumber(report.performance.views.sum)} detail={report.performance.views.contributingCount ? `Average ${formatNumber(report.performance.views.average)} from ${report.performance.views.contributingCount} items` : 'Partial coverage'} />
+        {pending ? null : <Kpi label="Observed likes" value={formatNumber(report.performance.likes.sum)} detail={`Average ${formatNumber(report.performance.likes.average)}`} />}
+        {pending ? null : <Kpi label="Observed comments" value={formatNumber(report.performance.comments.sum)} detail={`Average ${formatNumber(report.performance.comments.average)}`} />}
+        {pending ? null : <Kpi label="Observed views" value={formatNumber(report.performance.views.sum)} detail={report.performance.views.contributingCount ? `Average ${formatNumber(report.performance.views.average)} from ${report.performance.views.contributingCount} items` : 'Partial coverage'} />}
       </div>
+      {pending ? <p className="text-sm text-slate-600">Calculated averages, engagement ratios, and rankings stay hidden until YouTube approves them. The figures above are provider-reported counts.</p> : null}
       <div className="grid gap-3 lg:grid-cols-2">
-        {platform === 'instagram' ? rateCard('Follower-based engagement', report.engagement.followerBased) : null}
-        {rateCard('View-based engagement', report.engagement.viewBased)}
-        {platform === 'youtube' ? rateCard('Subscriber-based interaction', report.engagement.subscriberBased) : null}
+        {!pending && platform === 'instagram' ? rateCard('Follower-based engagement', report.engagement.followerBased) : null}
+        {!pending ? rateCard('View-based engagement', report.engagement.viewBased) : null}
+        {!pending && platform === 'youtube' ? rateCard('Subscriber-based interaction', report.engagement.subscriberBased) : null}
       </div>
       {report.engagement.denominatorAlignment?.aligned === false ? (
         <p className="text-sm text-slate-600">The account observation time does not match the content observation time.</p>
       ) : null}
       <QualityNotes report={report} />
-      <PerformanceBars items={report.performance.topPerforming.items} />
+      {pending ? null : <PerformanceBars items={report.performance.topPerforming.items} />}
     </div>
   );
 }

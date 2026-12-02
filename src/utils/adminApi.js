@@ -23,10 +23,7 @@ async function adminRequest(endpoint, options = {}, token = getStoredToken()) {
     'Content-Type': 'application/json; charset=utf-8',
     ...options.headers,
   };
-  if (
-    import.meta.env.VITE_UGC_PREVIEW === '1' ||
-    (import.meta.env.DEV && String(endpoint || '').startsWith('/ugc'))
-  ) {
+  if (import.meta.env.DEV && String(endpoint || '').startsWith('/ugc')) {
     headers['x-ugc-preview'] = 'local';
   }
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -201,6 +198,55 @@ export const listUgcAnalyticsContent = async (accountId, params, token = getStor
 
 export const getUgcAnalyticsContent = async (contentId, params, token = getStoredToken(), options = {}) => {
   return adminRequest(`/ugc/analytics/content/${encodeURIComponent(contentId)}${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcOperationsOverview = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/operations/overview${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcOperationsHistory = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/operations/history${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcProviderReadiness = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/operations/providers', readOptions(options), token);
+};
+
+export const postUgcOperation = async (accountId, action, body, token = getStoredToken()) => {
+  return adminRequest(`/ugc/operations/accounts/${encodeURIComponent(accountId)}/${action}`, {
+    method: 'POST',
+    body: JSON.stringify(body || {}),
+  }, token);
+};
+
+export const getUgcOperationProgress = async (requestKey, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/operations/requests/${encodeURIComponent(requestKey)}`, readOptions(options), token);
+};
+
+export const getUgcCompliance = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/compliance', readOptions(options), token);
+};
+
+export const listUgcDeletionRequests = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/deletion-requests', readOptions(options), token);
+};
+
+export const createUgcDeletionRequest = async (payload, token = getStoredToken()) => {
+  return adminRequest('/ugc/deletion-requests', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  }, token);
+};
+
+export const processUgcDeletionRequest = async (requestKey, token = getStoredToken()) => {
+  return adminRequest(`/ugc/deletion-requests/${encodeURIComponent(requestKey)}/process`, {
+    method: 'POST',
+    body: '{}',
+  }, token);
+};
+
+export const getUgcComparison = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/comparisons${ugcQuery(params)}`, readOptions(options), token);
 };
 
 export const listUgcContentLibrary = async (params, token = getStoredToken(), options = {}) => {

@@ -5,7 +5,8 @@ import { formatNumber, formatPercent, metricText } from '../analytics/format';
 import { useUgcFilters } from '../analytics/filters';
 import { EmptyState, ErrorState, Kpi, LoadingState } from '../analytics/ui';
 import AccountReport from '../analytics/AccountReport';
-import { useUgcWorkspace } from './UgcWorkspaceLayout';
+import YouTubePolicyNotice from '../analytics/YouTubePolicyNotice';
+import { useUgcWorkspace } from './ugcWorkspaceContext';
 
 export default function PlatformPage({ platform }) {
   const workspace = useUgcWorkspace();
@@ -71,6 +72,7 @@ export default function PlatformPage({ platform }) {
 
   return (
     <div className="space-y-6">
+      {platform === 'youtube' ? <YouTubePolicyNotice policy={report?.policy || report?.youtubePolicy || directory?.youtubePolicy} /> : null}
       <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
         <table className="min-w-[720px] w-full text-left text-sm">
           <thead className="text-xs uppercase text-slate-500">

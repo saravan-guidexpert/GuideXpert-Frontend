@@ -3,7 +3,7 @@ import { listUgcContentLibrary } from '../../../utils/adminApi';
 import { useUgcFilters } from '../analytics/filters';
 import { ErrorState, FilterBar, LoadingState } from '../analytics/ui';
 import ContentTable from '../analytics/ContentTable';
-import { useUgcWorkspace } from './UgcWorkspaceLayout';
+import { useUgcWorkspace } from './ugcWorkspaceContext';
 
 export default function ContentLibraryPage() {
   const workspace = useUgcWorkspace();
