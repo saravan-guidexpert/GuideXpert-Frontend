@@ -13,7 +13,6 @@ import { getUgcAnalyticsOverview, listUgcAnalyticsCreators, listUgcContentLibrar
 import { formatCompactNumber, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
 import { useUgcFilters } from './filters';
 import { EmptyState, ErrorState } from './ui';
-import YouTubePolicyNotice from './YouTubePolicyNotice';
 import { useUgcWorkspace } from '../workspace/ugcWorkspaceContext';
 
 function libraryPayload(response) {
@@ -171,7 +170,6 @@ export default function UgcOverviewPage() {
   const { filters, update, search } = useUgcFilters();
   const [draft, setDraft] = useState(filters.q);
   const [overview, setOverview] = useState(null);
-  const [youtubePolicy, setYoutubePolicy] = useState(null);
   const [directory, setDirectory] = useState(null);
   const [recent, setRecent] = useState([]);
   const [instagram, setInstagram] = useState({ items: [], total: null });
@@ -211,7 +209,6 @@ export default function UgcOverviewPage() {
       } else {
         setError('');
         setOverview(summary.data.overview);
-        setYoutubePolicy(summary.data.youtubePolicy || null);
         setDirectory(creators.data);
         setRecent(libraryPayload(recentResult).items);
         setInstagram(libraryPayload(instagramResult));
@@ -254,7 +251,6 @@ export default function UgcOverviewPage() {
         </div>
         <Link className="ugc-btn" to="/ugc/admin/creators">View creators <LuArrowUpRight size={14} aria-hidden="true" /></Link>
       </header>
-      <YouTubePolicyNotice policy={youtubePolicy} />
 
       <section className="ugc-strip" aria-label="Primary metrics">
         <Metric icon={LuUsers} label="Active creators" value={formatNumber(overview.activeCreators)} detail="With an active record" hint="Creators with an active record." />

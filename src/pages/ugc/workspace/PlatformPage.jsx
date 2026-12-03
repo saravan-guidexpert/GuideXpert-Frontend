@@ -3,7 +3,6 @@ import { getUgcAnalyticsAccount, listUgcAnalyticsCreators } from '../../../utils
 import { useUgcFilters } from '../analytics/filters';
 import InstagramDashboard from './InstagramDashboard';
 import YouTubeDashboard from './YouTubeDashboard';
-import YouTubePolicyNotice from '../analytics/YouTubePolicyNotice';
 import { useUgcWorkspace } from './ugcWorkspaceContext';
 
 export default function PlatformPage({ platform }) {
@@ -88,10 +87,5 @@ export default function PlatformPage({ platform }) {
 
   const scoped = filters.ownership !== 'associated'
     || Boolean(filters.format || filters.publishedFrom || filters.publishedTo || filters.observedAt);
-  return (
-    <div className="space-y-4">
-      <YouTubePolicyNotice policy={report?.policy || report?.youtubePolicy || directory?.youtubePolicy} />
-      <YouTubeDashboard {...shared} scoped={scoped} />
-    </div>
-  );
+  return <YouTubeDashboard {...shared} scoped={scoped} />;
 }
