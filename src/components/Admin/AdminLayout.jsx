@@ -45,6 +45,7 @@ const navItems = [
   { to: '/admin/counsellor-occupations', label: 'Counsellors occupations', icon: FiBriefcase, sectionKey: 'counsellor-occupations', sidebarPlacement: 'counsellors' },
   { to: '/admin/counsellor-support-requests', label: 'Counsellor Support', icon: FiMessageSquare, sectionKey: 'training-feedback', sidebarPlacement: 'counsellors' },
   { to: '/admin/influencer-tracking', label: 'Influencer / UTM Tracking', icon: FiLink, sectionKey: 'influencer-tracking', sidebarPlacement: 'counsellors' },
+  { to: '/ugc/admin', label: 'UGC Analytics', icon: FiBarChart2, sectionKey: 'ugc', sidebarPlacement: 'both' },
   { to: '/admin/poster-downloads', label: 'Poster downloads', icon: FiImage, sectionKey: 'poster-downloads', sidebarPlacement: 'counsellors' },
   { to: '/admin/posters', label: 'Poster automation', icon: FiLayers, sectionKey: 'poster-automation', sidebarPlacement: 'counsellors' },
   { to: '/admin/pro-posters', label: "PRO's poster automation", icon: FiLayers, sectionKey: 'pro-poster-automation', sidebarPlacement: 'counsellors' },

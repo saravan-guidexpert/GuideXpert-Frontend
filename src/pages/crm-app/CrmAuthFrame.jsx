@@ -35,8 +35,24 @@ export function CrmAuthAlert({ tone = 'error', children }) {
   );
 }
 
-export default function CrmAuthFrame({ title, lede, children, variant = 'staff' }) {
+export default function CrmAuthFrame({
+  title,
+  lede,
+  children,
+  variant = 'staff',
+  brand,
+  stageLabel,
+  headline,
+  stageCopy,
+  accent,
+}) {
   const admin = variant === 'admin';
+  const brandLabel = brand || (admin ? 'Super Admin' : 'CRM');
+  const asideLabel = stageLabel || (admin ? 'GuideXpert Super Admin' : 'GuideXpert CRM');
+  const display = headline || (admin ? 'Staff access, in one place.' : 'Admissions relationships, managed better.');
+  const copy = stageCopy || (admin
+    ? 'Review presence, assignments, and activity for the CRM team.'
+    : 'Manage consultancies, student referrals, and follow-ups in one workspace.');
   const [theme, setTheme] = useState(readCrmTheme);
 
   useEffect(() => {
@@ -45,8 +61,8 @@ export default function CrmAuthFrame({ title, lede, children, variant = 'staff' 
   }, [theme]);
 
   return (
-    <div className={`gx-login${admin ? ' is-admin' : ''}`} data-theme={theme}>
-      <aside className="gx-login-stage" aria-label={admin ? 'GuideXpert Super Admin' : 'GuideXpert CRM'}>
+    <div className={`gx-login${admin ? ' is-admin' : ''}`} data-theme={theme} data-accent={accent || undefined}>
+      <aside className="gx-login-stage" aria-label={asideLabel}>
         <RippleGrid
           className="gx-login-ripple"
           color="#ffffff"
@@ -63,15 +79,11 @@ export default function CrmAuthFrame({ title, lede, children, variant = 'staff' 
           mouseInteraction
           clickRipple
         />
-        <BrandLockup label={admin ? 'Super Admin' : 'CRM'} />
+        <BrandLockup label={brandLabel} />
         <div className="gx-login-stage-body">
           {admin ? <p className="gx-login-kicker">Restricted workspace</p> : null}
-          <p className="gx-login-display">{admin ? 'Staff access, in one place.' : 'Admissions relationships, managed better.'}</p>
-          <p className="gx-login-stage-copy">
-            {admin
-              ? 'Review presence, assignments, and activity for the CRM team.'
-              : 'Manage consultancies, student referrals, and follow-ups in one workspace.'}
-          </p>
+          <p className="gx-login-display">{display}</p>
+          <p className="gx-login-stage-copy">{copy}</p>
         </div>
         <div className="gx-login-preview" aria-hidden="true">
           <div className="gx-login-preview-back" />
@@ -93,7 +105,7 @@ export default function CrmAuthFrame({ title, lede, children, variant = 'staff' 
       <main className="gx-login-panel">
         <div className="gx-login-form">
           <div className="gx-login-top">
-            <BrandLockup compact label={admin ? 'Super Admin' : 'CRM'} />
+            <BrandLockup compact label={brandLabel} />
             <button
               type="button"
               className="gx-theme"

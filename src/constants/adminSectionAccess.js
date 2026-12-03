@@ -49,6 +49,7 @@ export const ADMIN_SECTION_OPTIONS = [
   { sectionKey: 'answer-studio', label: 'AI Answer Studio' },
   { sectionKey: 'quora-reddit-system-prompt', label: 'Quora and Reddit system prompt' },
   { sectionKey: 'support-email', label: 'Support email' },
+  { sectionKey: 'ugc', label: 'UGC Analytics' },
 ];
 
 export const ADMIN_SECTION_KEYS = ADMIN_SECTION_OPTIONS.map((o) => o.sectionKey);
@@ -108,7 +109,7 @@ export const ADMIN_SECTION_GROUPS = [
   {
     id: 'admin',
     label: 'Admin',
-    sectionKeys: ['settings', 'consultancy-crm-manager', 'crm-access-management', 'answer-studio', 'quora-reddit-system-prompt', 'support-email'],
+    sectionKeys: ['settings', 'consultancy-crm-manager', 'crm-access-management', 'answer-studio', 'quora-reddit-system-prompt', 'support-email', 'ugc'],
   },
 ];
 
