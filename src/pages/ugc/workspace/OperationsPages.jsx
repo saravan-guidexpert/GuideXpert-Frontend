@@ -202,8 +202,12 @@ const ACCESS_LABELS = {
   synchronization_permission_missing: 'Synchronization permission missing',
   authorization_expired: 'Authorization expired',
   authorization_missing: 'Authorization required',
+  manual_authorization_missing: 'Manual authorization required',
+  manual_authorization_expired: 'Manual authorization expired',
   youtube_restricted: 'YouTube execution restricted',
   identity_verified: 'Identity already verified',
+  recurring_active: 'Recurring authorization (scheduler only)',
+  recurring_missing: 'Recurring authorization missing',
 };
 
 function collectionFact(account) {
