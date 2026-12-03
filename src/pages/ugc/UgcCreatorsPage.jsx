@@ -28,6 +28,7 @@ import {
   updateUgcCreatorAccount,
 } from '../../utils/adminApi';
 import { formatCompactNumber, formatNumber, formatTimestamp } from './analytics/format';
+import InfluencerOnboarding from './InfluencerOnboarding';
 
 const DEFAULT_FILTERS = { q: '', status: 'active', platform: '' };
 const DIRECTORY_COLUMNS = [
@@ -436,6 +437,7 @@ function CreatorDetail({ creatorId, notice, onBack }) {
                   </button>
                 ))}
                 <Link className="ugc-btn" to={`/ugc/admin/sync?accountId=${account.id}`}>View synchronization history</Link>
+                <p>Automatic synchronization {operations.find((row) => row.accountId === account.id)?.schedule?.automatic === 'enabled' ? 'enabled' : operations.find((row) => row.accountId === account.id)?.schedule?.automatic === 'paused' ? 'paused' : 'inactive'}.</p>
                 {account.status === 'active' ? (
                   <button type="button" className="ugc-btn" onClick={() => changeAccount(account, archiveUgcCreatorAccount)}>Archive account</button>
                 ) : (
@@ -499,6 +501,7 @@ function Accounts({ creator, analytics, onOpen }) {
             <span className="ugc-sr">{platformName(account.platform)}</span>
             <span className="ugc-handle" title={handle || 'Handle unavailable'}>{handle || 'Handle unavailable'}</span>
             {account.status === 'archived' ? <em className="ugc-account-note">Archived</em> : null}
+            {account.onboardingStage && account.onboardingStage !== 'active' ? <em className="ugc-account-note">{account.onboardingStage.replaceAll('_', ' ')}</em> : null}
           </span>
         );
       })}
@@ -779,10 +782,16 @@ export default function UgcCreatorsPage() {
             <p className="ugc-eyebrow">Creator management</p>
             <h1>Creators</h1>
             <p>Manage your creator network, connected social accounts, and observed performance.</p>
+            <p>Automatic synchronization is inactive until a recurring authorization is approved. A saved policy does not authorize expenditure.</p>
           </div>
-          <button type="button" className="ugc-btn is-primary" onClick={openCreate}>
-            <LuPlus size={15} aria-hidden="true" /> Add creator
-          </button>
+          <div className="ugc-onboard-actions">
+            <button type="button" className="ugc-btn is-primary" onClick={() => setMode('onboard')}>
+              <LuPlus size={15} aria-hidden="true" /> Add influencer
+            </button>
+            <button type="button" className="ugc-btn" onClick={openCreate}>
+              <LuPlus size={15} aria-hidden="true" /> Add creator
+            </button>
+          </div>
         </header>
       ) : null}
 
@@ -796,6 +805,7 @@ export default function UgcCreatorsPage() {
         </section>
       ) : null}
 
+      {mode === 'onboard' ? <InfluencerOnboarding onClose={() => { setMode('list'); requestDirectory(page, applied); }} /> : null}
       {mode === 'create' ? (
         <CreatorForm
           onCancel={() => setMode('list')}

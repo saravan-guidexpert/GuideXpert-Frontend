@@ -94,6 +94,10 @@ function readableTitle(value) {
 }
 
 function contentLabel(item, timezone) {
+  const aiTitle = item.classification?.availability === 'present' ? item.classification.contentTitle : null;
+  if (typeof aiTitle === 'string' && aiTitle.trim()) {
+    return { label: aiTitle.trim(), source: aiTitle, ai: true };
+  }
   const stored = textValue(item.title) || textValue(item.caption);
   const full = readableTitle(stored);
   const words = full.split(/\s+/).filter(Boolean);
@@ -106,6 +110,11 @@ function contentLabel(item, timezone) {
   if (format && date) return { label: `${format} · ${date}`, source: stored };
   if (format) return { label: format, source: stored };
   return { label: 'Untitled content', source: stored };
+}
+
+function genreChip(item) {
+  if (!item.classification || item.classification.availability !== 'present') return null;
+  return item.classification.primaryGenre || item.classification.status || null;
 }
 
 function metricState(metric) {
@@ -165,7 +174,7 @@ function editorialCount(value) {
 }
 
 function filtersModified(filters, draft) {
-  return Boolean(draft || filters.q || filters.platform || filters.creator || filters.account || filters.format || filters.publishedFrom || filters.publishedTo || filters.observedAt || (filters.ownership && filters.ownership !== 'associated') || (filters.sort && filters.sort !== 'likes') || (filters.timezone && filters.timezone !== 'Asia/Kolkata'));
+  return Boolean(draft || filters.q || filters.platform || filters.creator || filters.account || filters.format || filters.publishedFrom || filters.publishedTo || filters.observedAt || (filters.ownership && filters.ownership !== 'associated') || (filters.sort && filters.sort !== 'likes') || (filters.timezone && filters.timezone !== 'Asia/Kolkata') || filters.primaryGenre || filters.secondaryGenre || filters.topic || filters.language || filters.classificationStatus || filters.reviewStatus);
 }
 
 function advancedCount(filters) {
@@ -175,6 +184,12 @@ function advancedCount(filters) {
   if (filters.format) count += 1;
   if (filters.observedAt) count += 1;
   if (filters.timezone && filters.timezone !== 'Asia/Kolkata') count += 1;
+  if (filters.primaryGenre) count += 1;
+  if (filters.secondaryGenre) count += 1;
+  if (filters.topic) count += 1;
+  if (filters.language) count += 1;
+  if (filters.classificationStatus) count += 1;
+  if (filters.reviewStatus) count += 1;
   return count;
 }
 
@@ -426,6 +441,12 @@ function Command({ filters, draft, creators, advanced, onDraft, onChange, onRese
   if (filters.publishedFrom || filters.publishedTo) chips.push({ id: 'published', label: `${filters.publishedFrom || 'Start'} – ${filters.publishedTo || 'Now'}`, clear: { publishedFrom: '', publishedTo: '' } });
   if (filters.observedAt) chips.push({ id: 'cutoff', label: `Cutoff ${filters.observedAt}`, clear: { observedAt: '' } });
   if (filters.timezone && filters.timezone !== 'Asia/Kolkata') chips.push({ id: 'timezone', label: filters.timezone, clear: { timezone: 'Asia/Kolkata' } });
+  if (filters.primaryGenre) chips.push({ id: 'primaryGenre', label: `Genre ${filters.primaryGenre}`, clear: { primaryGenre: '' } });
+  if (filters.secondaryGenre) chips.push({ id: 'secondaryGenre', label: `Secondary ${filters.secondaryGenre}`, clear: { secondaryGenre: '' } });
+  if (filters.topic) chips.push({ id: 'topic', label: `Topic ${filters.topic}`, clear: { topic: '' } });
+  if (filters.language) chips.push({ id: 'language', label: `Language ${filters.language}`, clear: { language: '' } });
+  if (filters.classificationStatus) chips.push({ id: 'classificationStatus', label: `Status ${filters.classificationStatus}`, clear: { classificationStatus: '' } });
+  if (filters.reviewStatus) chips.push({ id: 'reviewStatus', label: `Review ${filters.reviewStatus}`, clear: { reviewStatus: '' } });
   if (draft || filters.q) chips.push({ id: 'q', label: `Search ${draft || filters.q}`, clearSearch: true });
 
   useEffect(() => {
@@ -588,7 +609,44 @@ function Advanced({ id, filters, creators, onChange, onClose, onReset }) {
         Timezone
         <input aria-label="Timezone" value={filters.timezone} onChange={(event) => onChange({ timezone: event.target.value })} />
       </label>
-      <p>Timezone · {filters.timezone || 'Asia/Kolkata'}. The cutoff limits which observation is used. It is not a publication date.</p>
+      <label>
+        Primary genre
+        <input aria-label="Primary genre" value={filters.primaryGenre || ''} onChange={(event) => onChange({ primaryGenre: event.target.value })} />
+      </label>
+      <label>
+        Secondary genre
+        <input aria-label="Secondary genre" value={filters.secondaryGenre || ''} onChange={(event) => onChange({ secondaryGenre: event.target.value })} />
+      </label>
+      <label>
+        Topic
+        <input aria-label="Topic" value={filters.topic || ''} onChange={(event) => onChange({ topic: event.target.value })} />
+      </label>
+      <label>
+        Language
+        <input aria-label="Language" value={filters.language || ''} onChange={(event) => onChange({ language: event.target.value })} />
+      </label>
+      <label>
+        Classification status
+        <select aria-label="Classification status" value={filters.classificationStatus || ''} onChange={(event) => onChange({ classificationStatus: event.target.value })}>
+          <option value="">Any status</option>
+          <option value="classified">classified</option>
+          <option value="insufficient_evidence">insufficient_evidence</option>
+          <option value="review_required">review_required</option>
+          <option value="not_classified">not_classified</option>
+        </select>
+      </label>
+      <label>
+        Human review status
+        <select aria-label="Human review status" value={filters.reviewStatus || ''} onChange={(event) => onChange({ reviewStatus: event.target.value })}>
+          <option value="">Any review</option>
+          <option value="unreviewed">unreviewed</option>
+          <option value="approved">approved</option>
+          <option value="corrected">corrected</option>
+          <option value="rejected">rejected</option>
+          <option value="insufficient">insufficient</option>
+        </select>
+      </label>
+      <p>Timezone · {filters.timezone || 'Asia/Kolkata'}. The cutoff limits which observation is used. It is not a publication date. Classification filters use stored intelligence only.</p>
       <div className="ugc-lib-pop-actions">
         <button type="button" onClick={onReset}>Reset</button>
         <button type="button" className="is-primary" onClick={onClose}>Done</button>
@@ -741,7 +799,11 @@ function StreamRow({ item, timezone, selected, onOpen }) {
       <RowThumb item={item} />
       <span className="ugc-x-copy">
         <span className="ugc-x-title" title={presentation.label}>{presentation.label}</span>
-        <span className="ugc-x-meta">{rowMeta(item, timezone)}</span>
+        <span className="ugc-x-meta">
+          {rowMeta(item, timezone)}
+          {genreChip(item) ? ` · ${genreChip(item)}` : ''}
+          {item.classification?.status ? ` · ${item.classification.status}` : ''}
+        </span>
       </span>
       <span className="ugc-x-num"><MetricValue metric={item.likes} compact /></span>
       <span className="ugc-x-num"><MetricValue metric={item.views} compact /></span>
@@ -806,6 +868,17 @@ function Inspector({ item, timezone, onClose }) {
         </header>
         <FormatStrip item={item} />
         <h2>{presentation.label}</h2>
+        {presentation.ai ? <p className="ugc-x-quiet">AI title from stored classification.</p> : null}
+        {item.classification?.availability === 'present' ? (
+          <p className="ugc-x-quiet" aria-label="Classification chips">
+            Genre {item.classification.primaryGenre || 'unavailable'}
+            {item.classification.detailedGenre ? ` · ${item.classification.detailedGenre}` : ''}
+            {item.classification.status ? ` · ${item.classification.status}` : ''}
+            {item.classification.reviewStatus ? ` · review ${item.classification.reviewStatus}` : ''}
+          </p>
+        ) : (
+          <p className="ugc-x-quiet">Not classified.</p>
+        )}
         <p className="ugc-x-identity">
           {item.creator?.id ? <Link to={`/ugc/admin/creators/${item.creator.id}`}>{creatorName}</Link> : <span>{creatorName}</span>}
           {handle ? <span>@{String(handle).replace(/^@/, '')}</span> : null}
@@ -1197,7 +1270,7 @@ function Row({ item, columns, timezone, onOpen }) {
   const engagement = engagementView(item);
   const permalink = item.permalink?.availability === 'present' ? safeUrl(item.permalink.value) : '';
   const [open, setOpen] = useState(false);
-  const meta = [platformName(item.platform), formatLabel(item.format)].filter(Boolean);
+  const meta = [platformName(item.platform), formatLabel(item.format), genreChip(item), item.classification?.status].filter(Boolean);
   return (
     <tr>
       <th scope="row">

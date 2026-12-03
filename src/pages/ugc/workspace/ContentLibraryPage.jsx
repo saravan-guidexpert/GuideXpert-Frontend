@@ -17,6 +17,12 @@ function libraryKey(filters) {
     sort: filters.sort,
     page: filters.page,
     timezone: filters.timezone,
+    primaryGenre: filters.primaryGenre,
+    secondaryGenre: filters.secondaryGenre,
+    topic: filters.topic,
+    language: filters.language,
+    classificationStatus: filters.classificationStatus,
+    reviewStatus: filters.reviewStatus,
   });
 }
 
@@ -40,6 +46,12 @@ export default function ContentLibraryPage() {
       q: filters.q || undefined,
       creatorId: filters.creator || undefined,
       accountId: filters.account || undefined,
+      primaryGenre: filters.primaryGenre || undefined,
+      secondaryGenre: filters.secondaryGenre || undefined,
+      topic: filters.topic || undefined,
+      language: filters.language || undefined,
+      classificationStatus: filters.classificationStatus || undefined,
+      reviewStatus: filters.reviewStatus || undefined,
     }, { includePage: true }), undefined, { signal: controller.signal }).then((response) => {
       if (controller.signal.aborted || response?.aborted) return;
       setSnapshot({ key, response });
@@ -75,6 +87,12 @@ export default function ContentLibraryPage() {
       observedAt: '',
       sort: '',
       timezone: '',
+      primaryGenre: '',
+      secondaryGenre: '',
+      topic: '',
+      language: '',
+      classificationStatus: '',
+      reviewStatus: '',
     });
   }
 

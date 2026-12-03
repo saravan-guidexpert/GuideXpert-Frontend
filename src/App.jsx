@@ -43,12 +43,14 @@ const UgcWorkspaceLayout = lazy(() => import('./pages/ugc/workspace/UgcWorkspace
 const UgcLegacyRedirect = lazy(() => import('./pages/ugc/workspace/UgcLegacyRedirect'));
 const UgcOverviewPage = lazy(() => import('./pages/ugc/analytics/OverviewPage'));
 const UgcCreatorsPage = lazy(() => import('./pages/ugc/UgcCreatorsPage'));
+const UgcInfluencersPage = lazy(() => import('./pages/ugc/InfluencerManagement'));
 const UgcCreatorAnalyticsPage = lazy(() => import('./pages/ugc/analytics/CreatorPage'));
 const UgcAccountAnalyticsPage = lazy(() => import('./pages/ugc/analytics/AccountPage'));
 const UgcContentAnalyticsPage = lazy(() => import('./pages/ugc/analytics/ContentPage'));
 const UgcContentLibraryPage = lazy(() => import('./pages/ugc/workspace/ContentLibraryPage'));
 const UgcPlatformPage = lazy(() => import('./pages/ugc/workspace/PlatformPage'));
 const UgcPendingPages = lazy(() => import('./pages/ugc/workspace/PendingPages'));
+const UgcGenreWorkspace = lazy(() => import('./pages/ugc/analytics/GenreWorkspace'));
 const UgcComparisonPage = lazy(() => import('./pages/ugc/analytics/ComparisonPage'));
 const UgcOperationsPages = lazy(() => import('./pages/ugc/workspace/OperationsPages'));
 const UgcDeletionPage = lazy(() => import('./pages/ugc/workspace/DeletionPage'));
@@ -667,6 +669,7 @@ function App() {
           <Route path="/ugc/admin/login" element={<Suspense fallback={null}><UgcLoginPage /></Suspense>} />
           <Route path="/ugc/admin" element={<Suspense fallback={null}><UgcWorkspaceLayout /></Suspense>}>
             <Route index element={<Suspense fallback={null}><UgcOverviewPage /></Suspense>} />
+            <Route path="influencers" element={<Suspense fallback={null}><UgcInfluencersPage /></Suspense>} />
             <Route path="creators" element={<Suspense fallback={null}><UgcCreatorsPage /></Suspense>} />
             <Route path="creators/:creatorId" element={<Suspense fallback={null}><UgcCreatorAnalyticsPage /></Suspense>} />
             <Route path="instagram" element={<Suspense fallback={null}><UgcPlatformPage platform="instagram" /></Suspense>} />
@@ -674,7 +677,8 @@ function App() {
             <Route path="accounts/:accountId" element={<Suspense fallback={null}><UgcAccountAnalyticsPage /></Suspense>} />
             <Route path="content" element={<Suspense fallback={null}><UgcContentLibraryPage /></Suspense>} />
             <Route path="content/:contentId" element={<Suspense fallback={null}><UgcContentAnalyticsPage /></Suspense>} />
-            <Route path="genres" element={<Suspense fallback={null}><UgcPendingPages page="genres" /></Suspense>} />
+            <Route path="genres" element={<Suspense fallback={null}><UgcGenreWorkspace /></Suspense>} />
+            <Route path="genres/review" element={<Suspense fallback={null}><UgcGenreWorkspace /></Suspense>} />
             <Route path="comparisons" element={<Suspense fallback={null}><UgcComparisonPage /></Suspense>} />
             <Route path="sync" element={<Suspense fallback={null}><UgcOperationsPages /></Suspense>} />
             <Route path="deletion" element={<Suspense fallback={null}><UgcDeletionPage /></Suspense>} />

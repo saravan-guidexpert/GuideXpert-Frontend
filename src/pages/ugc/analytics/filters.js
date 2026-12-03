@@ -14,6 +14,12 @@ const KEYS = {
   creator: 'creator',
   timezone: 'tz',
   section: 'section',
+  primaryGenre: 'primaryGenre',
+  secondaryGenre: 'secondaryGenre',
+  topic: 'topic',
+  language: 'language',
+  classificationStatus: 'classificationStatus',
+  reviewStatus: 'reviewStatus',
 };
 
 export function useUgcFilters() {
@@ -32,6 +38,12 @@ export function useUgcFilters() {
     creator: params.get('creator') || '',
     timezone: params.get('tz') || 'Asia/Kolkata',
     section: params.get('section') || 'overview',
+    primaryGenre: params.get('primaryGenre') || '',
+    secondaryGenre: params.get('secondaryGenre') || '',
+    topic: params.get('topic') || '',
+    language: params.get('language') || '',
+    classificationStatus: params.get('classificationStatus') || '',
+    reviewStatus: params.get('reviewStatus') || '',
   };
 
   function update(patch) {

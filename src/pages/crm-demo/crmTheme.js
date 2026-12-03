@@ -35,7 +35,8 @@ function fallbackReveal(next, apply) {
 }
 
 export function revealTheme(next, origin, apply) {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce || revealing || typeof document.startViewTransition !== 'function') {
     fallbackReveal(next, apply);
     return;

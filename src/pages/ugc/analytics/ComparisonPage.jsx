@@ -1,98 +1,45 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { getUgcComparison, listUgcAnalyticsCreators } from '../../../utils/adminApi';
-import { formatNumber, formatPercent, formatTimestamp, textValue } from './format';
-import { GroupedBars, DistributionChart } from './charts';
-import { ErrorState } from './ui';
-import YouTubePolicyNotice from './YouTubePolicyNotice';
-
-const FILTER_KEYS = ['platform', 'ownership', 'format', 'from', 'to', 'cutoff', 'tz'];
-
-function engagementText(value) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Unavailable';
-  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 }).format(value)}%`;
-}
-
-function metricText(metric, percent) {
-  if (!metric) return 'Unavailable';
-  if (metric.status === 'withheld') return 'Approval pending';
-  if (metric.status === 'unsupported') return 'Unsupported';
-  if (metric.status === 'missing') return 'Missing';
-  if (metric.status === 'insufficient_data') return 'Insufficient data';
-  if (metric.value == null) return metric.reason === 'multiple_accounts_are_not_combined' ? 'Not combined' : 'Unavailable';
-  return percent ? engagementText(metric.value) : formatNumber(metric.value);
-}
-
-function subjectToken(type, id) {
-  return `${type}:${id}`;
-}
-
-function parseSubjects(value) {
-  return String(value || '').split(',').map((item) => item.trim()).filter(Boolean);
-}
-
-function columnLabel(subject, account) {
-  const handle = textValue(account.handle);
-  const identity = handle ? (handle.startsWith('@') ? handle : `@${handle}`) : account.id;
-  const platform = account.platform === 'youtube' ? 'YouTube' : 'Instagram';
-  return [subject.creator.displayName, platform, identity].filter(Boolean).join(' · ');
-}
-
-function columnsOf(report) {
-  return (report?.subjects || []).flatMap((subject) => subject.accounts.map((account) => ({
-    key: `${subject.key}:${account.id}`,
-    subject: subject.key,
-    name: columnLabel(subject, account),
-    subjectName: subject.creator.displayName,
-    platform: account.platform,
-    account,
-    creatorId: subject.creator.id,
-  })));
-}
-
-const ROWS = [
-  ['Followers', 'followers'],
-  ['Following', 'following'],
-  ['Subscribers', 'subscribers'],
-  ['Provider-reported content', 'providerContentCount'],
-  ['Lifetime channel views', 'lifetimeViews'],
-  ['Collected content', 'collectedCount'],
-  ['Owned content', 'ownedCount'],
-  ['Collaborator-associated content', 'collaboratorCount'],
-  ['Total observed likes', 'likesTotal'],
-  ['Average likes', 'likesAverage'],
-  ['Median likes', 'likesMedian'],
-  ['Total observed comments', 'commentsTotal'],
-  ['Average comments', 'commentsAverage'],
-  ['Median comments', 'commentsMedian'],
-  ['Observed views', 'viewsTotal'],
-  ['Average views', 'viewsAverage'],
-  ['Median views', 'viewsMedian'],
-  ['Mean follower-based engagement', 'followerMeanEngagement', true],
-  ['Cumulative follower interaction ratio', 'followerAggregateEngagement', true],
-  ['Mean view-based engagement', 'viewMeanEngagement', true],
-  ['Aggregate view-based engagement', 'viewAggregateEngagement', true],
-  ['Mean subscriber-based interaction', 'subscriberMeanEngagement', true],
-  ['Aggregate subscriber-based interaction', 'subscriberAggregateEngagement', true],
-  ['Audience growth', 'followerGrowthAbsolute'],
-  ['Subscriber growth', 'subscriberGrowthAbsolute'],
-];
-
-function intervalText(metric) {
-  if (!metric || metric.status !== 'present' || typeof metric.value !== 'number') return metricText(metric);
-  const days = metric.value / 86400000;
-  return `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(days)} days`;
-}
-
-function statusLabel(status) {
-  return String(status || 'missing').replaceAll('_', ' ');
-}
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  getUgcComparison,
+  getUgcComparisonHistory,
+  getUgcComparisonHistoryItem,
+  getUgcGenreDiscovery,
+  listUgcAnalyticsCreators,
+  postUgcComparisonAi,
+  postUgcComparisonRefresh,
+} from '../../../utils/adminApi';
+import AiAnalysisWorkspace from './comparison/AiAnalysisWorkspace';
+import CampaignBriefWorkspace from './comparison/CampaignBriefWorkspace';
+import CampaignIntelligence from './comparison/CampaignIntelligence';
+import ComparisonHeader from './comparison/ComparisonHeader';
+import ComparisonMatrix from './comparison/ComparisonMatrix';
+import DiscoveryWorkspace from './comparison/DiscoveryWorkspace';
+import MethodologyDisclosure from './comparison/MethodologyDisclosure';
+import SavedReportsDrawer from './comparison/SavedReportsDrawer';
+import SubjectBrowser from './comparison/SubjectBrowser';
+import WorkspaceNav from './comparison/WorkspaceNav';
+import {
+  EMPTY_DISCOVERY,
+  EMPTY_REQUIREMENTS,
+  FILTER_KEYS,
+  MAX_SUBJECTS,
+} from './comparison/constants';
+import { parseSubjects } from './comparison/helpers';
+import './comparison/comparisonStudio.css';
 
 export default function ComparisonPage() {
   const [params, setParams] = useSearchParams();
   const subjectKey = params.get('subjects') || '';
   const subjects = parseSubjects(subjectKey);
-  const comparisonKey = ['subjects', 'platform', 'ownership', 'format', 'from', 'to', 'cutoff', 'tz'].map((key) => params.get(key) || '').join('|');
+  const comparisonKey = ['subjects', 'platform', 'ownership', 'format', 'from', 'to', 'cutoff', 'tz']
+    .map((key) => params.get(key) || '')
+    .join('|');
+
+  const [workspace, setWorkspace] = useState('compare');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [reportsOpen, setReportsOpen] = useState(false);
+  const [directoryPlatform, setDirectoryPlatform] = useState(() => params.get('platform') || '');
   const [draft, setDraft] = useState(() => ({
     platform: params.get('platform') || '',
     ownership: params.get('ownership') || 'associated',
@@ -108,6 +55,16 @@ export default function ComparisonPage() {
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [objective, setObjective] = useState('educational_campaigns');
+  const [requirements, setRequirements] = useState(EMPTY_REQUIREMENTS);
+  const [discoveryDraft, setDiscoveryDraft] = useState(EMPTY_DISCOVERY);
+  const [discovery, setDiscovery] = useState(null);
+  const [discovering, setDiscovering] = useState(false);
+  const [aiReport, setAiReport] = useState(null);
+  const [aiError, setAiError] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMeta, setAiMeta] = useState(null);
+  const [history, setHistory] = useState([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,7 +72,7 @@ export default function ComparisonPage() {
       setSearching(true);
       listUgcAnalyticsCreators({
         q: draft.q || undefined,
-        platform: draft.platform || undefined,
+        platform: directoryPlatform || undefined,
         pageSize: 8,
       }, undefined, { signal: controller.signal }).then((result) => {
         if (controller.signal.aborted) return;
@@ -130,28 +87,33 @@ export default function ComparisonPage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [draft.q, draft.platform]);
+  }, [draft.q, directoryPlatform]);
 
   useEffect(() => {
-    if (subjects.length < 2) {
-      setReport(null);
-      setError('');
-      setLoading(false);
-      return undefined;
-    }
+    if (subjects.length < 2) return undefined;
     const controller = new AbortController();
-    setLoading(true);
-    setError('');
+    const platform = params.get('platform') || undefined;
+    const ownership = params.get('ownership') || undefined;
+    const format = params.get('format') || undefined;
+    const publishedFrom = params.get('from') || undefined;
+    const publishedTo = params.get('to') || undefined;
+    const observedAt = params.get('cutoff') || undefined;
+    const timezoneParam = params.get('tz') || undefined;
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setLoading(true);
+      setError('');
+    });
     getUgcComparison({
       subjects: subjects.join(','),
-      platform: params.get('platform') || undefined,
-      ownership: params.get('ownership') || undefined,
-      format: params.get('format') || undefined,
-      publishedFrom: params.get('from') || undefined,
-      publishedTo: params.get('to') || undefined,
-      observedAt: params.get('cutoff') || undefined,
-      timezone: params.get('tz') || undefined,
-    }, undefined, { signal: controller.signal     }).then((result) => {
+      platform,
+      ownership,
+      format,
+      publishedFrom,
+      publishedTo,
+      observedAt,
+      timezone: timezoneParam,
+    }, undefined, { signal: controller.signal }).then((result) => {
       if (controller.signal.aborted || result.aborted) return;
       setLoading(false);
       if (!result.success) {
@@ -166,7 +128,18 @@ export default function ComparisonPage() {
       setError('The comparison could not be loaded.');
     });
     return () => controller.abort();
+    // comparisonKey encodes subjects + analytical filter params used above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional URL fingerprint dependency
   }, [comparisonKey, subjectKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getUgcComparisonHistory({ limit: 12 }, undefined, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted || result.aborted) return;
+      if (result.success) setHistory(result.data?.comparisons || result.comparisons || []);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [aiReport?.id]);
 
   function write(patch) {
     const next = new URLSearchParams(params);
@@ -177,8 +150,12 @@ export default function ComparisonPage() {
     setParams(next);
   }
 
-  function addSubject(token) {
-    if (subjects.includes(token) || subjects.length >= 5) return;
+  function toggleSubject(token) {
+    if (subjects.includes(token)) {
+      write({ subjects: subjects.filter((item) => item !== token).join(',') });
+      return;
+    }
+    if (subjects.length >= MAX_SUBJECTS) return;
     write({ subjects: [...subjects, token].join(',') });
   }
 
@@ -194,263 +171,247 @@ export default function ComparisonPage() {
       tz: draft.tz,
       q: draft.q,
     });
+    setFiltersOpen(false);
   }
 
-  const columns = useMemo(() => columnsOf(report), [report]);
+  function resetFilters() {
+    const nextDraft = {
+      platform: '',
+      ownership: 'associated',
+      format: '',
+      from: '',
+      to: '',
+      cutoff: '',
+      tz: 'Asia/Kolkata',
+      q: draft.q,
+    };
+    setDraft(nextDraft);
+    write(Object.fromEntries(FILTER_KEYS.map((key) => [key, key === 'ownership' ? '' : ''])));
+    setFiltersOpen(false);
+  }
+
+  function clearFilterKey(key) {
+    const nextDraft = { ...draft, [key]: key === 'ownership' ? 'associated' : key === 'tz' ? 'Asia/Kolkata' : '' };
+    setDraft(nextDraft);
+    write({ [key]: key === 'ownership' ? 'associated' : '' });
+  }
+
+  async function runDiscovery(event) {
+    event.preventDefault();
+    setDiscovering(true);
+    const result = await getUgcGenreDiscovery({
+      dominantGenre: discoveryDraft.dominantGenre || undefined,
+      secondaryGenre: discoveryDraft.secondaryGenre || undefined,
+      detailedGenre: discoveryDraft.detailedGenre || undefined,
+      topic: discoveryDraft.topic || undefined,
+      keyword: discoveryDraft.keyword || undefined,
+      language: discoveryDraft.language || undefined,
+      contentIntent: discoveryDraft.contentIntent || undefined,
+      contentFormat: discoveryDraft.contentFormat || undefined,
+      platform: discoveryDraft.platform || undefined,
+      followerMin: discoveryDraft.followerMin || undefined,
+      followerMax: discoveryDraft.followerMax || undefined,
+    });
+    setDiscovery(result);
+    setDiscovering(false);
+  }
+
+  async function generateAi() {
+    if (aiBusy || subjects.length < 2) return;
+    setAiBusy(true);
+    setAiError('');
+    setAiMeta(null);
+    const payload = {
+      subjects,
+      objective,
+      ownership: params.get('ownership') || undefined,
+      platform: params.get('platform') || undefined,
+      format: params.get('format') || undefined,
+      publishedFrom: params.get('from') || undefined,
+      publishedTo: params.get('to') || undefined,
+      observedAt: params.get('cutoff') || undefined,
+      timezone: params.get('tz') || undefined,
+      requirements: {
+        campaignDescription: requirements.campaignDescription || undefined,
+        desiredGenres: requirements.desiredGenres
+          ? requirements.desiredGenres.split(',').map((item) => item.trim()).filter(Boolean)
+          : undefined,
+        desiredTopics: requirements.desiredTopics
+          ? requirements.desiredTopics.split(',').map((item) => item.trim()).filter(Boolean)
+          : undefined,
+        desiredLanguage: requirements.desiredLanguage || undefined,
+        preferredFormat: requirements.preferredFormat || undefined,
+        targetPerformance: requirements.targetPerformance || undefined,
+        constraints: requirements.constraints
+          ? requirements.constraints.split(',').map((item) => item.trim()).filter(Boolean)
+          : undefined,
+        budget: requirements.budget || undefined,
+      },
+    };
+    const result = await postUgcComparisonAi(payload);
+    setAiBusy(false);
+    if (!result.success) {
+      setAiError(result.message || 'The AI comparison could not be generated.');
+      setWorkspace('ai');
+      return;
+    }
+    setAiReport(result.comparison || result.data?.comparison || null);
+    setAiMeta({
+      cached: result.cached === true || result.reusedExistingReport === true,
+      mayIncurAiExpenditure: result.mayIncurAiExpenditure === true,
+    });
+    setWorkspace('ai');
+  }
+
+  async function openHistory(id) {
+    setAiError('');
+    const result = await getUgcComparisonHistoryItem(id);
+    if (!result.success) {
+      setAiError(result.message || 'The saved comparison could not be opened.');
+      return;
+    }
+    setAiReport(result.comparison || result.data?.comparison || null);
+    setAiMeta({ cached: true, mayIncurAiExpenditure: false, fromHistory: true });
+    setReportsOpen(false);
+    setWorkspace('ai');
+  }
+
+  async function refreshHistory(id) {
+    if (aiBusy) return;
+    setAiBusy(true);
+    setAiError('');
+    const result = await postUgcComparisonRefresh(id);
+    setAiBusy(false);
+    if (!result.success) {
+      setAiError(result.message || 'Updated analysis was refused.');
+      return;
+    }
+    setAiReport(result.comparison || result.data?.comparison || null);
+    setAiMeta({
+      cached: result.cached === true,
+      mayIncurAiExpenditure: result.mayIncurAiExpenditure === true,
+      refreshed: true,
+    });
+    setReportsOpen(false);
+    setWorkspace('ai');
+  }
+
+  const timezone = params.get('tz') || draft.tz || 'Asia/Kolkata';
   const search = params.toString();
-  const chartRows = columns.map((column) => ({
-    label: column.name.split(' · ').slice(1).join(' ') || column.name,
-    likes: column.account.metrics.likesTotal.value,
-    comments: column.account.metrics.commentsTotal.value,
-    views: column.account.metrics.viewsTotal.value,
-  }));
+  const activeReport = subjects.length < 2 ? null : report;
+  const activeError = subjects.length < 2 ? '' : error;
+  const activeLoading = subjects.length >= 2 && loading;
+  const applied = {
+    platform: params.get('platform') || '',
+    ownership: params.get('ownership') || 'associated',
+    format: params.get('format') || '',
+    from: params.get('from') || '',
+    to: params.get('to') || '',
+    cutoff: params.get('cutoff') || '',
+    tz: params.get('tz') || 'Asia/Kolkata',
+  };
 
   return (
-    <div className="ugc-page ugc-compare">
-      <header className="ugc-compare-head">
-        <p className="ugc-kicker">Comparison</p>
-        <h1>Compare influencers</h1>
-        <p>Compare stored audience and content metrics. Calculated YouTube comparisons stay unavailable until derived analytics are approved. This page does not call a model.</p>
-      </header>
-      <YouTubePolicyNotice policy={report?.youtubePolicy} />
+    <div className="ugc-comparison">
+      <ComparisonHeader onOpenReports={() => setReportsOpen(true)} />
+      <WorkspaceNav active={workspace} onChange={setWorkspace} />
 
-      <form className="ugc-panel ugc-compare-filters" onSubmit={applyFilters}>
-        <label>Search
-          <input aria-label="Search by name or handle" value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} placeholder="Name or handle" />
-        </label>
-        <label>Platform
-          <select value={draft.platform} onChange={(event) => setDraft({ ...draft, platform: event.target.value })}>
-            <option value="">All</option>
-            <option value="instagram">Instagram</option>
-            <option value="youtube">YouTube</option>
-          </select>
-        </label>
-        <label>Ownership
-          <select value={draft.ownership} onChange={(event) => setDraft({ ...draft, ownership: event.target.value })}>
-            <option value="associated">Associated</option>
-            <option value="owned">Owned</option>
-            <option value="collaborator">Collaborator</option>
-          </select>
-        </label>
-        <label>Format
-          <select value={draft.format} onChange={(event) => setDraft({ ...draft, format: event.target.value })}>
-            <option value="">Any</option>
-            <option value="image">Image</option>
-            <option value="carousel">Carousel</option>
-            <option value="video">Video</option>
-            <option value="reel">Reel</option>
-          </select>
-        </label>
-        <label>From<input type="date" value={draft.from ? draft.from.slice(0, 10) : ''} onChange={(event) => setDraft({ ...draft, from: event.target.value ? `${event.target.value}T00:00:00.000Z` : '' })} /></label>
-        <label>To<input type="date" value={draft.to ? draft.to.slice(0, 10) : ''} onChange={(event) => setDraft({ ...draft, to: event.target.value ? `${event.target.value}T23:59:59.999Z` : '' })} /></label>
-        <label>Cutoff<input type="date" value={draft.cutoff ? draft.cutoff.slice(0, 10) : ''} onChange={(event) => setDraft({ ...draft, cutoff: event.target.value ? `${event.target.value}T23:59:59.999Z` : '' })} /></label>
-        <label>Timezone<input value={draft.tz} onChange={(event) => setDraft({ ...draft, tz: event.target.value })} /></label>
-        <div className="ugc-compare-actions">
-          <button className="ugc-btn" type="submit">Apply filters</button>
-          <button className="ugc-btn" type="button" onClick={() => { setDraft({ platform: '', ownership: 'associated', format: '', from: '', to: '', cutoff: '', tz: 'Asia/Kolkata', q: '' }); write(Object.fromEntries(FILTER_KEYS.map((key) => [key, '']))); }}>Reset</button>
-        </div>
-      </form>
-
-      <section className="ugc-panel" aria-label="Creator selection">
-        <div className="ugc-section-head"><h2>Select subjects</h2><p>{searching ? 'Searching stored creators.' : 'Choose two to five creators or accounts.'}</p></div>
-        <ul className="ugc-compare-results">
-          {directory.map((creator) => (
-            <li key={creator.creatorId}>
-              <div>
-                <strong>{creator.displayName}</strong>
-                <button type="button" className="ugc-btn" aria-label={`Add ${creator.displayName}`} disabled={subjects.includes(subjectToken('creator', creator.creatorId)) || subjects.length >= 5} onClick={() => addSubject(subjectToken('creator', creator.creatorId))}>Add creator</button>
-              </div>
-              <ul>
-                {(creator.accounts || []).map((account) => {
-                  const token = subjectToken('account', account.accountId);
-                  const audience = account.platform === 'youtube' ? account.subscribers : account.followers;
-                  return (
-                    <li key={account.accountId}>
-                      <span>{account.platform} · {textValue(account.handle) || account.accountId}</span>
-                      <span>{audience?.availability === 'present' ? formatNumber(audience.value) : 'Audience unavailable'}</span>
-                      <span>{formatTimestamp(account.lastObservedAt, draft.tz)}</span>
-                      <button type="button" className="ugc-btn" aria-label={`Add ${account.platform} ${textValue(account.handle) || account.accountId}`} disabled={subjects.includes(token) || subjects.length >= 5} onClick={() => addSubject(token)}>Add account</button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
-          ))}
-        </ul>
-        <div className="ugc-compare-selected" aria-live="polite">
-          {subjects.length === 0 ? <p>No subjects selected.</p> : subjects.map((token) => (
-            <button key={token} type="button" className="ugc-btn" onClick={() => write({ subjects: subjects.filter((item) => item !== token).join(',') })}>Remove {token}</button>
-          ))}
-          <button type="button" className="ugc-btn" onClick={() => write({ subjects: '' })} disabled={subjects.length === 0}>Clear selection</button>
-        </div>
-        {subjects.length < 2 ? <p>Select at least two subjects before a comparison is requested.</p> : null}
-      </section>
-
-      {import.meta.env.DEV && params.get('fixture') === 'layout' ? (
-        <section className="ugc-panel" aria-label="Fixture layout">
-          <h2>Fixture layout</h2>
-          <p>These five columns are disposable fixture data. They are not stored validation records and are not used in the comparison above.</p>
-          <div className="ugc-compare-scroll">
-            <table className="ugc-compare-table">
-              <thead>
-                <tr>
-                  <th scope="col">Metric</th>
-                  {['Fixture A · Instagram · @fixture.a', 'Fixture B · YouTube · @fixture.b', 'Fixture C · Instagram · @fixture.c', 'Fixture D · YouTube · @fixture.d', 'Fixture E · Instagram · @fixture.e'].map((name) => <th scope="col" key={name}>{name}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">Fixture likes</th>
-                  {[12, 18, 7, 25, 4].map((value) => <td key={value}>{value}</td>)}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-
-      {loading ? <div className="ugc-panel ugc-compare-skeleton" role="status">Loading comparison</div> : null}
-      {error ? <ErrorState message={error} /> : null}
-
-      {report ? (
+      {workspace === 'compare' ? (
         <>
-          <section className="ugc-compare-cards" aria-label="Selected creators">
-            {columns.map((column) => (
-              <article key={column.key} className="ugc-panel">
-                <h2>{column.subjectName}</h2>
-                <p>{column.name}</p>
-                <p>Observed {formatTimestamp(column.account.observedAt, params.get('tz') || 'Asia/Kolkata')}</p>
-                <Link to={`/ugc/admin/creators/${column.creatorId}${search ? `?${search}` : ''}`}>Open creator</Link>
-              </article>
-            ))}
-          </section>
-
-          <section className="ugc-panel">
-            <h2>Comparison</h2>
-            <div className="ugc-compare-scroll">
-              <table className="ugc-compare-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Metric</th>
-                    {columns.map((column) => <th scope="col" key={column.key}>{column.name}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {ROWS.map(([label, key, percent]) => (
-                    <tr key={key}>
-                      <th scope="row">{label}</th>
-                      {columns.map((column) => {
-                        const metric = column.account.metrics[key];
-                        return (
-                          <td key={column.key}>
-                            {metricText(metric, percent)}
-                            {metric?.contributingCount != null ? <small>{metric.contributingCount} contributing</small> : null}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section className="ugc-compare-charts" aria-label="Performance charts">
-            <GroupedBars title="Observed likes" note="Like counts only. Partial samples are not a ranking." rows={chartRows} series={[{ key: 'likes', name: 'Likes', color: '#9f1239' }]} />
-            <GroupedBars title="Observed comments" note="Comment counts only." rows={chartRows} series={[{ key: 'comments', name: 'Comments', color: '#44403c' }]} />
-            <GroupedBars title="Observed views" note="View counts only. Missing views are omitted, not drawn as zero." rows={chartRows.map((row) => ({ ...row, views: row.views }))} series={[{ key: 'views', name: 'Views', color: '#0f766e' }]} />
-          </section>
-
-          <section className="ugc-panel">
-            <h2>Engagement and comparability</h2>
-            <p>Follower-based and view-based rates use different denominators and are not ranked against each other.</p>
-            <ul className="ugc-compare-pairs">
-              {(report.pairs || []).filter((pair) => ['followerMeanEngagement', 'viewMeanEngagement', 'viewAggregateEngagement', 'likesAverage'].includes(pair.metricId)).map((pair) => (
-                <li key={`${pair.metricId}:${pair.left.subject}:${pair.right.subject}`}>
-                  <strong>{pair.definition.label}</strong>
-                  <span>{statusLabel(pair.comparability)}</span>
-                  <span>{pair.definition.formula}</span>
-                  {pair.reasons.length ? <span>{pair.reasons.join(', ').replaceAll('_', ' ')}</span> : null}
-                </li>
-              ))}
-            </ul>
-            <p>Overall ranking: {report.rankings?.overall?.status || 'unsupported'}. {report.rankings?.overall?.reason}</p>
-          </section>
-
-          <section className="ugc-panel">
-            <h2>Publishing activity</h2>
-            <p>Hour and weekday counts describe the collected sample. They are not a recommended posting time.</p>
-            {columns.map((column) => (
-              <div key={column.key}>
-                <h3>{column.name}</h3>
-                <p>Latest publication {formatTimestamp(column.account.posting.latestPublishedAt, params.get('tz') || 'Asia/Kolkata')}. Sample label: {column.account.posting.label}.</p>
-                <p>Observed posting frequency {metricText(column.account.metrics.postsPerDay)}. Average interval {intervalText(column.account.metrics.averageIntervalMs)}. Coverage {column.account.coverage?.ratio == null ? 'not reported' : formatNumber(column.account.coverage.ratio)}.</p>
-                <DistributionChart title={`${column.name} weekdays`} rows={column.account.posting.weekdayDistribution} label="Posts" />
-              </div>
-            ))}
-          </section>
-
-          <section className="ugc-panel">
-            <h2>Historical growth</h2>
-            <p>Only stored observations are shown. A single snapshot cannot produce a growth percentage.</p>
-            <ul>
-              {columns.map((column) => (
-                <li key={column.key}>{column.name}: follower growth {metricText(column.account.metrics.followerGrowthAbsolute)}, subscriber growth {metricText(column.account.metrics.subscriberGrowthAbsolute)}.</li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="ugc-panel">
-            <h2>Format and duration</h2>
-            {columns.map((column) => (
-              <p key={column.key}>
-                {column.name}: {(column.account.formats || []).length
-                  ? column.account.formats.map((row) => `${row.format} ${row.count}`).join(', ')
-                  : 'Format distribution unavailable'}.
-                {' '}Duration contributing items {column.account.duration?.contributingCount ?? 0}. Average duration {column.account.duration?.average == null ? 'Unavailable' : `${formatNumber(column.account.duration.average)} seconds`}.
-              </p>
-            ))}
-          </section>
-
-          <section className="ugc-panel">
-            <h2>Shared content</h2>
-            <p>Shared content is not independent evidence for each creator. An owner-id difference is not treated as a verified collaboration.</p>
-            {report.sharedContent?.contentIds?.length ? (
-              <ul>
-                {report.sharedContent.contentIds.map((id) => (
-                  <li key={id}><Link to={`/ugc/admin/content/${id}${search ? `?${search}` : ''}`}>{id}</Link></li>
-                ))}
-              </ul>
-            ) : <p>No shared content in this comparison.</p>}
-          </section>
-
-          <section className="ugc-panel">
-            <h2>Data quality</h2>
-            <ul>
-              {(report.warnings || []).map((warning) => <li key={warning.code}>{warning.message}</li>)}
-            </ul>
-          </section>
-
-          <section className="ugc-panel" aria-label="Deterministic insights">
-            <h2>Deterministic insights</h2>
-            <ul>
-              {(report.insights || []).map((insight) => (
-                <li key={insight.id}><span>Data-derived</span> {insight.statement} <small>Metrics: {insight.metricIds.join(', ')}</small></li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="ugc-panel">
-            <h2>Genre analytics</h2>
-            {report.genres?.availability === 'present' ? <p>Stored classifications are available for this comparison.</p> : <p>Genre classification is unavailable. No genre chart is shown.</p>}
-          </section>
-
-          <section className="ugc-panel">
-            <h2>AI insights</h2>
-            <p>AI-generated analysis is currently unavailable. {report.aiInsights?.reason}</p>
-          </section>
+          <div className="ugc-cmp-workspace">
+            <SubjectBrowser
+              directory={directory}
+              searching={searching}
+              subjects={subjects}
+              draftQ={draft.q}
+              onSearchChange={(q) => setDraft({ ...draft, q })}
+              platformFilter={directoryPlatform}
+              onPlatformFilter={setDirectoryPlatform}
+              onToggleSubject={toggleSubject}
+              onClear={() => write({ subjects: '' })}
+              timezone={timezone}
+            />
+            <ComparisonMatrix
+              subjects={subjects}
+              report={activeReport}
+              loading={activeLoading}
+              error={activeError}
+              timezone={timezone}
+              search={search}
+              onRemoveSubject={(token) => write({ subjects: subjects.filter((item) => item !== token).join(',') })}
+              filtersOpen={filtersOpen}
+              onFiltersToggle={setFiltersOpen}
+              draft={draft}
+              setDraft={setDraft}
+              applied={applied}
+              onApplyFilters={applyFilters}
+              onResetFilters={resetFilters}
+              onClearFilterKey={clearFilterKey}
+            />
+          </div>
+          <CampaignIntelligence
+            objective={objective}
+            requirements={requirements}
+            subjects={subjects}
+            aiBusy={aiBusy}
+            aiMeta={aiMeta}
+            onEditBrief={() => setWorkspace('campaign')}
+            onGenerate={generateAi}
+          />
         </>
       ) : null}
+
+      {workspace === 'discovery' ? (
+        <DiscoveryWorkspace
+          draft={discoveryDraft}
+          setDraft={setDiscoveryDraft}
+          discovery={discovery}
+          discovering={discovering}
+          onRun={runDiscovery}
+          subjects={subjects}
+          onAddSubject={toggleSubject}
+          onGoCompare={() => setWorkspace('compare')}
+        />
+      ) : null}
+
+      {workspace === 'campaign' ? (
+        <CampaignBriefWorkspace
+          objective={objective}
+          setObjective={setObjective}
+          requirements={requirements}
+          setRequirements={setRequirements}
+          subjects={subjects}
+          directory={directory}
+          report={activeReport}
+        />
+      ) : null}
+
+      {workspace === 'ai' ? (
+        <AiAnalysisWorkspace
+          aiReport={aiReport}
+          aiError={aiError}
+          aiMeta={aiMeta}
+          aiBusy={aiBusy}
+          subjects={subjects}
+          onGenerate={generateAi}
+          onOpenReports={() => setReportsOpen(true)}
+        />
+      ) : null}
+
+      <MethodologyDisclosure
+        warnings={activeReport?.warnings}
+        aiLimitations={aiReport?.result?.limitations}
+      />
+
+      <SavedReportsDrawer
+        open={reportsOpen}
+        onClose={() => setReportsOpen(false)}
+        history={history}
+        timezone={timezone}
+        aiBusy={aiBusy}
+        onOpen={openHistory}
+        onRefresh={refreshHistory}
+      />
     </div>
   );
 }

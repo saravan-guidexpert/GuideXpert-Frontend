@@ -176,6 +176,14 @@ export const getUgcAnalyticsContent = async (contentId, params, token = getStore
   return adminRequest(`/ugc/analytics/content/${encodeURIComponent(contentId)}${ugcQuery(params)}`, readOptions(options), token);
 };
 
+export const getUgcAccountChanges = async (accountId, params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/accounts/${encodeURIComponent(accountId)}/changes${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcContentPerformance = async (contentId, params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/content/${encodeURIComponent(contentId)}/performance${ugcQuery(params)}`, readOptions(options), token);
+};
+
 export const getUgcOperationsOverview = async (params, token = getStoredToken(), options = {}) => {
   return adminRequest(`/ugc/operations/overview${ugcQuery(params)}`, readOptions(options), token);
 };
@@ -186,6 +194,13 @@ export const getUgcOperationsHistory = async (params, token = getStoredToken(), 
 
 export const getUgcProviderReadiness = async (token = getStoredToken(), options = {}) => {
   return adminRequest('/ugc/operations/providers', readOptions(options), token);
+};
+
+export const postUgcSchedule = async (accountId, body, token = getStoredToken()) => {
+  return adminRequest(`/ugc/operations/accounts/${encodeURIComponent(accountId)}/schedule`, {
+    method: 'POST',
+    body: JSON.stringify(body || {}),
+  }, token);
 };
 
 export const postUgcOperation = async (accountId, action, body, token = getStoredToken()) => {
@@ -225,8 +240,83 @@ export const getUgcComparison = async (params, token = getStoredToken(), options
   return adminRequest(`/ugc/analytics/comparisons${ugcQuery(params)}`, readOptions(options), token);
 };
 
+export const postUgcComparisonAi = async (payload, token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/analytics/comparisons/ai', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+    ...readOptions(options),
+  }, token);
+};
+
+export const getUgcComparisonHistory = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/comparisons/history${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcComparisonHistoryItem = async (id, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/comparisons/history/${encodeURIComponent(id)}`, readOptions(options), token);
+};
+
+export const postUgcComparisonRefresh = async (id, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/comparisons/history/${encodeURIComponent(id)}/refresh`, {
+    method: 'POST',
+    body: '{}',
+    ...readOptions(options),
+  }, token);
+};
+
+export const getUgcGenreWorkspace = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/genres${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcGenreQueue = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/analytics/genres/queue', readOptions(options), token);
+};
+
+export const getUgcGenreDiscovery = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/discovery${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const postUgcGenreReview = async (payload, token = getStoredToken()) => {
+  return adminRequest('/ugc/analytics/genres/review', {
+    method: 'POST',
+    body: JSON.stringify(payload || {}),
+  }, token);
+};
+
 export const listUgcContentLibrary = async (params, token = getStoredToken(), options = {}) => {
   return adminRequest(`/ugc/analytics/content${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const registerUgcInfluencer = async (payload, token = getStoredToken()) => {
+  return adminRequest('/ugc/influencers', { method: 'POST', body: JSON.stringify(payload) }, token);
+};
+
+export const listUgcInfluencers = async (params, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers${ugcQuery(params)}`, { method: 'GET' }, token);
+};
+
+export const getUgcInfluencerStatus = async (accountId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/status`, { method: 'GET' }, token);
+};
+
+export const requestUgcInfluencerVerification = async (accountId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/verification`, { method: 'POST', body: '{}' }, token);
+};
+
+export const requestUgcInfluencerCollection = async (accountId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/collection`, { method: 'POST', body: '{}' }, token);
+};
+
+export const configureUgcInfluencerSchedule = async (accountId, payload, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/schedule`, { method: 'POST', body: JSON.stringify(payload) }, token);
+};
+
+export const updateUgcInfluencer = async (accountId, payload, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}`, { method: 'PATCH', body: JSON.stringify(payload) }, token);
+};
+
+export const archiveUgcInfluencer = async (accountId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/archive`, { method: 'POST', body: '{}' }, token);
 };
 
 export const restoreUgcCreatorAccount = async (creatorId, accountId, token = getStoredToken()) => {

@@ -25,6 +25,8 @@ vi.mock('../../../utils/adminApi', () => ({
   getUgcAnalyticsAccount: vi.fn(),
   listUgcAnalyticsContent: vi.fn(),
   getUgcAnalyticsContent: vi.fn(),
+  getUgcAccountChanges: vi.fn(async () => ({ success: false, status: 404, message: 'Not found' })),
+  getUgcContentPerformance: vi.fn(async () => ({ success: false, status: 404, message: 'Not found' })),
   listUgcContentLibrary: vi.fn(async () => ({ success: true, data: { content: { items: [] } } })),
 }))
 

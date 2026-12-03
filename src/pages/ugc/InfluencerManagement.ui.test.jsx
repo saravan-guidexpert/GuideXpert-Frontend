@@ -1,0 +1,165 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { AuthContext } from '../../contexts/AuthContext'
+import UgcWorkspaceLayout from './workspace/UgcWorkspaceLayout'
+import InfluencerManagement from './InfluencerManagement'
+
+const listUgcInfluencers = vi.fn()
+const listUgcAnalyticsCreators = vi.fn()
+const requestUgcInfluencerCollection = vi.fn()
+const requestUgcInfluencerVerification = vi.fn()
+const postUgcOperation = vi.fn()
+const registerUgcInfluencer = vi.fn()
+const getUgcInfluencerStatus = vi.fn()
+
+vi.mock('../../utils/adminApi', () => ({
+  getUgcStatus: vi.fn(async () => ({ success: true, data: { enabled: true, mode: 'metadata-only' } })),
+  listUgcInfluencers: (...args) => listUgcInfluencers(...args),
+  listUgcAnalyticsCreators: (...args) => listUgcAnalyticsCreators(...args),
+  requestUgcInfluencerCollection: (...args) => requestUgcInfluencerCollection(...args),
+  requestUgcInfluencerVerification: (...args) => requestUgcInfluencerVerification(...args),
+  postUgcOperation: (...args) => postUgcOperation(...args),
+  configureUgcInfluencerSchedule: vi.fn(async () => ({ success: true, data: { message: 'The policy was saved disabled.' } })),
+  updateUgcInfluencer: vi.fn(),
+  archiveUgcInfluencer: vi.fn(),
+  registerUgcInfluencer: (...args) => registerUgcInfluencer(...args),
+  getUgcInfluencerStatus: (...args) => getUgcInfluencerStatus(...args),
+}))
+
+const directory = {
+  success: true,
+  data: {
+    total: 2,
+    summary: { registered: 2, verified: 2, monitored: 1, pendingVerification: 0, pendingInitialCollection: 1 },
+    platformRestriction: null,
+    collectionAdmission: {
+      eligible: false,
+      reason: 'provider_daily_cap',
+      nextEligibleAt: '2026-12-05T00:00:00.000Z',
+      message: 'A full initial collection is queued. The existing recurring pilot keeps the earlier provider day.',
+      estimateUsd: 0.003233,
+      financialDetails: 'withheld',
+    },
+    influencers: [
+      {
+        id: 'pilot-account',
+        creatorId: 'pilot-creator',
+        displayName: 'Validation creator',
+        username: '___venkat.__.32',
+        platform: 'instagram',
+        identityStatus: 'verified',
+        followers: 642,
+        followersAvailable: true,
+        providerReportedPosts: 10,
+        providerReportedPostsAvailable: true,
+        collectedContent: 5,
+        latestCollectionStatus: 'recurring_pilot',
+        automaticSynchronization: 'enabled',
+        lastSuccessfulSynchronization: '2026-12-03T06:48:56.374Z',
+        nextEligibleSynchronization: '2026-12-04T00:30:00.000Z',
+        pilotProtected: true,
+        priority: 'normal',
+        tags: [],
+      },
+      {
+        id: 'sushma-account',
+        creatorId: 'sushma-creator',
+        displayName: 'sushma kaka',
+        username: 'sushma_journal',
+        platform: 'instagram',
+        identityStatus: 'verified',
+        followers: 9087,
+        followersAvailable: true,
+        providerReportedPosts: 104,
+        providerReportedPostsAvailable: true,
+        collectedContent: 0,
+        latestCollectionStatus: 'pending_initial_collection',
+        automaticSynchronization: 'disabled',
+        lastSuccessfulSynchronization: null,
+        nextEligibleSynchronization: '2026-12-05T00:00:00.000Z',
+        pilotProtected: false,
+        priority: 'normal',
+        tags: [],
+      },
+    ],
+  },
+}
+
+function renderPage(path = '/ugc/admin/influencers') {
+  return render(
+    <AuthContext.Provider value={{ user: { username: 'admin', isSuperAdmin: false, sectionAccess: ['ugc'] }, isAuthenticated: true, logout: vi.fn() }}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/ugc/admin" element={<UgcWorkspaceLayout />}>
+            <Route path="influencers" element={<InfluencerManagement />} />
+            <Route path="creators/:creatorId" element={<h1>Creator analytics</h1>} />
+            <Route path="comparisons" element={<h1>Comparison</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe('influencer management', () => {
+  it('links the section and shows stored influencer states', async () => {
+    listUgcInfluencers.mockResolvedValue(directory)
+    listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'Influencers' })).toHaveAttribute('href', '/ugc/admin/influencers')
+    expect(screen.getByRole('heading', { name: 'Influencers' })).toBeInTheDocument()
+    expect(await screen.findByText('@___venkat.__.32 · instagram')).toBeInTheDocument()
+    expect(screen.getByText('@sushma_journal · instagram')).toBeInTheDocument()
+    expect(screen.getByText(/642 followers/)).toBeInTheDocument()
+    expect(screen.getByText(/9,087 followers/)).toBeInTheDocument()
+    expect(screen.getByText('Recurring pilot')).toBeInTheDocument()
+    expect(screen.getByText('Pending initial collection')).toBeInTheDocument()
+    expect(screen.getByText(/earlier provider day/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for sushma kaka' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View analytics' }))
+    expect(await screen.findByRole('heading', { name: 'Creator analytics' })).toBeInTheDocument()
+  })
+
+  it('keeps a budget-blocked collection from calling the provider and preserves the pilot', async () => {
+    listUgcInfluencers.mockResolvedValue(directory)
+    listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
+    renderPage()
+    await screen.findByText('@sushma_journal · instagram')
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Validation creator' }))
+    expect(screen.getByRole('menuitem', { name: 'Initial collection' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for sushma kaka' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Initial collection' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Next eligible time/)
+    expect(requestUgcInfluencerCollection).not.toHaveBeenCalled()
+    expect(postUgcOperation).not.toHaveBeenCalled()
+  })
+
+  it('rejects a duplicate registration and a missing verification grant', async () => {
+    listUgcInfluencers.mockResolvedValue(directory)
+    listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
+    getUgcInfluencerStatus.mockResolvedValue({ success: true, data: { account: { onboardingStage: 'pending_verification' }, identity: { verified: false }, operation: { status: 'not_started' }, blockers: [] } })
+    registerUgcInfluencer.mockResolvedValue({ success: false, status: 409, message: 'This Instagram account is already registered.' })
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Add influencer' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Instagram username/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add influencer' }))
+    expect(screen.getByRole('dialog', { name: /Add influencer/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Instagram username/), { target: { value: 'sushma_journal' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Review account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/already registered/)
+    registerUgcInfluencer.mockResolvedValue({ success: true, data: { account: { id: 'new-account', creatorId: 'new-creator' } } })
+    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
+    expect(await screen.findByText(/Verification has not started/)).toBeInTheDocument()
+    requestUgcInfluencerVerification.mockResolvedValue({ success: false, status: 403, message: 'Verification requires the verify_accounts grant.' })
+    fireEvent.click(screen.getByRole('button', { name: 'Request verification' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/verify_accounts/)
+  })
+})
