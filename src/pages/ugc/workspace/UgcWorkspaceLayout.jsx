@@ -222,8 +222,8 @@ function ugcAccessLabel(user, access) {
   if (!access) return 'UGC section granted';
   if (access.code === 'local_execution_inactive' || access.localExecution === 'inactive') return 'Local execution inactive';
   if (access.code === 'synchronization_permission_missing' || access.synchronizationPermission === 'missing') return 'Synchronization permission missing';
-  if (access.accountCode === 'authorization_expired') return 'Execution authorization expired';
-  if (access.accountCode === 'authorization_missing') return 'Execution authorization missing';
+  if (access.accountCode === 'authorization_expired' || access.accountCode === 'manual_authorization_expired') return 'Manual execution authorization expired';
+  if (access.accountCode === 'authorization_missing' || access.accountCode === 'manual_authorization_missing') return 'Manual execution authorization missing';
   if (access.accountCode === 'youtube_restricted') return 'YouTube execution restricted';
   if (access.synchronizationPermission === 'granted' && access.accountCode === 'available') return 'Synchronization permission granted';
   if (access.accountReason) return access.accountReason;
