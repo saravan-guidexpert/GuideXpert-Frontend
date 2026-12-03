@@ -5,16 +5,14 @@ import {
   LuBadgeCheck,
   LuClapperboard,
   LuInfo,
-  LuInstagram,
   LuLibrary,
   LuUsers,
-  LuYoutube,
 } from 'react-icons/lu';
+import { InstagramLogo, YouTubeLogo } from '../workspace/platformLogos';
 import { getUgcAnalyticsOverview, listUgcAnalyticsCreators, listUgcContentLibrary } from '../../../utils/adminApi';
 import { formatCompactNumber, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
 import { useUgcFilters } from './filters';
 import { EmptyState, ErrorState } from './ui';
-import YouTubePolicyNotice from './YouTubePolicyNotice';
 import { useUgcWorkspace } from '../workspace/ugcWorkspaceContext';
 
 function libraryPayload(response) {
@@ -172,7 +170,6 @@ export default function UgcOverviewPage() {
   const { filters, update, search } = useUgcFilters();
   const [draft, setDraft] = useState(filters.q);
   const [overview, setOverview] = useState(null);
-  const [youtubePolicy, setYoutubePolicy] = useState(null);
   const [directory, setDirectory] = useState(null);
   const [recent, setRecent] = useState([]);
   const [instagram, setInstagram] = useState({ items: [], total: null });
@@ -212,7 +209,6 @@ export default function UgcOverviewPage() {
       } else {
         setError('');
         setOverview(summary.data.overview);
-        setYoutubePolicy(summary.data.youtubePolicy || null);
         setDirectory(creators.data);
         setRecent(libraryPayload(recentResult).items);
         setInstagram(libraryPayload(instagramResult));
@@ -255,7 +251,6 @@ export default function UgcOverviewPage() {
         </div>
         <Link className="ugc-btn" to="/ugc/admin/creators">View creators <LuArrowUpRight size={14} aria-hidden="true" /></Link>
       </header>
-      <YouTubePolicyNotice policy={youtubePolicy} />
 
       <section className="ugc-strip" aria-label="Primary metrics">
         <Metric icon={LuUsers} label="Active creators" value={formatNumber(overview.activeCreators)} detail="With an active record" hint="Creators with an active record." />
@@ -277,7 +272,7 @@ export default function UgcOverviewPage() {
         <div className="ugc-platforms">
           <PlatformModule
             kind="ig"
-            icon={LuInstagram}
+            icon={InstagramLogo}
             title="Instagram"
             noun="account"
             count={overview.instagramAccounts}
@@ -289,7 +284,7 @@ export default function UgcOverviewPage() {
           />
           <PlatformModule
             kind="yt"
-            icon={LuYoutube}
+            icon={YouTubeLogo}
             title="YouTube"
             noun="channel"
             count={overview.youtubeAccounts}
@@ -359,7 +354,7 @@ export default function UgcOverviewPage() {
                       </td>
                       <td>
                         <span className={`ugc-platform-cell ${platformClass}`}>
-                          {account.platform === 'youtube' ? <LuYoutube size={14} aria-hidden="true" /> : account.platform === 'instagram' ? <LuInstagram size={14} aria-hidden="true" /> : null}
+                          {account.platform === 'youtube' ? <YouTubeLogo size={14} /> : account.platform === 'instagram' ? <InstagramLogo size={14} /> : null}
                           {platformName(account.platform)}
                         </span>
                       </td>
@@ -534,7 +529,7 @@ function RankedFeed({ items, timezone, empty }) {
 function ContentRow({ item, timezone, rank, first }) {
   const tone = item.platform === 'youtube' ? 'yt' : item.platform === 'instagram' ? 'ig' : '';
   const name = platformName(item.platform);
-  const icon = item.platform === 'youtube' ? LuYoutube : LuInstagram;
+  const icon = item.platform === 'youtube' ? YouTubeLogo : InstagramLogo;
   const likes = presentNumber(item.likes);
   const engagement = engagementBits(item);
   const published = formatShortDate(item.publishedAt, timezone);

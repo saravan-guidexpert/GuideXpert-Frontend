@@ -11,14 +11,17 @@ const LINES = [
 export default function YouTubePolicyNotice({ policy }) {
   if (!policy) return null;
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4" aria-label="YouTube policy status">
-      <h2 className="text-sm font-semibold text-slate-900">YouTube data policy</h2>
-      <ul className="mt-2 grid gap-1 text-sm text-slate-700 sm:grid-cols-2">
-        {LINES.map(([key, labels]) => (
-          <li key={key}>{labels[policy[key]] || 'Unavailable'}</li>
-        ))}
+    <section className="ugc-policy" aria-label="YouTube policy status">
+      <h2 className="ugc-policy-title">YouTube data policy</h2>
+      <ul className="ugc-policy-list">
+        {LINES.map(([key, labels]) => {
+          const pending = /pending|disabled|not_recorded/.test(String(policy[key] || ''));
+          return (
+            <li key={key} className={pending ? 'is-pending' : 'is-ok'}>{labels[policy[key]] || 'Unavailable'}</li>
+          );
+        })}
       </ul>
-      <p className="mt-2 text-xs text-slate-500">Remaining project quota is not confirmed. This notice does not add a new observation.</p>
+      <p className="ugc-policy-note">Remaining project quota is not confirmed. This notice does not add a new observation.</p>
     </section>
   );
 }

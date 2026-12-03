@@ -15,6 +15,7 @@ vi.mock('../../../utils/adminApi', () => ({
   getUgcAnalyticsAccount: vi.fn(),
   getUgcComparison: vi.fn(),
   listUgcContentLibrary: vi.fn(),
+  listUgcCreators: vi.fn(async () => ({ success: true, data: { creators: [] } })),
   getUgcOperationsOverview: vi.fn(),
   getUgcOperationsHistory: vi.fn(),
   getUgcProviderReadiness: vi.fn(),
@@ -158,8 +159,8 @@ describe('UGC workspace shell', () => {
     })
     getUgcAnalyticsOverview.mockResolvedValue({ success: true, data: { overview: { activeCreators: 2, instagramAccounts: 1, youtubeAccounts: 1, collectedContent: 10, latestObservedAt: '2026-11-30T16:14:07.038Z', audience: { note: 'Followers and subscribers stay separate.' } } } })
     renderWorkspace('/ugc/admin/content')
-    expect(await screen.findByText('Besties')).toBeInTheDocument()
-    expect(screen.getByText('68.50%')).toBeInTheDocument()
+    expect((await screen.findAllByText('Besties')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('68.50%').length).toBeGreaterThan(0)
     cleanup()
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
     getUgcComparison.mockResolvedValue({ success: true, data: { subjects: [], pairs: [], insights: [], warnings: [], rankings: { overall: { status: 'unsupported', reason: 'No overall influencer ranking is calculated.' } }, genres: { availability: 'unavailable' }, aiInsights: { available: false, reason: 'unavailable' }, sharedContent: { contentIds: [] } } })

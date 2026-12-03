@@ -4,7 +4,6 @@ import {
   LuFileText,
   LuTrash2,
   LuGitCompare,
-  LuInstagram,
   LuLayoutDashboard,
   LuLibrary,
   LuLogOut,
@@ -17,8 +16,8 @@ import {
   LuTags,
   LuUsers,
   LuX,
-  LuYoutube,
 } from 'react-icons/lu';
+import { InstagramLogo, YouTubeLogo } from './platformLogos';
 import { useAuth } from '../../../hooks/useAuth';
 import { getUgcStatus } from '../../../utils/adminApi';
 import { canAccessUgc } from '../../../utils/ugcAccess';
@@ -40,8 +39,8 @@ const GROUPS = [
   {
     label: 'Platforms',
     items: [
-      { to: '/ugc/admin/instagram', label: 'Instagram', icon: LuInstagram },
-      { to: '/ugc/admin/youtube', label: 'YouTube', icon: LuYoutube },
+      { to: '/ugc/admin/instagram', label: 'Instagram', icon: InstagramLogo },
+      { to: '/ugc/admin/youtube', label: 'YouTube', icon: YouTubeLogo },
     ],
   },
   {
@@ -249,7 +248,7 @@ export default function UgcWorkspaceLayout() {
     });
   }
 
-  const pageHasIntro = location.pathname === '/ugc/admin' || location.pathname === '/ugc/admin/creators';
+  const pageHasIntro = location.pathname === '/ugc/admin' || location.pathname === '/ugc/admin/creators' || location.pathname === '/ugc/admin/instagram' || location.pathname === '/ugc/admin/youtube' || location.pathname === '/ugc/admin/content' || /^\/ugc\/admin\/creators\/[^/]+$/.test(location.pathname) || /^\/ugc\/admin\/accounts\/[^/]+$/.test(location.pathname);
 
   return (
     <WorkspaceContext.Provider value={context}>
