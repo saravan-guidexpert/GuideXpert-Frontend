@@ -40,7 +40,7 @@ export default function PendingPages({ page }) {
   const [overview, setOverview] = useState(null);
 
   useEffect(() => {
-    if (page !== 'reports' && page !== 'sync' && page !== 'settings') return undefined;
+    if (page !== 'sync' && page !== 'settings') return undefined;
     let active = true;
     getUgcAnalyticsOverview().then((result) => {
       if (active && result.success) setOverview(result.data.overview);
@@ -83,24 +83,6 @@ export default function PendingPages({ page }) {
           <div><dt className="text-slate-500">Collected content</dt><dd>{overview ? formatNumber(overview.collectedContent) : 'Loading'}</dd></div>
         </dl>
         <p className="mt-4 text-sm text-slate-500">Account synchronization history is not exposed here. Pending, failed, and historical sync rows will appear only after a read-only operations feed exists.</p>
-      </section>
-    );
-  }
-
-  if (page === 'reports') {
-    return (
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-lg font-semibold">Reports</h2>
-        <p className="mt-2 text-sm text-slate-600">Downloads are not available. The figures below are the current read-only overview.</p>
-        {overview ? (
-          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-            <div><dt className="text-slate-500">Active creators</dt><dd>{formatNumber(overview.activeCreators)}</dd></div>
-            <div><dt className="text-slate-500">Instagram accounts</dt><dd>{formatNumber(overview.instagramAccounts)}</dd></div>
-            <div><dt className="text-slate-500">YouTube channels</dt><dd>{formatNumber(overview.youtubeAccounts)}</dd></div>
-            <div><dt className="text-slate-500">Collected content</dt><dd>{formatNumber(overview.collectedContent)}</dd></div>
-          </dl>
-        ) : <p className="mt-4 text-sm text-slate-500">Loading the stored summary.</p>}
-        <p className="mt-4 text-sm text-slate-600">{overview?.audience?.note}</p>
       </section>
     );
   }

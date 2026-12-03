@@ -5,7 +5,18 @@ import { getUgcAnalyticsAccount, getUgcOperationsHistory, getUgcOperationsOvervi
 import { formatNumber, formatTimestamp } from '../analytics/format';
 import { ErrorState } from '../analytics/ui';
 import { useUgcWorkspace } from './ugcWorkspaceContext';
+import {
+  LockIcon,
+  OpsAlert,
+  OpsLoading,
+  OpsPageHeader,
+  OpsRows,
+  OpsSurface,
+  OpsTechnicalDetails,
+  SparkIcon,
+} from './operationsUi';
 import './syncCenter.css';
+import './operationsCenter.css';
 
 const STATE_LABELS = {
   awaiting_verification: 'Awaiting verification',
@@ -695,61 +706,319 @@ export function ProviderSettingsPage() {
     return () => controller.abort();
   }, []);
 
+  const liveAvailable = readiness?.liveExecution?.available === true;
+  const freeCreditStatus = readiness?.gates?.freeCredit?.status || 'blocked';
+  const youtubeQuotaStatus = readiness?.gates?.youtubeQuota?.status || 'blocked';
+  const youtubePolicy = readiness?.youtube?.policy || {};
+  const geminiEnabled = readiness?.gemini?.classificationEnabled === true;
+  const geminiRetry = readiness?.gemini?.retryAvailable === true;
+
   return (
-    <div className="ugc-page ugc-ops">
-      <header>
-        <p className="ugc-kicker">Operations</p>
-        <h1>Provider readiness</h1>
-            <p>These values are read from the server. This page does not edit secrets or start a provider.</p>
-            <p>Automatic synchronization is prepared and not activated.</p>
-            <p>The proposed recurring pilot is not issued. It would allow three full synchronizations, a 24-hour interval, a seven-day expiry, and five content items. No paid expenditure is approved.</p>
-            <p>The daily scheduler and five-minute dispatcher are proposed configuration only. They are not registered.</p>
-            <p>Server-side limits cover each operation, each account day, provider exposure, monthly included credit, concurrent runs, and a remaining-credit buffer. Balances stay withheld on this page.</p>
-      </header>
-      {error ? <ErrorState message={error} /> : null}
-      {!readiness && !error ? <div className="ugc-panel" role="status">Loading provider readiness</div> : null}
+    <div className="ops">
+      <OpsPageHeader
+        eyebrow="System configuration"
+        title="Provider control center"
+        description="Monitor integration readiness, operational safeguards, and collection limits."
+        meta={<p className="ops-chip is-muted">Read-only</p>}
+      />
+
+      <OpsAlert message={error} />
+      {!readiness && !error ? <OpsLoading label="Loading provider readiness" /> : null}
+
       {readiness ? (
-        <section className="ugc-ops-metrics">
-          <article className="ugc-panel">
-            <h2>Instagram</h2>
-            <p>{readiness.instagram.configured ? 'Provider configured' : 'Provider not configured'}</p>
-            <p>Execution unavailable.</p>
-            <p>Free-credit eligibility has not been verified in this phase.</p>
-            <p>{readiness.instagram.unknownChargeBlocked ? 'An unknown provider charge is blocking new execution.' : 'No unknown charge is recorded.'}</p>
-          </article>
-          <article className="ugc-panel">
-            <h2>YouTube</h2>
-            <p>{readiness.youtube.configured ? 'Provider configured' : 'Provider not configured'}</p>
-            <p>Execution unavailable. Production synchronization stays disabled.</p>
-            <p>{readiness.youtube.policy?.apiConnectivity === 'verified' ? 'API connectivity verified for the completed one-shot check.' : 'API connectivity is not recorded.'}</p>
-            <p>Live ingestion is pending. No new observation was stored.</p>
-            <p>Derived analytics approval is pending. Extended retention approval is pending.</p>
-            <p>Remaining project quota is not confirmed.</p>
-          </article>
-          <article className="ugc-panel">
-            <h2>Gemini</h2>
-            <p>Classification is disabled.</p>
-            <p>{readiness.gemini.previousHttpStatus === 503 ? 'The previous text check returned HTTP 503.' : 'No successful live classification is recorded.'}</p>
-            <p>No retry is available.</p>
-          </article>
-          <article className="ugc-panel">
-            <h2>Live execution</h2>
-            <p>Disabled.</p>
-            <p>{readiness.liveExecution?.reason}</p>
-            <p>Free-credit gate: {readiness.gates?.freeCredit?.status || 'blocked'}.</p>
-            <p>YouTube quota gate: {readiness.gates?.youtubeQuota?.status || 'blocked'}.</p>
-          </article>
-        </section>
-      ) : null}
-      {readiness?.collectionOptions ? (
-        <section className="ugc-panel">
-          <h2>Collection options</h2>
-          <ul>
-            {readiness.collectionOptions.map((option) => (
-              <li key={option.items}>{option.items} items: {option.available ? 'available under the current cap' : 'unavailable'}. {option.reason || option.note || ''}</li>
-            ))}
-          </ul>
-        </section>
+        <>
+          <section className="ops-execution" aria-label="Live execution status">
+            <div className="ops-execution-lead">
+              <div className="ops-execution-mark" aria-hidden="true"><LockIcon size={16} /></div>
+              <div>
+                <h2>{liveAvailable ? 'Live execution enabled' : 'Live execution disabled'}</h2>
+                <p>{readiness.liveExecution?.reason || 'Provider execution remains governed by server-side authorization.'}</p>
+              </div>
+            </div>
+            <p className="ops-execution-meta">Read-only</p>
+          </section>
+
+          <section aria-label="Integrations">
+            <div className="ops-surface-head" style={{ marginBottom: 10 }}>
+              <h2>Integrations</h2>
+              <p>Configured does not mean authorized or operational</p>
+            </div>
+            <div className="ops-providers">
+              <article className="ops-provider">
+                <div className="ops-provider-head">
+                  <div className="ops-provider-id">
+                    <div className="ops-provider-mark is-instagram" aria-hidden="true"><LuInstagram size={16} /></div>
+                    <h3>Instagram</h3>
+                  </div>
+                  <span className={`ops-badge ${readiness.instagram?.configured ? 'is-configured' : 'is-disabled'}`}>
+                    {readiness.instagram?.configured ? 'Configured' : 'Not configured'}
+                  </span>
+                </div>
+                <OpsRows rows={[
+                  {
+                    label: 'Execution',
+                    value: readiness.instagram?.executionAvailable ? 'Available' : 'Unavailable',
+                    tone: readiness.instagram?.executionAvailable ? 'ok' : 'muted',
+                  },
+                  {
+                    label: 'Free-credit eligibility',
+                    value: readiness.instagram?.freeCreditVerified ? 'Verified' : 'Not verified',
+                    tone: readiness.instagram?.freeCreditVerified ? 'ok' : 'warning',
+                  },
+                  {
+                    label: 'Unknown charge',
+                    value: readiness.instagram?.unknownChargeBlocked
+                      ? 'An unknown provider charge is blocking new execution.'
+                      : 'No unknown charge is recorded.',
+                    tone: readiness.instagram?.unknownChargeBlocked ? 'danger' : 'muted',
+                  },
+                ]}
+                />
+                <div className="ops-provider-limit">
+                  <strong>Primary restriction</strong>
+                  {readiness.instagram?.unknownChargeBlocked
+                    ? 'Unknown charge gate remains active.'
+                    : readiness.instagram?.executionAvailable
+                      ? 'Execution remains subject to financial admission.'
+                      : 'Execution unavailable under current authorization.'}
+                </div>
+                <OpsTechnicalDetails>
+                  <ul>
+                    <li>Provider: {readiness.instagram?.provider || 'instagram'}</li>
+                    <li>Unknown charge count: {formatNumber(readiness.instagram?.unknownChargeCount || 0)}</li>
+                    <li>Configured credentials do not authorize live collection by themselves.</li>
+                  </ul>
+                </OpsTechnicalDetails>
+              </article>
+
+              <article className="ops-provider">
+                <div className="ops-provider-head">
+                  <div className="ops-provider-id">
+                    <div className="ops-provider-mark is-youtube" aria-hidden="true"><LuYoutube size={16} /></div>
+                    <h3>YouTube</h3>
+                  </div>
+                  <span className={`ops-badge ${readiness.youtube?.configured ? 'is-configured' : 'is-disabled'}`}>
+                    {readiness.youtube?.configured ? 'Configured' : 'Not configured'}
+                  </span>
+                </div>
+                <OpsRows rows={[
+                  {
+                    label: 'Execution',
+                    value: readiness.youtube?.executionAvailable ? 'Available' : 'Unavailable',
+                    tone: readiness.youtube?.executionAvailable ? 'ok' : 'muted',
+                  },
+                  {
+                    label: 'API connectivity',
+                    value: youtubePolicy.apiConnectivity === 'verified'
+                      ? 'Verified'
+                      : 'Not recorded',
+                    tone: youtubePolicy.apiConnectivity === 'verified' ? 'ok' : 'muted',
+                  },
+                  {
+                    label: 'Live ingestion',
+                    value: youtubePolicy.liveIngestion === 'pending' ? 'Pending' : (youtubePolicy.liveIngestion || 'Unavailable'),
+                    tone: 'warning',
+                  },
+                  {
+                    label: 'Derived analytics',
+                    value: youtubePolicy.derivedAnalytics === 'approved' ? 'Approved' : 'Approval pending',
+                    tone: youtubePolicy.derivedAnalytics === 'approved' ? 'ok' : 'warning',
+                  },
+                  {
+                    label: 'Extended retention',
+                    value: youtubePolicy.extendedRetention === 'approved' ? 'Approved' : 'Approval pending',
+                    tone: youtubePolicy.extendedRetention === 'approved' ? 'ok' : 'warning',
+                  },
+                  {
+                    label: 'Project quota',
+                    value: readiness.youtube?.quotaVerified || youtubePolicy.remainingQuota === 'verified'
+                      ? 'Confirmed'
+                      : 'Not confirmed',
+                    tone: 'muted',
+                  },
+                ]}
+                />
+                <div className="ops-provider-limit">
+                  <strong>Primary restriction</strong>
+                  Execution unavailable. Production synchronization stays disabled.
+                </div>
+                <OpsTechnicalDetails>
+                  <ul>
+                    <li>Provider: {readiness.youtube?.provider || 'youtube-data-api-v3'}</li>
+                    <li>
+                      {youtubePolicy.apiConnectivity === 'verified'
+                        ? 'API connectivity verified for the completed one-shot check.'
+                        : 'API connectivity is not recorded.'}
+                    </li>
+                    <li>Live ingestion is pending. No new observation was stored.</li>
+                    <li>Remaining project quota is not confirmed.</li>
+                  </ul>
+                </OpsTechnicalDetails>
+              </article>
+
+              <article className="ops-provider">
+                <div className="ops-provider-head">
+                  <div className="ops-provider-id">
+                    <div className="ops-provider-mark is-gemini" aria-hidden="true"><SparkIcon size={16} /></div>
+                    <h3>Gemini</h3>
+                  </div>
+                  <span className={`ops-badge ${geminiEnabled ? 'is-ok' : 'is-disabled'}`}>
+                    {geminiEnabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                </div>
+                <OpsRows rows={[
+                  {
+                    label: 'Classification',
+                    value: geminiEnabled ? 'Enabled' : 'Classification disabled',
+                    tone: geminiEnabled ? 'ok' : 'muted',
+                  },
+                  {
+                    label: 'Live classification',
+                    value: readiness.gemini?.previousHttpStatus === 503
+                      ? 'The previous text check returned HTTP 503.'
+                      : 'No successful live classification is recorded.',
+                    tone: readiness.gemini?.previousHttpStatus === 503 ? 'warning' : 'muted',
+                  },
+                  {
+                    label: 'Retry',
+                    value: geminiRetry ? 'Available' : 'No retry is available.',
+                    tone: geminiRetry ? 'ok' : 'muted',
+                  },
+                ]}
+                />
+                <div className="ops-provider-limit">
+                  <strong>Primary restriction</strong>
+                  {geminiEnabled
+                    ? 'Classification remains subject to YouTube derived-use approval.'
+                    : 'Classification disabled for this workspace.'}
+                </div>
+                <OpsTechnicalDetails>
+                  <ul>
+                    <li>Lock status: {readiness.gemini?.lockStatus || 'unavailable'}</li>
+                    {readiness.gemini?.previousHttpStatus != null ? (
+                      <li>Previous HTTP status: {readiness.gemini.previousHttpStatus}</li>
+                    ) : null}
+                    <li>This page does not run model requests.</li>
+                  </ul>
+                </OpsTechnicalDetails>
+              </article>
+            </div>
+          </section>
+
+          <div className="ops-grid-equal">
+            <OpsSurface title="Execution safeguards">
+              <OpsRows rows={[
+                {
+                  label: 'Production execution',
+                  value: liveAvailable ? 'Enabled' : 'Disabled',
+                  tone: liveAvailable ? 'ok' : 'muted',
+                },
+                {
+                  label: 'Free-credit gate',
+                  value: freeCreditStatus === 'blocked' ? 'Blocked' : freeCreditStatus,
+                  tone: freeCreditStatus === 'blocked' ? 'warning' : 'ok',
+                },
+                {
+                  label: 'YouTube quota gate',
+                  value: youtubeQuotaStatus === 'blocked' ? 'Blocked' : youtubeQuotaStatus,
+                  tone: youtubeQuotaStatus === 'blocked' ? 'warning' : 'ok',
+                },
+                {
+                  label: 'Automatic synchronization',
+                  value: 'Not activated',
+                  tone: 'muted',
+                },
+                {
+                  label: 'Scheduler registration',
+                  value: 'Not registered',
+                  tone: 'muted',
+                },
+              ]}
+              />
+              <OpsTechnicalDetails summary="Gate explanations">
+                <ul>
+                  <li>Free-credit gate: {readiness.gates?.freeCredit?.reason || 'Status unavailable.'}</li>
+                  <li>YouTube quota gate: {readiness.gates?.youtubeQuota?.reason || 'Status unavailable.'}</li>
+                  <li>Watcher handover and environment activation remain server-controlled.</li>
+                </ul>
+              </OpsTechnicalDetails>
+            </OpsSurface>
+
+            <OpsSurface title="Collection limits" meta="Server-enforced cap">
+              <div className="ops-limits" role="list">
+                {(readiness.collectionOptions || []).map((option) => (
+                  <div
+                    key={option.items}
+                    className={`ops-limit-cell ${option.available ? 'is-available' : ''}`}
+                    role="listitem"
+                  >
+                    <strong>{option.items}</strong>
+                    <span>{option.available ? 'Available' : 'Unavailable'}</span>
+                    <p>
+                      {option.items} items: {option.available ? 'available under the current cap' : 'unavailable'}
+                      {option.reason || option.note ? `. ${String(option.reason || option.note).trim()}` : '.'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </OpsSurface>
+          </div>
+
+          <div className="ops-grid-equal">
+            <OpsSurface title="Synchronization configuration">
+              <OpsRows rows={[
+                { label: 'Preparation', value: 'Prepared', tone: 'muted' },
+                { label: 'Activation', value: 'Not activated', tone: 'muted' },
+                { label: 'Daily scheduler', value: 'Proposed only', tone: 'muted' },
+                { label: 'Five-minute dispatcher', value: 'Not registered', tone: 'muted' },
+              ]}
+              />
+              <OpsTechnicalDetails summary="Configuration notes">
+                <ul>
+                  <li>Automatic synchronization is prepared and not activated.</li>
+                  <li>The daily scheduler and five-minute dispatcher are proposed configuration only. They are not registered.</li>
+                </ul>
+              </OpsTechnicalDetails>
+            </OpsSurface>
+
+            <OpsSurface title="Proposed recurring pilot">
+              <OpsRows rows={[
+                { label: 'Authorization', value: 'Not issued', tone: 'warning' },
+                { label: 'Full synchronizations', value: '3', tone: 'muted' },
+                { label: 'Interval', value: '24 hours', tone: 'muted' },
+                { label: 'Expiry', value: '7 days', tone: 'muted' },
+                { label: 'Content items', value: '5', tone: 'muted' },
+                { label: 'Paid expenditure', value: 'Not approved', tone: 'muted' },
+              ]}
+              />
+              <OpsTechnicalDetails summary="Pilot distinction">
+                <ul>
+                  <li>The proposed recurring pilot is not issued.</li>
+                  <li>Proposed values are not active authorization and do not enable expenditure.</li>
+                </ul>
+              </OpsTechnicalDetails>
+            </OpsSurface>
+          </div>
+
+          <OpsSurface title="Financial admission & operational limits">
+            <div className="ops-method">
+              <p>
+                Server-side limits cover each operation, each account day, provider exposure, monthly included credit, concurrent runs, and a remaining-credit buffer.
+              </p>
+              <p>
+                Financial details: {readiness.financialDetails === 'withheld' ? 'withheld on this page' : readiness.financialDetails}.
+                Balances are not calculated or displayed here.
+              </p>
+            </div>
+            <OpsTechnicalDetails summary="Admission policy">
+              <ul>
+                <li>Configured providers are not treated as financially admitted.</li>
+                <li>Blocked gates remain blocked until the server reports otherwise.</li>
+                <li>This page does not edit secrets or start a provider.</li>
+              </ul>
+            </OpsTechnicalDetails>
+          </OpsSurface>
+        </>
       ) : null}
     </div>
   );

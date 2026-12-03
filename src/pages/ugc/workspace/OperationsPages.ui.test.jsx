@@ -108,7 +108,7 @@ describe('UGC synchronization center', () => {
       },
     })
     renderAt('/ugc/admin/settings')
-    expect(await screen.findByRole('heading', { name: 'Provider readiness' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Provider control center/i })).toBeInTheDocument()
     expect(screen.getByText('An unknown provider charge is blocking new execution.')).toBeInTheDocument()
     expect(screen.getByText('The previous text check returned HTTP 503.')).toBeInTheDocument()
     expect(screen.getByText(/5 items: available/)).toBeInTheDocument()
