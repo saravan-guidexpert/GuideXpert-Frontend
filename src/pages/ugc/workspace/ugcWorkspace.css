@@ -4362,3 +4362,40 @@ img.ugc-x-thumb { display: block; object-fit: cover; }
 .ugc-ops-metrics h2 { margin: 0; font-size: 0.95rem; }
 .ugc-ops-metrics article > p:first-of-type { margin: 8px 0 0; color: var(--ink); font-size: 1.35rem; font-weight: 650; }
 .ugc-ops-note { margin: 0; }
+
+/* YouTube data policy notice */
+.ugc-policy {
+  min-width: 0;
+  padding: 14px var(--ugc-space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--ugc-radius);
+  background: var(--surface);
+}
+.ugc-policy-title { margin: 0 0 10px; color: var(--ink); font-size: 13px; font-weight: 650; }
+.ugc-policy-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 6px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ugc-policy-list li {
+  position: relative;
+  padding-left: 16px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ugc-policy-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.45em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+.ugc-policy-list li.is-pending::before { background: #d4a017; }
+.ugc-policy-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
