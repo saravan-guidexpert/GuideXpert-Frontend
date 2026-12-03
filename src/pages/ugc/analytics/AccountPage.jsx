@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { getUgcAnalyticsAccount, listUgcAnalyticsContent } from '../../../utils/adminApi';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { getUgcAccountChanges, getUgcAnalyticsAccount, listUgcAnalyticsContent } from '../../../utils/adminApi';
 import { useUgcFilters } from './filters';
 import AccountStudio from './AccountStudio';
+import { buildPerformanceFixture } from './performanceFixture';
 
 const DEFAULTS = {
   platform: '',
@@ -31,8 +32,10 @@ function filterKey(filters) {
 export default function UgcAccountAnalyticsPage() {
   const { accountId } = useParams();
   const { filters, update, query, search } = useUgcFilters();
+  const [params] = useSearchParams();
   const [report, setReport] = useState(null);
   const [content, setContent] = useState(null);
+  const [performance, setPerformance] = useState(null);
   const reportRequest = useRef(0);
   const contentRequest = useRef(0);
   const key = filterKey(filters);
@@ -57,6 +60,30 @@ export default function UgcAccountAnalyticsPage() {
     });
   }, [accountId, filters.page, key]);
 
+  useEffect(() => {
+    if (params.get('performanceFixture') === '1') {
+      setPerformance({ accountId, data: buildPerformanceFixture() });
+      return undefined;
+    }
+    let active = true;
+    setPerformance(null);
+    getUgcAccountChanges(accountId, { comparison: 'previous_latest', timezone: filters.timezone || 'Asia/Kolkata' }).then((result) => {
+      if (!active) return;
+      if (!result || result.success === false) {
+        const stale = result && (result.status === 404 || /not found|cannot get/i.test(result.message || ''));
+        setPerformance({
+          accountId,
+          error: stale
+            ? 'This API process does not expose historical performance yet.'
+            : (result && result.message) || 'Stored performance could not be loaded.',
+        });
+      } else setPerformance({ accountId, data: result.data });
+    });
+    return () => {
+      active = false;
+    };
+  }, [accountId, filters.timezone, params]);
+
   const ready = report?.accountId === accountId && report?.key === key ? report : null;
   const contentReady = content?.accountId === accountId && content?.key === key && content?.page === filters.page ? content : null;
 
@@ -72,6 +99,9 @@ export default function UgcAccountAnalyticsPage() {
       search={search}
       onChange={update}
       onReset={() => update({ ...DEFAULTS, page: '1' })}
+      performance={performance?.accountId === accountId ? performance.data || null : null}
+      performanceError={performance?.accountId === accountId ? performance.error || '' : ''}
+      performanceLoading={performance?.accountId !== accountId}
     />
   );
 }

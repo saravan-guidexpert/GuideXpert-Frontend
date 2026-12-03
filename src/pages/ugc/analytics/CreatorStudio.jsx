@@ -11,6 +11,7 @@ import {
   LuYoutube,
 } from 'react-icons/lu';
 import { availableCount, coverageCount, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
+import GenreCoverage from './GenreCoverage';
 
 const SECTIONS = [
   ['overview', 'Overview'],
@@ -402,6 +403,7 @@ function Composition({ report }) {
       <section className="ugc-studio-card">
         <h2>Content composition</h2>
         <p>{formatNumber(report.accountOverview.collected.tracked)} collected items. A format is not a genre.</p>
+        <GenreCoverage genres={report.genres} />
         {total === 0 ? <p className="ugc-studio-empty">No collected content in this sample.</p> : (
           <>
             <div className="ugc-studio-segment" style={{ background: `linear-gradient(90deg, ${stops.join(', ')})` }} role="img" aria-label="Collected format distribution" />

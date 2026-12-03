@@ -1,6 +1,9 @@
-import { Component, useEffect, useMemo, useState } from 'react';
+import { Component, useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import {
+  LuBadgeCheck,
+  LuChevronDown,
+  LuChevronRight,
   LuFileText,
   LuTrash2,
   LuGitCompare,
@@ -17,11 +20,13 @@ import {
   LuUsers,
   LuX,
 } from 'react-icons/lu';
+import { FiMoon, FiSun } from 'react-icons/fi';
 import { InstagramLogo, YouTubeLogo } from './platformLogos';
 import { useAuth } from '../../../hooks/useAuth';
 import { getUgcStatus } from '../../../utils/adminApi';
 import { canAccessUgc } from '../../../utils/ugcAccess';
 import { formatTimestamp } from '../analytics/format';
+import { readCrmTheme, revealTheme, writeCrmTheme } from '../../crm-demo/crmTheme';
 import { safeUgcNext } from './paths';
 import { WorkspaceContext } from './ugcWorkspaceContext';
 import './ugcWorkspace.css';
@@ -33,6 +38,7 @@ const GROUPS = [
     label: 'Workspace',
     items: [
       { to: '/ugc/admin', label: 'Overview', icon: LuLayoutDashboard, end: true },
+      { to: '/ugc/admin/influencers', label: 'Influencers', icon: LuBadgeCheck },
       { to: '/ugc/admin/creators', label: 'Creators', icon: LuUsers },
     ],
   },
@@ -47,7 +53,8 @@ const GROUPS = [
     label: 'Intelligence',
     items: [
       { to: '/ugc/admin/content', label: 'Content Library', icon: LuLibrary, end: true },
-      { to: '/ugc/admin/genres', label: 'Genre Analytics', icon: LuTags },
+      { to: '/ugc/admin/genres', label: 'Genre Analytics', icon: LuTags, end: true },
+      { to: '/ugc/admin/genres/review', label: 'Genre review', icon: LuTags },
       { to: '/ugc/admin/comparisons', label: 'Comparisons', icon: LuGitCompare },
     ],
   },
@@ -63,6 +70,7 @@ const GROUPS = [
 ];
 
 const TITLES = [
+  [/\/ugc\/admin\/influencers$/, 'Influencers'],
   [/\/ugc\/admin\/creators\/[^/]+$/, 'Creator analytics'],
   [/\/ugc\/admin\/creators$/, 'Creators'],
   [/\/ugc\/admin\/instagram$/, 'Instagram'],
@@ -70,6 +78,7 @@ const TITLES = [
   [/\/ugc\/admin\/accounts\/[^/]+$/, 'Account analytics'],
   [/\/ugc\/admin\/content\/[^/]+$/, 'Content analytics'],
   [/\/ugc\/admin\/content$/, 'Content Library'],
+  [/\/ugc\/admin\/genres\/review$/, 'Genre review'],
   [/\/ugc\/admin\/genres$/, 'Genre Analytics'],
   [/\/ugc\/admin\/comparisons$/, 'Comparisons'],
   [/\/ugc\/admin\/sync$/, 'Synchronization'],
@@ -85,13 +94,53 @@ function titleFor(pathname) {
 }
 
 function crumbsFor(pathname) {
-  return ['Workspace', titleFor(pathname)];
+  const current = titleFor(pathname);
+  let best = null;
+  for (const group of GROUPS) {
+    for (const item of group.items) {
+      const matches = item.end
+        ? pathname === item.to
+        : pathname === item.to || pathname.startsWith(`${item.to}/`);
+      if (!matches) continue;
+      if (!best || item.to.length > best.to.length) {
+        best = { parent: group.label, to: item.to, label: item.label };
+      }
+    }
+  }
+  if (!best) return { parent: 'Workspace', current };
+  return {
+    parent: best.parent,
+    current: pathname === best.to ? best.label : current,
+  };
 }
 
 function initials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return 'A';
   return `${parts[0][0] || ''}${parts[1]?.[0] || ''}`.toUpperCase();
+}
+
+function formatObservationStamp(value, timezone = 'Asia/Kolkata') {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const day = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    timeZone: timezone,
+  }).format(date);
+  const time = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: timezone,
+  }).format(date).toLowerCase();
+  return `${day} · ${time}`;
+}
+
+function accountRoleLabel(user) {
+  if (user?.isSuperAdmin) return 'Super admin';
+  return 'Account';
 }
 
 class WorkspaceErrorBoundary extends Component {
@@ -158,13 +207,27 @@ function Sidebar({ collapsed, user, onNavigate }) {
         <span className="ugc-avatar" aria-hidden="true">{initials(user?.name)}</span>
         {collapsed ? <span className="ugc-sr">{user?.name || 'Account'}</span> : (
           <span>
-            <strong>{user?.name || 'Account'}</strong>
-            <em>Signed in</em>
+            <strong>{user?.username || user?.name || 'Account'}</strong>
+            <em>{user?.isSuperAdmin ? 'Super admin' : 'Administrator'}</em>
           </span>
         )}
       </div>
     </>
   );
+}
+
+function ugcAccessLabel(user, access) {
+  const section = user?.isSuperAdmin === true || (Array.isArray(user?.sectionAccess) && user.sectionAccess.includes('ugc'));
+  if (!section) return 'UGC section not granted';
+  if (!access) return 'UGC section granted';
+  if (access.code === 'local_execution_inactive' || access.localExecution === 'inactive') return 'Local execution inactive';
+  if (access.code === 'synchronization_permission_missing' || access.synchronizationPermission === 'missing') return 'Synchronization permission missing';
+  if (access.accountCode === 'authorization_expired') return 'Execution authorization expired';
+  if (access.accountCode === 'authorization_missing') return 'Execution authorization missing';
+  if (access.accountCode === 'youtube_restricted') return 'YouTube execution restricted';
+  if (access.synchronizationPermission === 'granted' && access.accountCode === 'available') return 'Synchronization permission granted';
+  if (access.accountReason) return access.accountReason;
+  return 'UGC section granted';
 }
 
 function StatusPanel({ title, children }) {
@@ -188,6 +251,14 @@ export default function UgcWorkspaceLayout() {
   const [drawer, setDrawer] = useState(false);
   const [observedAt, setObservedAt] = useState(null);
   const [search, setSearch] = useState(null);
+  const [operatorAccess, setOperatorAccessState] = useState(null);
+  const [theme, setTheme] = useState(readCrmTheme);
+  const setOperatorAccess = useCallback((value) => setOperatorAccessState(value), []);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-crm-theme', theme);
+    return () => document.documentElement.removeAttribute('data-crm-theme');
+  }, [theme]);
 
   useEffect(() => {
     if (!isAuthenticated || !canAccessUgc(user)) return undefined;
@@ -206,8 +277,9 @@ export default function UgcWorkspaceLayout() {
   const context = useMemo(() => ({
     setObservedAt,
     setSearch,
+    setOperatorAccess,
     status: result?.data || null,
-  }), [result]);
+  }), [result, setOperatorAccess]);
 
   if (!isAuthenticated) {
     const next = safeUgcNext(`${location.pathname}${location.search || ''}`);
@@ -240,6 +312,18 @@ export default function UgcWorkspaceLayout() {
   const title = titleFor(location.pathname);
   const crumbs = crumbsFor(location.pathname);
   const timezone = params.get('tz') || 'Asia/Kolkata';
+  const observationStamp = formatObservationStamp(observedAt, timezone);
+  const observationFull = observedAt ? formatTimestamp(observedAt, timezone) : null;
+  const accountName = user?.username || user?.name || 'Account';
+  const accountRole = accountRoleLabel(user);
+  const pageHasIntro = location.pathname === '/ugc/admin'
+    || location.pathname === '/ugc/admin/influencers'
+    || location.pathname === '/ugc/admin/creators'
+    || location.pathname === '/ugc/admin/instagram'
+    || location.pathname === '/ugc/admin/youtube'
+    || location.pathname === '/ugc/admin/content'
+    || /^\/ugc\/admin\/creators\/[^/]+$/.test(location.pathname)
+    || /^\/ugc\/admin\/accounts\/[^/]+$/.test(location.pathname);
 
   function toggleCollapsed() {
     setCollapsed((value) => {
@@ -248,11 +332,18 @@ export default function UgcWorkspaceLayout() {
     });
   }
 
-  const pageHasIntro = location.pathname === '/ugc/admin' || location.pathname === '/ugc/admin/creators' || location.pathname === '/ugc/admin/instagram' || location.pathname === '/ugc/admin/youtube' || location.pathname === '/ugc/admin/content' || /^\/ugc\/admin\/creators\/[^/]+$/.test(location.pathname) || /^\/ugc\/admin\/accounts\/[^/]+$/.test(location.pathname);
+  function toggleTheme(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const next = theme === 'dark' ? 'light' : 'dark';
+    revealTheme(next, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, (value) => {
+      setTheme(value);
+      writeCrmTheme(value);
+    });
+  }
 
   return (
     <WorkspaceContext.Provider value={context}>
-      <div className={`ugc-shell${collapsed ? ' is-collapsed' : ''}`}>
+      <div className={`ugc-shell${collapsed ? ' is-collapsed' : ''}`} data-theme={theme}>
         <aside className={`ugc-sidebar${collapsed ? ' is-collapsed' : ''}`}>
           <Sidebar collapsed={collapsed} user={user} onNavigate={() => setDrawer(false)} />
         </aside>
@@ -269,33 +360,78 @@ export default function UgcWorkspaceLayout() {
         ) : null}
         <div className="ugc-main">
           <header className="ugc-header">
-            <button type="button" className="ugc-icon-btn ugc-mobile-only" aria-label="Open navigation" onClick={() => setDrawer(true)}>
-              <LuMenu size={17} />
-            </button>
-            <button type="button" className="ugc-icon-btn ugc-desktop-only" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={toggleCollapsed}>
-              <LuPanelLeft size={17} />
-            </button>
-            <div className="ugc-titleblock">
-              <p className="ugc-crumbs">{crumbs[0]} / <b>{crumbs[1]}</b></p>
-              {pageHasIntro ? null : <h1 className="ugc-header-title">{title}</h1>}
+            <div className="ugc-topbar-left">
+              <button type="button" className="ugc-icon-btn ugc-mobile-only" aria-label="Open navigation" onClick={() => setDrawer(true)}>
+                <LuMenu size={17} />
+              </button>
+              <button type="button" className="ugc-icon-btn ugc-desktop-only" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={toggleCollapsed}>
+                <LuPanelLeft size={17} />
+              </button>
+              <span className="ugc-topbar-divider ugc-topbar-divider-left" aria-hidden="true" />
+              <nav className="ugc-crumbs" aria-label="Breadcrumb">
+                <ol>
+                  <li className="ugc-crumb-parent">{crumbs.parent}</li>
+                  <li className="ugc-crumb-sep" aria-hidden="true"><LuChevronRight size={14} /></li>
+                  <li className="ugc-crumb-current" aria-current="page">{crumbs.current}</li>
+                </ol>
+              </nav>
+              {pageHasIntro ? null : <h1 className="ugc-sr">{title}</h1>}
             </div>
-            <div className="ugc-header-tools">
+
+            <div className="ugc-topbar-right">
               {search ? (
                 <label className="ugc-search">
-                  <LuSearch aria-hidden="true" />
+                  <LuSearch aria-hidden="true" size={15} />
                   <span className="ugc-sr">{search.label}</span>
                   <input placeholder={search.label} value={search.value} onChange={(event) => search.onChange(event.target.value)} />
                 </label>
               ) : null}
-              <p className="ugc-fresh">
-                <span>Latest observation</span>
-                <b>{observedAt ? formatTimestamp(observedAt, timezone) : 'Shown on each report'}</b>
-              </p>
+
+              <div
+                className={`ugc-fresh${observationStamp ? ' is-ready' : ' is-empty'}`}
+                title={observationFull || undefined}
+              >
+                <span className="ugc-fresh-dot" aria-hidden="true" />
+                <span className="ugc-fresh-copy">
+                  <span className="ugc-fresh-label">{observationStamp ? 'Latest observation' : 'Observation'}</span>
+                  <b className="ugc-fresh-value">{observationStamp || 'Shown on each report'}</b>
+                </span>
+              </div>
+
+              <span className="ugc-topbar-divider ugc-topbar-divider-right" aria-hidden="true" />
+
+              <button
+                type="button"
+                className="ugc-theme"
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                onClick={toggleTheme}
+              >
+                {theme === 'dark' ? <FiSun size={16} strokeWidth={1.75} /> : <FiMoon size={16} strokeWidth={1.75} />}
+              </button>
+
               <details className="ugc-account">
-                <summary>{user?.name || 'Account'}</summary>
+                <summary aria-label={`Account menu for ${accountName}`}>
+                  <span className="ugc-account-avatar" aria-hidden="true">{initials(user?.name || user?.username)}</span>
+                  <span className="ugc-account-meta">
+                    <strong>{accountName}</strong>
+                    <em>{accountRole}</em>
+                  </span>
+                  <LuChevronDown className="ugc-account-chevron" size={14} aria-hidden="true" />
+                </summary>
                 <div className="ugc-account-menu">
+                  <div className="ugc-account-menu-identity">
+                    <span className="ugc-account-avatar" aria-hidden="true">{initials(user?.name || user?.username)}</span>
+                    <span>
+                      <strong>{accountName}</strong>
+                      <em>{user?.isSuperAdmin ? 'Super admin' : 'Administrator'}</em>
+                    </span>
+                  </div>
+                  <p><span>Username</span><b>{user?.username || 'Not recorded'}</b></p>
+                  <p><span>Role</span><b>{user?.isSuperAdmin ? 'Super admin' : 'Administrator'}</b></p>
+                  <p><span>UGC access</span><b>{ugcAccessLabel(user, operatorAccess)}</b></p>
                   <button type="button" onClick={() => logout()}>
-                    <LuLogOut size={15} /> Log out
+                    <LuLogOut size={15} /> Sign out
                   </button>
                 </div>
               </details>

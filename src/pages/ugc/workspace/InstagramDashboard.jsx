@@ -586,6 +586,7 @@ function Methodology({ report }) {
               {report.formats?.shortsClassification?.availability === 'unsupported' ? 'Classification is unavailable. ' : ''}
               Reel, image, carousel, and video describe format, not genre. Content composition is the collected format distribution.
             </p>
+            <p>{report.genres?.availability === 'present' ? `Stored dominant genre ${report.genres.dominant?.genre || 'unavailable'}. Classified ${report.genres.sample?.classified ?? 0} of ${report.genres.sample?.content ?? 0} collected items. This sample is not the whole library.` : 'Stored genre classification is unavailable for this account. No genre has been assigned.'}</p>
           </article>
           <article>
             <h3>Provider-reported counts</h3>

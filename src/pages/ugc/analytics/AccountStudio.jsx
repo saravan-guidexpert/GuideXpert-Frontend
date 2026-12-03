@@ -11,6 +11,8 @@ import {
   LuYoutube,
 } from 'react-icons/lu';
 import { availableCount, coverageCount, formatCompactNumber, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
+import GenreCoverage from './GenreCoverage';
+import PerformancePanel from './PerformancePanel';
 
 const FORMATS = ['image', 'carousel', 'video', 'reel'];
 const DEFAULTS = {
@@ -154,6 +156,9 @@ export default function AccountStudio({
   search,
   onChange,
   onReset,
+  performance,
+  performanceError,
+  performanceLoading,
 }) {
   if (loading) {
     return (
@@ -176,6 +181,7 @@ export default function AccountStudio({
         <Link className="ugc-acct-back" to={`/ugc/admin/creators/${overview.creator.id}${search ? `?${search}` : ''}`}>Back to creator</Link>
       ) : null}
       <Profile report={report} filters={filters} />
+      <PerformancePanel data={performance} error={performanceError} loading={performanceLoading} title="Influencer performance" />
       <Filters filters={filters} onChange={onChange} onReset={onReset} />
       <div className="ugc-acct-grid">
         <Engagement report={report} />
@@ -482,6 +488,7 @@ function Composition({ report }) {
     <section className="ugc-acct-card">
       <h2>Content composition</h2>
       <p>{formatNumber(report.accountOverview.collected.tracked)} collected items. A format is not a genre.</p>
+      <GenreCoverage genres={report.genres} className="ugc-acct-card" />
       {total === 0 ? <p className="ugc-acct-empty">No collected content in this sample.</p> : (
         <>
           <div className="ugc-acct-segment" style={{ background: `linear-gradient(90deg, ${stops.join(', ')})` }} role="img" aria-label="Collected format distribution" />

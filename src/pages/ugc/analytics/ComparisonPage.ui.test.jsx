@@ -9,9 +9,22 @@ vi.mock('recharts', () => {
 vi.mock('../../../utils/adminApi', () => ({
   listUgcAnalyticsCreators: vi.fn(),
   getUgcComparison: vi.fn(),
+  getUgcGenreDiscovery: vi.fn(),
+  postUgcComparisonAi: vi.fn(),
+  getUgcComparisonHistory: vi.fn(),
+  getUgcComparisonHistoryItem: vi.fn(),
+  postUgcComparisonRefresh: vi.fn(),
 }))
 
-import { getUgcComparison, listUgcAnalyticsCreators } from '../../../utils/adminApi'
+import {
+  getUgcComparison,
+  getUgcComparisonHistory,
+  getUgcComparisonHistoryItem,
+  getUgcGenreDiscovery,
+  listUgcAnalyticsCreators,
+  postUgcComparisonAi,
+  postUgcComparisonRefresh,
+} from '../../../utils/adminApi'
 import ComparisonPage from './ComparisonPage'
 
 function metric(status, value = null, extra = {}) {
@@ -49,8 +62,11 @@ const account = (platform, id, values) => ({
     subscriberAggregateEngagement: metric('unsupported', null),
     followerGrowthAbsolute: metric('insufficient_data', null),
     subscriberGrowthAbsolute: metric('insufficient_data', null),
+    postsPerDay: metric('insufficient_data', null),
+    averageIntervalMs: metric('insufficient_data', null),
   },
   posting: { latestPublishedAt: '2026-06-29T13:18:34.000Z', label: 'observed_sample', weekdayDistribution: [{ weekday: 'Mon', count: 1 }], hourDistribution: [] },
+  formats: [],
   coverage: { complete: false, ratio: 0.5 },
 })
 
@@ -95,7 +111,7 @@ afterEach(() => {
 })
 
 describe('comparison workspace', () => {
-  it('selects creators and accounts, blocks duplicates and a sixth subject, and compares from the URL', async () => {
+  it('selects creators and accounts without AI calls, then generates AI only on explicit click', async () => {
     listUgcAnalyticsCreators.mockResolvedValue({
       success: true,
       data: {
@@ -110,38 +126,107 @@ describe('comparison workspace', () => {
       },
     })
     getUgcComparison.mockResolvedValue(report())
+    getUgcComparisonHistory.mockResolvedValue({ success: true, comparisons: [] })
+    getUgcGenreDiscovery.mockResolvedValue({ success: true, data: { influencers: [] } })
+    postUgcComparisonAi.mockResolvedValue({
+      success: true,
+      cached: false,
+      mayIncurAiExpenditure: false,
+      comparison: {
+        id: 'cmp1',
+        potentiallyOutdated: false,
+        result: {
+          executiveSummary: 'Stored metrics differ across the sample.',
+          individualAnalyses: [{ subjectKey: 'creator:c1', campaignSuitability: 'Limited by sample size', contentStrengths: ['Sample available'], performanceLimitations: ['Coverage incomplete'] }],
+          strategicRecommendations: { shortlist: ['creator:c1'], reasons: ['Evidence-limited'], tradeoffs: ['Small sample'], campaignRoles: ['Exploratory'], suggestedFormats: ['image'] },
+          limitations: ['Audience demographics unavailable'],
+          evidenceReferences: [{ id: 'metric:creator:c1:followers', kind: 'metric' }],
+        },
+      },
+    })
+    getUgcComparisonHistoryItem.mockResolvedValue({
+      success: true,
+      comparison: {
+        id: 'cmp1',
+        potentiallyOutdated: false,
+        result: {
+          executiveSummary: 'Opened from history without AI.',
+          individualAnalyses: [],
+          strategicRecommendations: { shortlist: [], reasons: [], tradeoffs: [], campaignRoles: [], suggestedFormats: [] },
+          limitations: [],
+          evidenceReferences: [],
+        },
+      },
+    })
+
     renderPage()
-    expect(await screen.findByRole('heading', { name: 'Compare influencers' })).toBeInTheDocument()
-    expect(screen.getByText('No subjects selected.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Compare influencers.' })).toBeInTheDocument()
+    expect(postUgcComparisonAi).not.toHaveBeenCalled()
+    expect(postUgcComparisonRefresh).not.toHaveBeenCalled()
+
     fireEvent.click(await screen.findByRole('button', { name: 'Add Alpha' }))
-    expect(screen.getByRole('button', { name: 'Add Alpha' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Add Alpha' }))
-    expect(screen.getAllByRole('button', { name: /Remove creator:c1/ }).length).toBe(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Expand accounts for Beta' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add youtube beta' }))
     expect(await screen.findByText('27.2248%')).toBeInTheDocument()
-    expect(screen.getByText(/Beta has a higher average observed like count/)).toBeInTheDocument()
-    expect(screen.getByText('Data-derived')).toBeInTheDocument()
-    expect(screen.getAllByText(/limited comparability/i).length).toBeGreaterThan(0)
-    expect(screen.getByText(/Genre classification is unavailable/)).toBeInTheDocument()
-    expect(screen.getByText(/AI-generated analysis is currently unavailable/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /generate ai/i })).not.toBeInTheDocument()
-    expect(screen.getAllByText('Insufficient data').length).toBeGreaterThan(0)
+    expect(postUgcComparisonAi).not.toHaveBeenCalled()
     expect(getUgcComparison).toHaveBeenCalled()
-    expect(screen.getByText('Observed likes')).toBeInTheDocument()
-    expect(document.querySelector('.ugc-compare-scroll')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Add Gamma' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Add Delta' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Add Epsilon' }))
-    expect(screen.getByRole('button', { name: 'Add Zeta' })).toBeDisabled()
+
     fireEvent.change(screen.getByLabelText('Search by name or handle'), { target: { value: 'alpha' } })
     await waitFor(() => expect(listUgcAnalyticsCreators).toHaveBeenCalledWith(expect.objectContaining({ q: 'alpha' }), undefined, expect.any(Object)))
+    expect(postUgcComparisonAi).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Discovery' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Run discovery' }))
+    await waitFor(() => expect(getUgcGenreDiscovery).toHaveBeenCalled())
+    expect(postUgcComparisonAi).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Compare' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Generate AI Comparison' }))
+    await waitFor(() => expect(postUgcComparisonAi).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText(/Stored metrics differ across the sample/)).toBeInTheDocument()
+    expect(postUgcComparisonRefresh).not.toHaveBeenCalled()
   })
 
-  it('shows an error and keeps filters in the URL', async () => {
+  it('opens saved history without posting AI and keeps filters in the URL on error', async () => {
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
     getUgcComparison.mockResolvedValue({ success: false, message: 'The comparison query is not valid.' })
+    getUgcComparisonHistory.mockResolvedValue({
+      success: true,
+      comparisons: [{
+        id: 'hist1',
+        subjects: [{ type: 'account', id: 'a1' }, { type: 'account', id: 'a2' }],
+        objective: 'educational_campaigns',
+        generatedAt: '2026-12-03T10:00:00.000Z',
+        status: 'completed',
+        potentiallyOutdated: false,
+      }],
+    })
+    getUgcComparisonHistoryItem.mockResolvedValue({
+      success: true,
+      comparison: {
+        id: 'hist1',
+        potentiallyOutdated: true,
+        result: {
+          executiveSummary: 'History only.',
+          individualAnalyses: [],
+          strategicRecommendations: { shortlist: [], reasons: [], tradeoffs: [], campaignRoles: [], suggestedFormats: [] },
+          limitations: ['outdated'],
+          evidenceReferences: [],
+        },
+      },
+    })
+
     renderPage('/ugc/admin/comparisons?subjects=creator:c1,creator:c2&ownership=owned')
     expect(await screen.findByRole('alert')).toHaveTextContent('The comparison query is not valid.')
+    fireEvent.click(screen.getByRole('button', { name: 'Data filters' }))
     expect(screen.getByLabelText('Ownership').value).toBe('owned')
+    expect(postUgcComparisonAi).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Saved reports' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open saved report' }))
+    await waitFor(() => expect(getUgcComparisonHistoryItem).toHaveBeenCalledWith('hist1'))
+    expect(await screen.findByText('History only.')).toBeInTheDocument()
+    expect(postUgcComparisonAi).not.toHaveBeenCalled()
+    expect(postUgcComparisonRefresh).not.toHaveBeenCalled()
   })
 })

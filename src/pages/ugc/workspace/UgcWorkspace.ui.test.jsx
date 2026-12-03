@@ -14,6 +14,13 @@ vi.mock('../../../utils/adminApi', () => ({
   listUgcAnalyticsCreators: vi.fn(),
   getUgcAnalyticsAccount: vi.fn(),
   getUgcComparison: vi.fn(),
+  postUgcComparisonAi: vi.fn(),
+  getUgcComparisonHistory: vi.fn(async () => ({ success: true, comparisons: [] })),
+  getUgcComparisonHistoryItem: vi.fn(),
+  postUgcComparisonRefresh: vi.fn(),
+  getUgcGenreWorkspace: vi.fn(),
+  getUgcGenreQueue: vi.fn(),
+  getUgcGenreDiscovery: vi.fn(),
   listUgcContentLibrary: vi.fn(),
   listUgcCreators: vi.fn(async () => ({ success: true, data: { creators: [] } })),
   getUgcOperationsOverview: vi.fn(),
@@ -26,8 +33,9 @@ vi.mock('../../../utils/api', () => ({
 }))
 vi.mock('../../crm-app/RippleGrid', () => ({ default: () => null }))
 
-import { getUgcAnalyticsAccount, getUgcAnalyticsOverview, getUgcComparison, getUgcOperationsHistory, getUgcOperationsOverview, getUgcStatus, listUgcAnalyticsCreators, listUgcContentLibrary } from '../../../utils/adminApi'
+import { getUgcAnalyticsAccount, getUgcAnalyticsOverview, getUgcComparison, getUgcGenreQueue, getUgcGenreWorkspace, getUgcOperationsHistory, getUgcOperationsOverview, getUgcStatus, listUgcAnalyticsCreators, listUgcContentLibrary } from '../../../utils/adminApi'
 import ComparisonPage from '../analytics/ComparisonPage'
+import GenreWorkspace from '../analytics/GenreWorkspace'
 import UgcWorkspaceLayout from './UgcWorkspaceLayout'
 import UgcLoginPage from './UgcLoginPage'
 import UgcLegacyRedirect from './UgcLegacyRedirect'
@@ -55,7 +63,7 @@ function renderWorkspace(path, page) {
             <Route path="instagram" element={<PlatformPage platform="instagram" />} />
             <Route path="youtube" element={<PlatformPage platform="youtube" />} />
             <Route path="content" element={<ContentLibraryPage />} />
-            <Route path="genres" element={<PendingPages page="genres" />} />
+            <Route path="genres" element={<GenreWorkspace />} />
             <Route path="comparisons" element={<ComparisonPage />} />
             <Route path="sync" element={<SyncCenterPage />} />
             <Route path="*" element={<PendingPages page="missing" />} />
@@ -109,10 +117,31 @@ describe('UGC workspace shell', () => {
 
   it('opens the mobile navigation drawer', async () => {
     getUgcStatus.mockResolvedValue(enabled)
+    getUgcGenreWorkspace.mockResolvedValue({ success: false, status: 404, message: 'This API process does not expose genre intelligence.' })
+    getUgcGenreQueue.mockResolvedValue({ success: false, status: 404, message: 'Queue unavailable' })
     renderWorkspace('/ugc/admin/genres')
     fireEvent.click(await screen.findByRole('button', { name: 'Open navigation' }))
     expect(screen.getAllByRole('link', { name: 'Instagram' }).length).toBeGreaterThan(0)
-    expect(screen.getByText(/AI classification has not been enabled/)).toBeInTheDocument()
+    expect(screen.getAllByText(/No stored genre classification is available/).length).toBeGreaterThan(0)
+  })
+
+  it('toggles dark mode on the workspace shell', async () => {
+    getUgcStatus.mockResolvedValue(enabled)
+    getUgcGenreWorkspace.mockResolvedValue({ success: false, status: 404, message: 'This API process does not expose genre intelligence.' })
+    getUgcGenreQueue.mockResolvedValue({ success: false, status: 404, message: 'Queue unavailable' })
+    window.matchMedia = vi.fn().mockImplementation(() => ({
+      matches: true,
+      media: '(prefers-reduced-motion: reduce)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    renderWorkspace('/ugc/admin/genres')
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch to dark mode' }))
+    const shell = document.querySelector('.ugc-shell')
+    expect(shell).toHaveAttribute('data-theme', 'dark')
+    expect(localStorage.getItem('gx-crm-theme')).toBe('dark')
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+    expect(shell).toHaveAttribute('data-theme', 'light')
   })
 
   it('shows Instagram metrics from the account report and an empty YouTube directory', async () => {

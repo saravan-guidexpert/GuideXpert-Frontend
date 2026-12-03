@@ -750,7 +750,8 @@ function Methodology({ report, timezone }) {
           </article>
           <article>
             <h3>Format, classification, and ownership</h3>
-            <p>Content format describes the stored format, such as video. It is not a genre. Genre classification is not applied on this page.</p>
+            <p>Content format describes the stored format, such as video. It is not a genre. YouTube media is not sent to a model.</p>
+            <p>{report.genres?.availability === 'present' ? `Stored dominant genre ${report.genres.dominant?.genre || 'unavailable'}. Classified ${report.genres.sample?.classified ?? 0} of ${report.genres.sample?.content ?? 0}.` : 'Stored genre classification is unavailable for this channel. No genre has been assigned.'}</p>
             <p>Shorts classification is unavailable. Duration, title text, and video id are not used to classify Shorts.</p>
             <p>
               {collected ? `${formatNumber(collected.owned)} owned and ${formatNumber(collected.collaboratorAssociated)} collaborator-associated in this sample. ` : ''}
