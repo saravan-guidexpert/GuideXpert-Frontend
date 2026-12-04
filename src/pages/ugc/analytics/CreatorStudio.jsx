@@ -12,6 +12,7 @@ import {
 } from 'react-icons/lu';
 import { availableCount, coverageCount, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
 import GenreCoverage from './GenreCoverage';
+import OriginalLinkActions from '../OriginalLink.jsx';
 
 const SECTIONS = [
   ['overview', 'Overview'],
@@ -360,6 +361,9 @@ function Ranked({ report, timezone, onChange }) {
                 ) : (
                   <div><RankRow index={index} format={item.format} presentation={presentation} meta={meta} value={value} unit={unit} max={max} /></div>
                 )}
+                <p className="ugc-orig-rank">
+                  <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform} format={item.format} />
+                </p>
               </li>
             );
           })}

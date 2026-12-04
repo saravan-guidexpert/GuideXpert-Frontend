@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LuSearch, LuSlidersHorizontal } from 'react-icons/lu';
 import { ADVANCED_FILTER_KEYS, EMPTY_FILTERS } from './constants';
+import OriginalLinkActions from '../../OriginalLink.jsx';
 
 function advancedCount(filters) {
   return ADVANCED_FILTER_KEYS.reduce((sum, key) => sum + (filters[key] ? 1 : 0), 0);
@@ -272,6 +273,15 @@ export default function GenreDiscovery({
                     Reasons: {row.matchReasons.map((reason) => `${reason.kind}=${reason.value}`).join(', ')}
                   </p>
                 ) : null}
+                {(row.matchedContent || []).length ? (
+                  <ul className="ugc-genre-matched" aria-label="Matched posts">
+                    {row.matchedContent.map((item) => (
+                      <li key={item.contentId}>
+                        <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform} format={item.format} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <p className="ugc-genre-meta">{row.matchingNote || discovery.data.matchingNote || 'Keyword/exact matching only.'}</p>
               </li>
             ))}
@@ -287,7 +297,10 @@ export default function GenreDiscovery({
             <Link key={`inf-${row.id}`} to={`/ugc/admin/creators/${row.id}`}>{row.label}</Link>
           ))}
           {(content || []).map((row) => (
-            <Link key={`content-${row.id}`} to={`/ugc/admin/content/${row.id}`}>{row.label}</Link>
+            <span className="ugc-genre-link-item" key={`content-${row.id}`}>
+              <Link to={`/ugc/admin/content/${row.id}`}>{row.label}</Link>
+              <OriginalLinkActions variant="text" permalink={row.permalink} platform={row.platform} format={row.format} />
+            </span>
           ))}
         </div>
       ) : null}

@@ -196,6 +196,18 @@ export const getUgcProviderReadiness = async (token = getStoredToken(), options 
   return adminRequest('/ugc/operations/providers', readOptions(options), token);
 };
 
+export const getUgcClassificationStatus = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/operations/classification-status', readOptions(options), token);
+};
+
+// Pause and revoke only ever STOP automatic classification spending. Activation and resume are owner-only server scripts.
+export const postUgcClassificationPolicy = async (action, body, token = getStoredToken()) => {
+  return adminRequest(`/ugc/operations/classification-policy/${action === 'revoke' ? 'revoke' : 'pause'}`, {
+    method: 'POST',
+    body: JSON.stringify({ ...(body || {}), confirm: true }),
+  }, token);
+};
+
 export const postUgcSchedule = async (accountId, body, token = getStoredToken()) => {
   return adminRequest(`/ugc/operations/accounts/${encodeURIComponent(accountId)}/schedule`, {
     method: 'POST',

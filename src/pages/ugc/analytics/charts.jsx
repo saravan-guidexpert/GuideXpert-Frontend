@@ -1,5 +1,6 @@
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatNumber, formatTimestamp } from './format';
+import OriginalLinkActions from '../OriginalLink.jsx';
 
 const COLORS = {
   likes: '#1e3a5f',
@@ -108,22 +109,33 @@ export function PerformanceBars({ items }) {
   const rows = (items || []).slice(0, 5).map((item) => ({
     label: item.platformContentId,
     likes: item.likes?.availability === 'present' || item.likes?.availability === 'zero' ? item.likes.value : null,
+    item,
   })).filter((row) => row.likes != null);
   if (rows.length === 0) {
     return <ChartFrame title="Top collected content"><p className="text-sm text-slate-600">No usable like counts in this sample.</p></ChartFrame>;
   }
   return (
-    <ChartFrame title="Top collected content" note="Ranked from the analyzed sample, not from a paginated slice.">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={rows}>
-          <CartesianGrid stroke="#e2e8f0" />
-          <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-          <YAxis tick={{ fontSize: 11 }} />
-          <Tooltip />
-          <Legend />
-          <Bar dataKey="likes" name="Likes" fill={COLORS.likes} />
-        </BarChart>
-      </ResponsiveContainer>
-    </ChartFrame>
+    <>
+      <ChartFrame title="Top collected content" note="Ranked from the analyzed sample, not from a paginated slice.">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows}>
+            <CartesianGrid stroke="#e2e8f0" />
+            <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+            <YAxis tick={{ fontSize: 11 }} />
+            <Tooltip />
+            <Legend />
+            <Bar dataKey="likes" name="Likes" fill={COLORS.likes} />
+          </BarChart>
+        </ResponsiveContainer>
+      </ChartFrame>
+      <ul className="mt-2 space-y-1 text-sm text-slate-700" aria-label="Original content for the top collected items">
+        {rows.map((row) => (
+          <li key={row.item.contentId || row.label}>
+            {row.label}{' '}
+            <OriginalLinkActions variant="text" permalink={row.item.permalink} platform={row.item.platform} format={row.item.format} />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

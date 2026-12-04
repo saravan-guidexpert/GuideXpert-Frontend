@@ -1,3 +1,5 @@
+import OriginalLinkActions from '../OriginalLink.jsx';
+
 function numberText(value) {
   if (value == null || Number.isNaN(Number(value))) return 'Missing';
   return String(value);
@@ -73,6 +75,8 @@ export default function PerformancePanel({ data, loading, error, title = 'Histor
                 <tr key={row.contentId} className="border-t border-slate-100">
                   <td className="py-2 pr-3">
                     {row.platformContentId}
+                    {' '}
+                    <OriginalLinkActions variant="text" permalink={row.permalink} platform={row.platform} format={row.format} />
                     {row.stale ? ' · Not in the latest sample. Not monitored.' : ''}
                     {row.collaborator ? ' · Collaborator, not owned.' : ''}
                     {row.discovery?.classification === 'previously_published_newly_sampled' ? ' · Older post newly sampled.' : ''}

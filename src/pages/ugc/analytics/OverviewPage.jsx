@@ -14,6 +14,7 @@ import { formatCompactNumber, formatNumber, formatPercent, formatTimestamp, metr
 import { useUgcFilters } from './filters';
 import { EmptyState, ErrorState } from './ui';
 import { useUgcWorkspace } from '../workspace/ugcWorkspaceContext';
+import OriginalLinkActions from '../OriginalLink.jsx';
 
 function libraryPayload(response) {
   if (!response?.success) return { items: [], total: null };
@@ -556,6 +557,9 @@ function ContentRow({ item, timezone, rank, first }) {
           )}
         </span>
       </Link>
+      <p className="ugc-orig-rank">
+        <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform} format={item.format} />
+      </p>
     </li>
   );
 }

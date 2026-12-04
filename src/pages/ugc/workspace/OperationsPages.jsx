@@ -5,6 +5,7 @@ import { getUgcAnalyticsAccount, getUgcOperationsHistory, getUgcOperationsOvervi
 import { formatNumber, formatTimestamp } from '../analytics/format';
 import { ErrorState } from '../analytics/ui';
 import { useUgcWorkspace } from './ugcWorkspaceContext';
+import ClassificationPanel from './ClassificationPanel';
 import {
   LockIcon,
   OpsAlert,
@@ -741,6 +742,8 @@ export function ProviderSettingsPage() {
             </div>
             <p className="ops-execution-meta">Read-only</p>
           </section>
+
+          <ClassificationPanel />
 
           <section aria-label="Integrations">
             <div className="ops-surface-head" style={{ marginBottom: 10 }}>

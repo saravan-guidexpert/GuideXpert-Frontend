@@ -39,6 +39,48 @@ afterEach(() => {
 })
 
 describe('genre workspace', () => {
+  it('links every discovered post to its original and never opens or copies it for the admin', async () => {
+    const REEL = 'https://www.instagram.com/reel/DaxoX5GIIer/'
+    getUgcGenreWorkspace.mockResolvedValue({
+      ...workspace,
+      data: {
+        ...workspace.data,
+        content: [
+          { id: 'post-1', label: 'Python tutorial', platform: 'instagram', format: 'reel', permalink: { value: REEL, availability: 'present' } },
+          { id: 'post-2', label: 'Old post', platform: 'instagram', format: 'image', permalink: { value: null, availability: 'missing' } },
+        ],
+      },
+    })
+    getUgcGenreQueue.mockResolvedValue({ success: true, data: { geminiEnabled: false, items: [] } })
+    getUgcGenreDiscovery.mockResolvedValue({
+      success: true,
+      data: {
+        influencers: [{
+          accountId: 'acct-1', creatorId: 'creator-1', displayName: 'Ada', platform: 'instagram', fit: 'strong', strong: true,
+          matchedPosts: 1,
+          matchedContent: [{ contentId: 'post-1', platform: 'instagram', format: 'carousel', permalink: { value: 'https://www.instagram.com/p/DanBHITIMbZ/', availability: 'present' } }],
+        }],
+      },
+    })
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    render(<MemoryRouter><GenreWorkspace /></MemoryRouter>)
+    expect(await screen.findByText(/Technology and AI/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
+    fireEvent.change(screen.getByLabelText('Dominant genre'), { target: { value: 'technology_ai' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Apply filters' })[0])
+    const carousel = await screen.findByRole('link', { name: /View carousel, opens in a new tab/ })
+    expect(carousel).toHaveAttribute('href', 'https://www.instagram.com/p/DanBHITIMbZ/')
+    expect(carousel).toHaveAttribute('target', '_blank')
+    const reel = screen.getByRole('link', { name: /Watch reel, opens in a new tab/ })
+    expect(reel).toHaveAttribute('href', REEL)
+    expect(reel).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.getAllByText('Original link unavailable').length).toBeGreaterThan(0)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(postUgcGenreReview).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
   it('shows the honest unavailable state when the API has no classifications', async () => {
     getUgcGenreWorkspace.mockResolvedValue({ success: false, status: 404, message: 'This API process does not expose genre intelligence.' })
     getUgcGenreQueue.mockResolvedValue({ success: false, status: 404, message: 'Queue unavailable' })
@@ -198,7 +240,14 @@ describe('genre workspace', () => {
     expect(screen.getAllByText('Missing').length).toBeGreaterThan(0)
     expect(screen.queryByRole('combobox', { name: 'Review action' })).not.toBeInTheDocument()
     expect(screen.getByRole('radiogroup', { name: 'Review action' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'View original post' })).toHaveAttribute('href', 'https://www.instagram.com/reel/example/')
+    const original = screen.getByRole('link', { name: 'Watch original reel' })
+    expect(original).toHaveAttribute('href', 'https://www.instagram.com/reel/example/')
+    expect(original).toHaveAttribute('target', '_blank')
+    expect(original).toHaveAttribute('rel', 'noopener noreferrer')
+    fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Check the spoken intro' } })
+    fireEvent.click(original)
+    expect(screen.getByLabelText('Review note')).toHaveValue('Check the spoken intro')
+    expect(screen.getByRole('button', { name: /Python tip/ })).toHaveAttribute('data-selected', 'true')
     expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0)
 
     fireEvent.click(screen.getByRole('radio', { name: /Correct classification/i }))
@@ -219,5 +268,168 @@ describe('genre workspace', () => {
     expect(getUgcGenreDiscovery).toHaveBeenCalledWith(expect.objectContaining({ topic: 'python' }))
     expect(await screen.findByText(/Reasons: topic=python/)).toBeInTheDocument()
     expect(screen.getByText(/matched posts 2/i)).toBeInTheDocument()
+  })
+
+  it('opens the stored original for the selected record and keeps the review form', async () => {
+    const reelThumb = 'https://scontent.cdninstagram.com/v/t51.reel.jpg'
+    const slideOne = 'https://scontent.cdninstagram.com/v/t51.slide-1.jpg'
+    const slideTwo = 'https://scontent.cdninstagram.com/v/t51.slide-2.jpg'
+    const youtubeThumb = 'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg'
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({
+      success: true,
+      data: {
+        geminiEnabled: false,
+        items: [
+          {
+            attemptId: 'reel',
+            contentId: 'reel',
+            classificationId: 'class-reel',
+            state: 'classified',
+            contentTitle: 'Campus reel',
+            platform: 'instagram',
+            contentType: 'reel',
+            permalink: 'https://www.instagram.com/reel/DaK8b0FOpqF/',
+            caption: 'A campus reel #Campus',
+            hashtags: ['#Campus'],
+            creators: [{ displayName: 'Ada', username: 'ada' }],
+            publishedAt: '2026-12-01T08:00:00.000Z',
+            durationSeconds: 42,
+            likes: { value: 15, availability: 'present' },
+            comments: { value: null, availability: 'missing' },
+            views: { value: 14893, availability: 'present' },
+            thumbnail: { url: reelThumb, availability: 'present' },
+            primaryGenre: 'lifestyle',
+          },
+          {
+            attemptId: 'image',
+            contentId: 'image',
+            classificationId: 'class-image',
+            state: 'classified',
+            contentTitle: 'Still frame',
+            platform: 'instagram',
+            contentType: 'image',
+            permalink: 'https://www.instagram.com/p/STILL1/',
+            caption: 'A still',
+            creators: [{ displayName: 'Ada', username: 'ada' }],
+            thumbnail: { url: 'https://scontent.cdninstagram.com/v/t51.still.jpg', availability: 'present' },
+          },
+          {
+            attemptId: 'video',
+            contentId: 'video',
+            classificationId: 'class-video',
+            state: 'classified',
+            contentTitle: 'Lecture clip',
+            platform: 'instagram',
+            contentType: 'video',
+            permalink: 'https://www.instagram.com/p/VIDEO1/',
+            thumbnail: { url: 'https://scontent.cdninstagram.com/v/t51.video.jpg', availability: 'present' },
+          },
+          {
+            attemptId: 'carousel',
+            contentId: 'carousel',
+            classificationId: 'class-carousel',
+            state: 'classified',
+            contentTitle: 'Campus slides',
+            platform: 'instagram',
+            contentType: 'carousel',
+            permalink: 'https://www.instagram.com/p/CAROUSEL1/',
+            thumbnail: { url: slideOne, availability: 'present' },
+            carouselThumbnails: [slideOne, slideTwo],
+          },
+          {
+            attemptId: 'youtube',
+            contentId: 'youtube',
+            classificationId: 'class-youtube',
+            state: 'classified',
+            contentTitle: 'Channel lecture',
+            platform: 'youtube',
+            contentType: 'video',
+            permalink: 'https://www.youtube.com/watch?v=abcdefghijk',
+            thumbnail: { url: youtubeThumb, availability: 'present' },
+          },
+          {
+            attemptId: 'missing',
+            contentId: 'missing',
+            classificationId: 'class-missing',
+            state: 'classified',
+            contentTitle: 'Unlinked post',
+            platform: 'instagram',
+            contentType: 'reel',
+            permalink: null,
+            thumbnail: { url: null, availability: 'missing' },
+          },
+          {
+            attemptId: 'expired',
+            contentId: 'expired',
+            classificationId: 'class-expired',
+            state: 'classified',
+            contentTitle: 'Expired cover',
+            platform: 'instagram',
+            contentType: 'reel',
+            permalink: 'https://www.instagram.com/reel/EXPIRED1/',
+            thumbnail: { url: 'https://scontent.cdninstagram.com/v/t51.old.jpg', availability: 'expired' },
+          },
+        ],
+      },
+    })
+    getUgcGenreDiscovery.mockResolvedValue({ success: true, data: { influencers: [] } })
+    const view = render(
+      <div className="ugc-shell" data-theme="dark">
+        <MemoryRouter initialEntries={['/ugc/admin/genres/review']}>
+          <Routes>
+            <Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} />
+          </Routes>
+        </MemoryRouter>
+      </div>,
+    )
+    expect(await screen.findByRole('link', { name: 'Watch original reel' })).toHaveAttribute('href', 'https://www.instagram.com/reel/DaK8b0FOpqF/')
+    expect(view.container.querySelector('img')).toHaveAttribute('src', reelThumb)
+    expect(view.container.querySelector('.ugc-genre-play')).not.toBeNull()
+    expect(screen.getByText('Ada · @ada')).toBeInTheDocument()
+    expect(screen.getByText('#Campus')).toBeInTheDocument()
+    expect(screen.getByText('15')).toBeInTheDocument()
+    expect(screen.getByText('14,893')).toBeInTheDocument()
+    expect(screen.getByText('0:42')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Keep this note' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+    expect(await screen.findByRole('button', { name: 'Link copied' })).toBeInTheDocument()
+    expect(writeText).toHaveBeenCalledWith('https://www.instagram.com/reel/DaK8b0FOpqF/')
+    expect(screen.getByLabelText('Review note')).toHaveValue('Keep this note')
+    fireEvent.error(view.container.querySelector('img'))
+    expect(screen.getByText('Thumbnail unavailable')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Watch original reel' })).toHaveAttribute('href', 'https://www.instagram.com/reel/DaK8b0FOpqF/')
+
+    fireEvent.click(screen.getByRole('button', { name: /Still frame/ }))
+    expect(screen.getByRole('link', { name: 'View original post' })).toHaveAttribute('href', 'https://www.instagram.com/p/STILL1/')
+    expect(view.container.querySelector('.ugc-genre-play')).toBeNull()
+    expect(screen.getByLabelText('Review note')).toHaveValue('')
+
+    fireEvent.click(screen.getByRole('button', { name: /Lecture clip/ }))
+    expect(screen.getByRole('link', { name: 'Watch original video' })).toHaveAttribute('href', 'https://www.instagram.com/p/VIDEO1/')
+    expect(view.container.querySelector('.ugc-genre-play')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Campus slides/ }))
+    expect(screen.getByRole('link', { name: 'View original carousel' })).toHaveAttribute('href', 'https://www.instagram.com/p/CAROUSEL1/')
+    expect(view.container.querySelector('img')).toHaveAttribute('src', slideOne)
+    fireEvent.click(screen.getByRole('button', { name: 'Next slide' }))
+    expect(view.container.querySelector('img')).toHaveAttribute('src', slideTwo)
+    expect(screen.getByText('Slide 2 of 2')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Channel lecture/ }))
+    expect(screen.getByRole('link', { name: 'Watch on YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abcdefghijk')
+
+    fireEvent.click(screen.getByRole('button', { name: /Unlinked post/ }))
+    expect(screen.getByText('No permitted original-post link is stored.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: /Watch original|View original|Watch on YouTube/ })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Expired cover/ }))
+    expect(screen.getByText('Stored thumbnail expired')).toBeInTheDocument()
+    expect(view.container.querySelector('img')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Watch original reel' })).toHaveAttribute('href', 'https://www.instagram.com/reel/EXPIRED1/')
+    expect(screen.getByRole('link', { name: 'Watch original reel, thumbnail' })).toHaveAttribute('href', 'https://www.instagram.com/reel/EXPIRED1/')
   })
 })

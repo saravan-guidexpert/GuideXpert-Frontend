@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatPercent, formatTimestamp, textValue } from './format';
 import { MetricValue } from './ui';
+import OriginalLinkActions from '../OriginalLink.jsx';
 
 function Caption({ metric }) {
   const text = textValue(metric);
@@ -50,7 +51,7 @@ export default function ContentTable({ items, timezone, search = '', library = f
                   <Link className="font-medium text-slate-900 underline" to={`/ugc/admin/content/${item.contentId}${search ? `?${search}` : ''}`}>{title}</Link>
                   <p className="text-xs text-slate-500">{item.platform}</p>
                   <Caption metric={item.caption} />
-                  {item.permalink?.availability === 'present' ? <a className="text-xs text-slate-700 underline" href={item.permalink.value}>Public content</a> : <p className="text-xs text-slate-500">Public link unavailable</p>}
+                  <OriginalLinkActions variant="text" className="text-xs text-slate-700" permalink={item.permalink} platform={item.platform} format={item.format} />
                 </td>
                 {library ? <td className="px-3 py-3">{item.creator?.displayName || 'Unavailable'}</td> : null}
                 {library ? <td className="px-3 py-3">{engagementText(item)}</td> : null}

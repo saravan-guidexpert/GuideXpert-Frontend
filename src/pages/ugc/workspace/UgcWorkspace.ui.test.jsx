@@ -177,24 +177,47 @@ describe('UGC workspace shell', () => {
     expect(await screen.findByText(/No youtube accounts match this search/)).toBeInTheDocument()
   })
 
+  it('shows an unavailable state, not a link, when a post has no stored permalink', async () => {
+    getUgcStatus.mockResolvedValue(enabled)
+    listUgcContentLibrary.mockResolvedValue({
+      success: true,
+      data: {
+        truncated: false,
+        content: { page: 1, pageSize: 10, total: 1, items: [{ contentId: 'post-2', platformContentId: 'post-2', platform: 'instagram', creator: { displayName: 'Example' }, format: 'reel', title: metric('missing'), caption: metric('present', 'No link yet'), permalink: { value: null, availability: 'missing' }, publishedAt: '2026-06-29T13:18:00.000Z', durationSeconds: metric('missing'), likes: metric('present', 4), comments: metric('present', 1), views: metric('present', 9), plays: metric('unsupported'), relationship: 'owned', observedAt: '2026-11-30T16:14:07.038Z' }] },
+      },
+    })
+    getUgcAnalyticsOverview.mockResolvedValue({ success: true, data: { overview: { activeCreators: 1, instagramAccounts: 1, youtubeAccounts: 0, collectedContent: 1, latestObservedAt: '2026-11-30T16:14:07.038Z', audience: { note: 'Followers and subscribers stay separate.' } } } })
+    renderWorkspace('/ugc/admin/content')
+    expect((await screen.findAllByText('No link yet')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('link', { name: /opens in a new tab/ })).toBeNull()
+    expect(screen.getAllByText('Original link unavailable').length).toBeGreaterThan(0)
+  })
+
   it('renders the content library and unavailable comparison and sync states', async () => {
     getUgcStatus.mockResolvedValue(enabled)
     listUgcContentLibrary.mockResolvedValue({
       success: true,
       data: {
         truncated: false,
-        content: { page: 1, pageSize: 10, total: 1, items: [{ contentId: 'post-1', platformContentId: 'post-1', platform: 'instagram', creator: { displayName: 'Example' }, format: 'reel', title: metric('missing'), caption: metric('present', 'Besties'), permalink: metric('present', 'https://www.instagram.com/reel/1/'), publishedAt: '2026-06-29T13:18:00.000Z', durationSeconds: metric('missing'), likes: metric('present', 432), comments: metric('present', 10), views: metric('present', 14879), plays: metric('unsupported'), relationship: 'collaborator', observedAt: '2026-11-30T16:14:07.038Z', engagement: { followerBased: { meanOfIndividualRates: { status: 'present', value: 68.5 } } } }] },
+        content: { page: 1, pageSize: 10, total: 1, items: [{ contentId: 'post-1', platformContentId: 'post-1', platform: 'instagram', creator: { displayName: 'Example' }, format: 'reel', title: metric('missing'), caption: metric('present', 'Besties'), permalink: metric('present', 'https://www.instagram.com/reel/DaxoX5GIIer/'), publishedAt: '2026-06-29T13:18:00.000Z', durationSeconds: metric('missing'), likes: metric('present', 432), comments: metric('present', 10), views: metric('present', 14879), plays: metric('unsupported'), relationship: 'collaborator', observedAt: '2026-11-30T16:14:07.038Z', engagement: { followerBased: { meanOfIndividualRates: { status: 'present', value: 68.5 } } } }] },
       },
     })
     getUgcAnalyticsOverview.mockResolvedValue({ success: true, data: { overview: { activeCreators: 2, instagramAccounts: 1, youtubeAccounts: 1, collectedContent: 10, latestObservedAt: '2026-11-30T16:14:07.038Z', audience: { note: 'Followers and subscribers stay separate.' } } } })
     renderWorkspace('/ugc/admin/content')
     expect((await screen.findAllByText('Besties')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('68.50%').length).toBeGreaterThan(0)
+    const originals = screen.getAllByRole('link', { name: /Watch reel, opens in a new tab/ })
+    expect(originals.length).toBeGreaterThan(0)
+    for (const link of originals) {
+      expect(link.getAttribute('href')).toBe('https://www.instagram.com/reel/DaxoX5GIIer/')
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
     cleanup()
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
     getUgcComparison.mockResolvedValue({ success: true, data: { subjects: [], pairs: [], insights: [], warnings: [], rankings: { overall: { status: 'unsupported', reason: 'No overall influencer ranking is calculated.' } }, genres: { availability: 'unavailable' }, aiInsights: { available: false, reason: 'unavailable' }, sharedContent: { contentIds: [] } } })
     renderWorkspace('/ugc/admin/comparisons')
-    expect(await screen.findByRole('heading', { name: 'Compare influencers' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Compare influencers\.?$/ })).toBeInTheDocument()
     cleanup()
     getUgcOperationsOverview.mockResolvedValue({ success: true, data: { totals: { trackedAccounts: 0, awaitingVerification: 0, analyticsAvailable: 0, synchronizationRows: 0 }, accounts: [], historyNote: 'No operational synchronization history is stored.' } })
     getUgcOperationsHistory.mockResolvedValue({ success: true, data: { history: [] } })

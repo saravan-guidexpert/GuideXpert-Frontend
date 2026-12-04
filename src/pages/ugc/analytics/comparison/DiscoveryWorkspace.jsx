@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LuSlidersHorizontal, LuX } from 'react-icons/lu';
 import { MAX_SUBJECTS } from './constants';
 import { subjectToken } from './helpers';
+import OriginalLinkActions from '../../OriginalLink.jsx';
 
 export default function DiscoveryWorkspace({
   draft,
@@ -177,10 +178,16 @@ export default function DiscoveryWorkspace({
                     {(row.matchReasons || []).length
                       ? ` · ${(row.matchReasons || []).map((reason) => `${reason.kind}=${reason.value}`).join(', ')}`
                       : ''}
-                    {(row.matchedContent || []).length
-                      ? ` · content ${(row.matchedContent || []).map((item) => item.contentId).join(', ')}`
-                      : ''}
                   </span>
+                  {(row.matchedContent || []).length ? (
+                    <ul className="ugc-orig-matches" aria-label="Matched posts">
+                      {row.matchedContent.map((item) => (
+                        <li key={item.contentId}>
+                          <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform} format={item.format} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button

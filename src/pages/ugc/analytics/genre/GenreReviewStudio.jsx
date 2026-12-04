@@ -58,6 +58,7 @@ export default function GenreReviewStudio() {
             <li>Confidence indicators and numeric confidence are uncalibrated review signals. Values below 0.85 are a review cue, not measured accuracy.</li>
             <li>Missing numeric confidence is reported as not reported. Zero is never invented.</li>
             <li>Human review can approve, correct, or mark unclassified. Those actions persist audited decisions and do not start a model request.</li>
+            <li>Original content opens the stored permalink in a new tab. That does not download media, start a provider run, or create a classification attempt.</li>
             <li>Queue status filters apply only to currently loaded records. They do not search the complete database.</li>
           </ul>
         </div>

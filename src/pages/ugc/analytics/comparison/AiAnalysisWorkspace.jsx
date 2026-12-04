@@ -1,5 +1,6 @@
 import { LuSparkles } from 'react-icons/lu';
 import { MIN_COMPARE_SUBJECTS } from './constants';
+import OriginalLinkActions from '../../OriginalLink.jsx';
 
 export default function AiAnalysisWorkspace({
   aiReport,
@@ -12,6 +13,7 @@ export default function AiAnalysisWorkspace({
 }) {
   const ready = subjects.length >= MIN_COMPARE_SUBJECTS;
   const result = aiReport?.result;
+  const supporting = new Map((aiReport?.supportingContent || []).map((row) => [String(row.contentId), row]));
 
   return (
     <section className="ugc-cmp-panel" aria-label="AI analysis workspace" id="cmp-panel-ai" role="tabpanel">
@@ -107,9 +109,20 @@ export default function AiAnalysisWorkspace({
             <div className="ugc-cmp-ai-block">
               <h3>Supporting evidence</h3>
               <ul className="ugc-cmp-meta-list">
-                {result.evidenceReferences.map((row) => (
-                  <li key={`${row.id}:${row.kind}`}>{row.kind}: {row.id}</li>
-                ))}
+                {result.evidenceReferences.map((row) => {
+                  const post = row.kind === 'post' ? supporting.get(String(row.id).replace(/^post:/, '')) : null;
+                  return (
+                    <li key={`${row.id}:${row.kind}`}>
+                      {row.kind}: {row.id}
+                      {post ? (
+                        <>
+                          {' '}
+                          <OriginalLinkActions variant="text" permalink={post.permalink} platform={post.platform} format={post.format} />
+                        </>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : null}

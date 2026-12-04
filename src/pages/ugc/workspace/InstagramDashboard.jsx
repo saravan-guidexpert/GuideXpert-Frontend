@@ -11,6 +11,8 @@ import {
   LuVideo,
 } from 'react-icons/lu';
 import { availableCount, coverageCount, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from '../analytics/format';
+import OriginalLinkActions, { OriginalThumb } from '../OriginalLink.jsx';
+import { resolveThumbnail } from '../originalLink.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const SERIES = ['var(--ia-accent)', 'var(--ia-series-2)', 'var(--ia-series-3)', 'var(--ia-slate)'];
@@ -350,7 +352,9 @@ function RankedContent({ report, timezone, sort, onSort }) {
             const body = (
               <>
                 <span className="ugc-ig-index">{String(index + 1).padStart(2, '0')}</span>
-                <span className="ugc-ig-thumb" aria-hidden="true"><FormatIcon format={item.format} /></span>
+                {resolveThumbnail(item.thumbnail)
+                  ? <OriginalThumb thumbnail={item.thumbnail} platform={item.platform} format={item.format} size="sm" />
+                  : <span className="ugc-ig-thumb" aria-hidden="true"><FormatIcon format={item.format} /></span>}
                 <span className="ugc-ig-rank-copy">
                   <strong title={presentation.full || undefined}>{presentation.label}</strong>
                   <em>{meta}</em>
@@ -364,6 +368,9 @@ function RankedContent({ report, timezone, sort, onSort }) {
             return (
               <li key={item.contentId || item.platformContentId || index}>
                 {item.contentId ? <Link to={`/ugc/admin/content/${item.contentId}`}>{body}</Link> : <div>{body}</div>}
+                <p className="ugc-orig-rank">
+                  <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform || 'instagram'} format={item.format} />
+                </p>
               </li>
             );
           })}

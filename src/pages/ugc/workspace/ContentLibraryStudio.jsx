@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LuArrowUpRight, LuCalendar, LuChevronRight, LuEllipsis, LuInstagram, LuSearch, LuSlidersHorizontal, LuX, LuYoutube } from 'react-icons/lu';
 import { formatCompactNumber, formatNumber, formatPercent, formatTimestamp, textValue } from '../analytics/format';
+import OriginalLinkActions from '../OriginalLink.jsx';
+import { resolveThumbnail } from '../originalLink.js';
 
 const VIEW_KEY = 'ugc-content-library-view';
 const COLUMN_KEY = 'ugc-content-library-columns';
@@ -35,17 +37,6 @@ function readColumns() {
     return base;
   }
   return base;
-}
-
-function safeUrl(value) {
-  if (!value || typeof value !== 'string') return '';
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href;
-  } catch {
-    return '';
-  }
-  return '';
 }
 
 function handleText(handle) {
@@ -153,18 +144,7 @@ function relationshipLabel(value) {
 }
 
 function mediaSrc(item) {
-  const candidates = [item?.thumbnailUrl, item?.thumbnail, item?.media?.thumbnailUrl, item?.media?.url];
-  for (const candidate of candidates) {
-    if (!candidate) continue;
-    if (typeof candidate === 'string') {
-      const url = safeUrl(candidate);
-      if (url) return url;
-    } else if (candidate.availability === 'present') {
-      const url = safeUrl(candidate.value);
-      if (url) return url;
-    }
-  }
-  return '';
+  return resolveThumbnail(item?.thumbnail) || resolveThumbnail(item?.thumbnailUrl) || resolveThumbnail(item?.media?.thumbnailUrl) || '';
 }
 
 function editorialCount(value) {
@@ -845,7 +825,6 @@ function Inspector({ item, timezone, onClose }) {
   const presentation = contentLabel(item, timezone);
   const caption = textValue(item.caption);
   const description = textValue(item.description);
-  const permalink = item.permalink?.availability === 'present' ? safeUrl(item.permalink.value) : '';
   const published = stampParts(item.publishedAt, timezone);
   const observed = stampParts(item.observedAt, timezone);
   const engagement = engagementView(item);
@@ -887,6 +866,9 @@ function Inspector({ item, timezone, onClose }) {
           {published?.full || 'Publication unavailable'}
           {length ? ` · ${length}` : ''}
         </p>
+        <div className="ugc-x-original" aria-label="Original content">
+          <OriginalLinkActions permalink={item.permalink} platform={item.platform} format={item.format} prominent />
+        </div>
         <div className="ugc-x-metrics" aria-label="Observed performance">
           <div><MetricValue metric={item.likes} /><span>Likes</span></div>
           <div><MetricValue metric={item.comments} /><span>Comments</span></div>
@@ -930,7 +912,6 @@ function Inspector({ item, timezone, onClose }) {
         <Link className="ugc-x-open" to={`/ugc/admin/content/${item.contentId}`}>Open content details <LuArrowUpRight size={14} aria-hidden="true" /></Link>
         <div className="ugc-x-secondary">
           {item.creator?.id ? <Link to={`/ugc/admin/creators/${item.creator.id}`}>View creator</Link> : null}
-          {permalink ? <a href={permalink} target="_blank" rel="noreferrer">Public content</a> : null}
         </div>
       </div>
     </aside>
@@ -1268,7 +1249,6 @@ function Row({ item, columns, timezone, onOpen }) {
   const observed = stampParts(item.observedAt, timezone);
   const duration = metricState(item.durationSeconds);
   const engagement = engagementView(item);
-  const permalink = item.permalink?.availability === 'present' ? safeUrl(item.permalink.value) : '';
   const [open, setOpen] = useState(false);
   const meta = [platformName(item.platform), formatLabel(item.format), genreChip(item), item.classification?.status].filter(Boolean);
   return (
@@ -1302,7 +1282,7 @@ function Row({ item, columns, timezone, onOpen }) {
             <button type="button" onClick={() => onOpen(item.contentId)}>Inspect</button>
             <Link to={`/ugc/admin/content/${item.contentId}`}>Open content</Link>
             {caption ? <button type="button" onClick={() => setOpen((value) => !value)}>{open ? 'Hide caption' : 'Show caption'}</button> : null}
-            {permalink ? <a href={permalink} target="_blank" rel="noreferrer">Public content <LuArrowUpRight size={13} aria-hidden="true" /></a> : null}
+            <OriginalLinkActions variant="menu" permalink={item.permalink} platform={item.platform} format={item.format} />
           </div>
         </details>
       </td>
@@ -1351,7 +1331,6 @@ function Details({ item, timezone, onClose }) {
   const caption = textValue(item.caption);
   const title = textValue(item.title);
   const description = textValue(item.description);
-  const permalink = item.permalink?.availability === 'present' ? safeUrl(item.permalink.value) : '';
   const published = stampParts(item.publishedAt, timezone);
   const observed = stampParts(item.observedAt, timezone);
   const panelRef = useRef(null);
@@ -1425,7 +1404,7 @@ function Details({ item, timezone, onClose }) {
         </dl>
         <p className="ugc-lib-fine">A dash is unavailable, unsupported, or withheld. A shown zero is an observed zero. Engagement appears only when a stored rate is present.</p>
         <div className="ugc-lib-detail-links">
-          {permalink ? <a href={permalink} target="_blank" rel="noreferrer">Public content <LuArrowUpRight size={14} aria-hidden="true" /></a> : null}
+          <OriginalLinkActions permalink={item.permalink} platform={item.platform} format={item.format} prominent />
           <Link to={`/ugc/admin/content/${item.contentId}`}>Open the full content record</Link>
         </div>
       </aside>

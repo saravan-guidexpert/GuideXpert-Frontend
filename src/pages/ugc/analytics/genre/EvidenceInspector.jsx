@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import {
-  contentIdentity,
-  formatGlyph,
-  formatLabel,
   genreName,
   hasInsufficientEvidence,
   stateLabel,
 } from './constants';
+import OriginalContentPreview from './OriginalContentPreview';
 
 function evidenceRows(item) {
   const coverage = item?.evidenceCoverage || {};
@@ -73,7 +71,6 @@ export default function EvidenceInspector({ item, taxonomy }) {
 
   const rows = evidenceRows(item);
   const confidence = item.modelConfidence;
-  const permalinkOk = /^https:\/\/(www\.)?instagram\.com\//.test(item.permalink || '');
   const insufficient = hasInsufficientEvidence(item);
   const secondary = (item.secondaryGenres || []).map((id) => genreName(taxonomy, id) || id).filter(Boolean);
   const hasContentInfo = Boolean(
@@ -93,25 +90,7 @@ export default function EvidenceInspector({ item, taxonomy }) {
         <span className={`ugc-genre-pill${insufficient ? ' is-review' : ''}`}>{stateLabel(item.state)}</span>
       </div>
       <div className="ugc-genre-pane-body">
-        <div className="ugc-genre-identity">
-          <span className="ugc-genre-thumb is-lg" aria-hidden="true" title="Format artwork. Preview unavailable.">
-            {formatGlyph(item)}
-          </span>
-          <div>
-            <p className="ugc-genre-meta">
-              {item.platform === 'youtube' ? 'YouTube' : item.platform === 'instagram' ? 'Instagram' : (item.platform || 'Platform unknown')}
-              {' · '}
-              {formatLabel(item.contentType || item.contentFormat)}
-            </p>
-            <h3 className="ugc-genre-content-title">{contentIdentity(item)}</h3>
-            <p>{(item.influencers || []).join(', ') || 'Creator not stored'}</p>
-            {permalinkOk ? (
-              <p><a href={item.permalink} target="_blank" rel="noreferrer">View original post</a></p>
-            ) : (
-              <p className="ugc-genre-meta">No permitted original-post link is stored.</p>
-            )}
-          </div>
-        </div>
+        <OriginalContentPreview key={item.classificationId || item.contentId || 'original'} item={item} />
 
         {insufficient ? (
           <div className="ugc-genre-alert" role="status">

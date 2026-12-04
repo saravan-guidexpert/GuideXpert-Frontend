@@ -13,6 +13,8 @@ import {
 import { availableCount, coverageCount, formatCompactNumber, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
 import GenreCoverage from './GenreCoverage';
 import PerformancePanel from './PerformancePanel';
+import OriginalLinkActions, { OriginalThumb } from '../OriginalLink.jsx';
+import { resolveThumbnail } from '../originalLink.js';
 
 const FORMATS = ['image', 'carousel', 'video', 'reel'];
 const DEFAULTS = {
@@ -465,6 +467,9 @@ function Ranked({ report, timezone }) {
                     <em>{sort === 'publishedAt' ? '' : metricName}</em>
                   </span>
                 </Row>
+                <p className="ugc-orig-rank">
+                  <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform} format={item.format} />
+                </p>
               </li>
             );
           })}
@@ -590,13 +595,15 @@ function ContentRow({ item, timezone, search }) {
   const published = stampParts(item.publishedAt, timezone);
   const observed = stampParts(item.observedAt, timezone);
   const duration = durationText(item.durationSeconds);
-  const permalink = item.permalink?.availability === 'present' ? safeUrl(item.permalink.value) : '';
+  const cover = resolveThumbnail(item.thumbnail);
   const long = caption.length > 80;
   return (
     <tr>
       <th scope="row">
         <div className="ugc-acct-media">
-          <span className="ugc-acct-thumb" aria-hidden="true"><FormatIcon format={item.format} /></span>
+          {cover
+            ? <OriginalThumb thumbnail={item.thumbnail} platform={item.platform} format={item.format} size="sm" />
+            : <span className="ugc-acct-thumb" aria-hidden="true"><FormatIcon format={item.format} /></span>}
           <div>
             <Link to={`/ugc/admin/content/${item.contentId}${search ? `?${search}` : ''}`}>{presentation.label}</Link>
             <p>
@@ -627,7 +634,7 @@ function ContentRow({ item, timezone, search }) {
           <div>
             <Link to={`/ugc/admin/content/${item.contentId}${search ? `?${search}` : ''}`}>Open content</Link>
             {caption ? <button type="button" onClick={() => setOpen((value) => !value)}>{open ? 'Hide caption' : 'Show caption'}</button> : null}
-            {permalink ? <a href={permalink} target="_blank" rel="noreferrer">Public content <LuArrowUpRight size={13} aria-hidden="true" /></a> : null}
+            <OriginalLinkActions variant="menu" permalink={item.permalink} platform={item.platform} format={item.format} />
           </div>
         </details>
       </td>

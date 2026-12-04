@@ -7,6 +7,7 @@ import { formatPercent, formatTimestamp, metricText, textValue } from './format'
 import { useUgcFilters } from './filters';
 import { ObservationChart } from './charts';
 import { ErrorState, Kpi, LoadingState, MetricValue } from './ui';
+import OriginalLinkActions, { OriginalThumb } from '../OriginalLink.jsx';
 
 function Chip({ children }) {
   return <span className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700">{children}</span>;
@@ -111,11 +112,10 @@ export default function UgcContentAnalyticsPage() {
           <div><dt className="text-slate-500">Ownership</dt><dd>{content.relationship}</dd></div>
           <div><dt className="text-slate-500">Evidence</dt><dd>{content.relationshipEvidence || 'Unavailable'}</dd></div>
         </dl>
-        {content.permalink?.availability === 'present' ? (
-          <a className="mt-3 inline-block text-sm underline" href={content.permalink.value}>Open original public content</a>
-        ) : (
-          <p className="mt-3 text-sm text-slate-500">Public link unavailable</p>
-        )}
+        <div className="mt-3 flex flex-wrap items-center gap-3" aria-label="Original content">
+          <OriginalThumb thumbnail={content.thumbnail} platform={content.platform} format={content.format} size="md" />
+          <OriginalLinkActions permalink={content.permalink} platform={content.platform} format={content.format} prominent />
+        </div>
         <p className="mt-3 text-sm text-slate-600">{detail.dataQuality.ownershipLimitation}</p>
         <Link className="mt-3 inline-block text-sm underline" to={`/ugc/admin/accounts/${detail.account.id}`}>Back to account</Link>
       </header>
@@ -206,6 +206,8 @@ export default function UgcContentAnalyticsPage() {
                   <Link to={`/ugc/admin/content/${item.contentId}`}>{item.contentTitle || item.platformContentId || item.contentId}</Link>
                   {' '}{item.primaryGenre}
                   {item.overlappingTopics?.length ? ` · topics ${item.overlappingTopics.join(', ')}` : ''}
+                  {' '}
+                  <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform} format={item.format} />
                 </li>
               ))}
             </ul>

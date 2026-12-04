@@ -1,0 +1,222 @@
+/* Original-content actions shared by the UGC admin screens. */
+
+.ugc-orig {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-width: 100%;
+}
+
+.ugc-orig-link,
+.ugc-orig-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--ugc-orig-border, #e4e4e7);
+  border-radius: 8px;
+  background: var(--ugc-orig-surface, #ffffff);
+  color: var(--ugc-orig-text, #18181b);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ugc-orig-link:hover,
+.ugc-orig-copy:hover {
+  background: var(--ugc-orig-hover, #f4f4f5);
+  border-color: var(--ugc-orig-border-hover, #d4d4d8);
+}
+
+.ugc-orig-link.is-prominent {
+  min-height: 38px;
+  padding: 0 16px;
+  border-color: var(--ugc-orig-strong, #18181b);
+  background: var(--ugc-orig-strong, #18181b);
+  color: var(--ugc-orig-strong-text, #ffffff);
+}
+
+.ugc-orig-link.is-prominent:hover {
+  background: var(--ugc-orig-strong-hover, #27272a);
+  border-color: var(--ugc-orig-strong-hover, #27272a);
+}
+
+.ugc-orig-copy {
+  font-weight: 500;
+  color: var(--ugc-orig-muted, #52525b);
+}
+
+.ugc-orig-link:focus-visible,
+.ugc-orig-copy:focus-visible,
+.ugc-orig-text a:focus-visible,
+.ugc-orig-text button:focus-visible {
+  outline: 2px solid var(--ugc-orig-focus, #4f46e5);
+  outline-offset: 2px;
+}
+
+.ugc-orig-status {
+  flex-basis: 100%;
+  min-height: 0;
+  color: var(--ugc-orig-danger, #b91c1c);
+  font-size: 12px;
+}
+
+.ugc-orig-status:empty {
+  display: none;
+}
+
+.ugc-orig-unavailable,
+.ugc-orig-menu-note {
+  color: var(--ugc-orig-muted, #71717a);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ugc-orig-menu-note {
+  display: block;
+  padding: 6px 10px;
+}
+
+.ugc-orig-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+}
+
+.ugc-orig-text a,
+.ugc-orig-text button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ugc-orig-rank {
+  margin: 0 0 8px 62px;
+  color: var(--ugc-orig-muted, #71717a);
+  font-size: 12px;
+}
+
+.ugc-orig-menu-note + button,
+.ugc-orig-menu-note + a {
+  margin-top: 0;
+}
+
+.ugc-orig-thumb {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--ugc-orig-border, #e4e4e7);
+  border-radius: 8px;
+  background: var(--ugc-orig-hover, #f4f4f5);
+  color: var(--ugc-orig-muted, #71717a);
+}
+
+.ugc-orig-thumb.is-sm {
+  width: 44px;
+  height: 56px;
+}
+
+.ugc-orig-thumb.is-md {
+  width: 72px;
+  height: 90px;
+}
+
+.ugc-orig-thumb.is-lg {
+  width: 120px;
+  height: 150px;
+}
+
+.ugc-orig-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ugc-orig-thumb-fallback {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  text-align: center;
+}
+
+.ugc-orig-thumb-fallback b {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ugc-orig-text, #18181b);
+}
+
+.ugc-orig-thumb-fallback em {
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1.2;
+}
+
+.ugc-orig-thumb.is-sm .ugc-orig-thumb-fallback em {
+  display: none;
+}
+
+.ugc-shell[data-theme="dark"] .ugc-orig,
+.ugc-shell[data-theme="dark"] .ugc-orig-text,
+.ugc-shell[data-theme="dark"] .ugc-orig-thumb,
+.ugc-shell[data-theme="dark"] .ugc-orig-unavailable,
+.ugc-shell[data-theme="dark"] .ugc-orig-menu-note {
+  --ugc-orig-border: #343842;
+  --ugc-orig-border-hover: #4a4f5c;
+  --ugc-orig-surface: #1c1f26;
+  --ugc-orig-hover: #262a33;
+  --ugc-orig-text: #f4f4f5;
+  --ugc-orig-muted: #aeb4bf;
+  --ugc-orig-strong: #f4f4f5;
+  --ugc-orig-strong-text: #18181b;
+  --ugc-orig-strong-hover: #e4e4e7;
+  --ugc-orig-focus: #a5b4fc;
+  --ugc-orig-danger: #fca5a5;
+}
+
+@media (max-width: 640px) {
+  .ugc-orig {
+    width: 100%;
+  }
+
+  .ugc-orig-link,
+  .ugc-orig-copy {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ugc-orig-link,
+  .ugc-orig-copy {
+    transition: none;
+  }
+}
+
+.ugc-orig-matches {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+}

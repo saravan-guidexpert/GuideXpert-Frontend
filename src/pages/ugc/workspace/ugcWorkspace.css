@@ -4629,6 +4629,7 @@ img.ugc-x-thumb { display: block; object-fit: cover; }
   text-decoration: none;
 }
 .ugc-x-open:hover { background: #27272A; }
+.ugc-x-original { display: flex; flex-wrap: wrap; margin: 2px 0 4px; }
 .ugc-x-secondary { display: flex; flex-wrap: wrap; gap: 14px; }
 .ugc-x-secondary a { color: #52525B; font-size: 12.5px; font-weight: 500; text-decoration: none; }
 .ugc-x-secondary a:hover { color: #18181B; text-decoration: underline; }

@@ -9,6 +9,8 @@ import {
   LuYoutube,
 } from 'react-icons/lu';
 import { availableCount, coverageCount, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from '../analytics/format';
+import OriginalLinkActions from '../OriginalLink.jsx';
+import { resolveThumbnail } from '../originalLink.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -202,7 +204,7 @@ function Avatar({ name, src }) {
 }
 
 function Thumb({ item }) {
-  const src = publicUrl(item.thumbnailUrl);
+  const src = resolveThumbnail(item.thumbnail) || publicUrl(item.thumbnailUrl);
   const [failed, setFailed] = useState(false);
   if (src && !failed) return <img className="ugc-yt-thumb" src={src} alt="" onError={() => setFailed(true)} />;
   return <span className="ugc-yt-thumb" aria-hidden="true"><LuVideo size={18} /></span>;
@@ -515,6 +517,9 @@ function RankedVideos({ report, timezone, sort, onSort }) {
             return (
               <li key={item.contentId || `${item.platformContentId || 'video'}-${index}`}>
                 {item.contentId ? <Link to={`/ugc/admin/content/${item.contentId}`} title={tip}>{body}</Link> : <div title={tip}>{body}</div>}
+                <p className="ugc-orig-rank">
+                  <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform || 'youtube'} format={item.format || 'video'} />
+                </p>
               </li>
             );
           })}

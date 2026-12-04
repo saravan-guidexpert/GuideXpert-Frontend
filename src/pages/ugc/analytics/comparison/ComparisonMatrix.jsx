@@ -13,6 +13,7 @@ import {
   textValue,
 } from './helpers';
 import DataFilters from './DataFilters';
+import OriginalLinkActions from '../../OriginalLink.jsx';
 
 function isMuted(text) {
   return /Unavailable|Unsupported|Missing|Insufficient|Approval|Not combined|Not shown/i.test(String(text || ''));
@@ -186,6 +187,20 @@ export default function ComparisonMatrix({
                       : 'Unavailable';
                     return (
                       <td key={column.key} className={isMuted(text) ? 'is-muted' : undefined}>{text}</td>
+                    );
+                  })}
+                </tr>
+
+                <tr>
+                  <th scope="row">Top post</th>
+                  {columns.map((column) => {
+                    const top = column.account.topContent;
+                    return (
+                      <td key={column.key} className={top ? undefined : 'is-muted'}>
+                        {top
+                          ? <OriginalLinkActions variant="text" permalink={top.permalink} platform={top.platform || column.account.platform} format={top.format} />
+                          : 'Unavailable'}
+                      </td>
                     );
                   })}
                 </tr>

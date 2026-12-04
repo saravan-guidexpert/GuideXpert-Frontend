@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 vi.mock('../../../utils/adminApi', () => ({
@@ -10,9 +10,11 @@ vi.mock('../../../utils/adminApi', () => ({
   postUgcSchedule: vi.fn(),
   getUgcOperationProgress: vi.fn(),
   getUgcAnalyticsAccount: vi.fn(),
+  getUgcClassificationStatus: vi.fn(),
+  postUgcClassificationPolicy: vi.fn(),
 }))
 
-import { getUgcOperationsHistory, getUgcOperationsOverview, getUgcProviderReadiness, postUgcOperation } from '../../../utils/adminApi'
+import { getUgcClassificationStatus, getUgcOperationsHistory, getUgcOperationsOverview, getUgcProviderReadiness, postUgcClassificationPolicy, postUgcOperation } from '../../../utils/adminApi'
 import UgcOperationsPage from './OperationsPages'
 
 const emptyOverview = {
@@ -23,6 +25,47 @@ const emptyOverview = {
     historyNote: 'No operational synchronization history is stored.',
     liveExecution: 'disabled',
   },
+}
+
+function classificationStatus(overrides = {}) {
+  return {
+    financialsIncluded: true,
+    automatic: { authority: 'recurring', spendable: true, emergencyPaused: false, aiComparison: { runsAutomatically: false, authorizedByClassificationPolicy: false } },
+    policy: {
+      code: 'ugc-recurring-classification-1',
+      status: 'active',
+      paused: false,
+      expiresAt: '2027-01-04T00:00:00.000Z',
+      retries: 0,
+      providerFallback: false,
+      reclassifyExisting: false,
+      historicalBackfill: false,
+      classificationModel: 'gpt-6-luna',
+      transcriptionModel: 'gpt-transcribe',
+    },
+    capacity: { authorizedItemsRemaining: 7, classificationRequestsRemainingToday: 7, transcriptionRequestsRemainingToday: 8, concurrentSlots: 1, inFlight: 0 },
+    pipeline: { pendingMediaHandoffs: 2, pendingClassifications: 1, successful: 5, failed: 1, insufficientEvidence: 3, budgetBlocked: 1, ambiguousSubmissions: 0 },
+    delayed: {
+      statuses: [
+        { code: 'waiting_for_budget', label: 'Waiting for budget', count: 1 },
+        { code: 'waiting_for_concurrency', label: 'Waiting for concurrency', count: 0 },
+        { code: 'media_expired', label: 'Media expired', count: 2 },
+        { code: 'unsupported_duration', label: 'Unsupported duration', count: 1 },
+        { code: 'insufficient_evidence', label: 'Insufficient evidence', count: 3 },
+        { code: 'awaiting_authorized_media_retrieval', label: 'Awaiting authorized media retrieval', count: 4 },
+      ],
+      mediaRecovery: 'Expired media is never recovered automatically. A new retrieval needs its own explicit authorization.',
+      startsRetrieval: false,
+    },
+    audioEvidence: { withSpokenText: 2, receivedEmpty: 1, noSpeechRequired: 1, noAudio: 0, failedOrMissing: 0, unrecorded: 1 },
+    recentAttempts: [{ platform: 'instagram', status: 'classified', modelCalled: true, chargeState: 'confirmed_usage', ambiguous: false, updatedAt: '2026-12-04T05:00:00.000Z' }],
+    expenditure: {
+      month: { committedUsd: 0.00555992, confirmedUsd: 0.00105992, estimatedUsd: 0.0045, unresolvedUsd: 0 },
+      day: { committedUsd: 0.00555992, unsettledCharges: 0 },
+      limits: { monthlyCeilingUsd: 1.54, dailyCeilingUsd: 0.0528 },
+    },
+    ...overrides,
+  }
 }
 
 function renderAt(path) {
@@ -107,6 +150,7 @@ describe('UGC synchronization center', () => {
         collectionOptions: [{ items: 5, available: true }, { items: 10, available: false, reason: 'The current cap is 5.' }],
       },
     })
+    getUgcClassificationStatus.mockResolvedValue({ success: true, data: { ...classificationStatus(), financialsIncluded: false, expenditure: undefined } })
     renderAt('/ugc/admin/settings')
     expect(await screen.findByRole('heading', { name: /Provider control center/i })).toBeInTheDocument()
     expect(screen.getByText('An unknown provider charge is blocking new execution.')).toBeInTheDocument()
@@ -307,5 +351,101 @@ describe('UGC synchronization center', () => {
     expect(screen.getByText('Fixture schedule observation. This is not live production execution.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Resume automatic synchronization' })).toBeEnabled()
     expect(screen.getAllByText('Pending').length).toBeGreaterThan(0)
+  })
+})
+
+describe('automatic genre classification panel', () => {
+  const readiness = { success: true, data: { liveExecution: { available: false }, gates: {}, instagram: {}, youtube: {}, gemini: {}, collectionOptions: [] } }
+
+  it('shows the policy, budget, capacity, pipeline, audio coverage and attempts', async () => {
+    getUgcProviderReadiness.mockResolvedValue(readiness)
+    getUgcClassificationStatus.mockResolvedValue({ success: true, data: classificationStatus() })
+    renderAt('/ugc/admin/settings')
+    expect(await screen.findByRole('heading', { name: 'Automatic genre classification' })).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
+    expect(screen.getByText('$0.005560 of $1.5400 committed')).toBeInTheDocument()
+    expect(screen.getByText('Items still authorized today').nextSibling).toHaveTextContent('7')
+    expect(screen.getByText('Spoken text received').nextSibling).toHaveTextContent('2')
+    expect(screen.getByText('Blocked by budget').nextSibling).toHaveTextContent('1')
+    expect(screen.getAllByText('Insufficient evidence')[0].nextSibling).toHaveTextContent('3')
+    // Every delayed item keeps an explicit reason.
+    for (const [label, count] of [['Waiting for budget', '1'], ['Waiting for concurrency', '0'], ['Media expired', '2'], ['Unsupported duration', '1'], ['Awaiting authorized media retrieval', '4']]) {
+      expect(screen.getByText(label).nextSibling).toHaveTextContent(count)
+    }
+    expect(screen.getAllByText('Insufficient evidence')[1].nextSibling).toHaveTextContent('3')
+    expect(screen.getByText('Automatic retries').nextSibling).toHaveTextContent('None')
+    expect(screen.getByText('AI comparison').nextSibling).toHaveTextContent('Only when an administrator requests it')
+    expect(screen.getByText(/classified · model called · charge confirmed usage/)).toBeInTheDocument()
+    // Activation and resume are never offered from the browser.
+    expect(screen.queryByRole('button', { name: /activate|resume/i })).not.toBeInTheDocument()
+  })
+
+  it('hides amounts without financial access', async () => {
+    getUgcProviderReadiness.mockResolvedValue(readiness)
+    getUgcClassificationStatus.mockResolvedValue({ success: true, data: classificationStatus({ financialsIncluded: false, expenditure: undefined }) })
+    renderAt('/ugc/admin/settings')
+    expect(await screen.findByRole('heading', { name: 'Automatic genre classification' })).toBeInTheDocument()
+    expect(screen.getAllByText('Requires financial access').length).toBe(2)
+    expect(screen.queryByText(/\$\d/)).not.toBeInTheDocument()
+  })
+
+  it('shows a prepared but inactive state with no controls', async () => {
+    getUgcProviderReadiness.mockResolvedValue(readiness)
+    getUgcClassificationStatus.mockResolvedValue({
+      success: true,
+      data: classificationStatus({
+        automatic: { authority: 'none', spendable: false, emergencyPaused: false, aiComparison: { runsAutomatically: false, authorizedByClassificationPolicy: false } },
+        policy: { code: 'ugc-recurring-classification-1', status: 'prepared_inactive', retries: 0, providerFallback: false, reclassifyExisting: false, historicalBackfill: false },
+        capacity: null,
+      }),
+    })
+    renderAt('/ugc/admin/settings')
+    expect(await screen.findByText('Prepared, not activated')).toBeInTheDocument()
+    expect(screen.getByText('Automatic spending').nextSibling).toHaveTextContent('Off')
+    expect(screen.queryByRole('button', { name: /pause|revoke/i })).not.toBeInTheDocument()
+  })
+
+  it('requires a second confirmation before pausing and reports the result', async () => {
+    getUgcProviderReadiness.mockResolvedValue(readiness)
+    getUgcClassificationStatus
+      .mockResolvedValueOnce({ success: true, data: classificationStatus() })
+      .mockResolvedValue({
+        success: true,
+        data: classificationStatus({
+          automatic: { authority: 'none', spendable: false, emergencyPaused: true, aiComparison: { runsAutomatically: false, authorizedByClassificationPolicy: false } },
+          policy: { code: 'ugc-recurring-classification-1', status: 'paused', paused: true, retries: 0, providerFallback: false, reclassifyExisting: false, historicalBackfill: false },
+        }),
+      })
+    postUgcClassificationPolicy.mockResolvedValue({ success: true, data: { success: true, status: 'paused' } })
+    renderAt('/ugc/admin/settings')
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause classification' }))
+    expect(postUgcClassificationPolicy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm pause' }))
+    await waitFor(() => expect(postUgcClassificationPolicy).toHaveBeenCalledWith('pause', expect.any(Object)))
+    expect(await screen.findByText('Automatic classification is paused. No new paid work will start.')).toBeInTheDocument()
+    expect((await screen.findAllByText('Paused', { selector: 'dd' })).length).toBe(2)
+    expect(screen.queryByRole('button', { name: 'Pause classification' })).not.toBeInTheDocument()
+  })
+
+  it('can cancel a pending revoke, and explains a refusal without changing state', async () => {
+    getUgcProviderReadiness.mockResolvedValue(readiness)
+    getUgcClassificationStatus.mockResolvedValue({ success: true, data: classificationStatus() })
+    postUgcClassificationPolicy.mockResolvedValue({ success: false, status: 403, message: 'forbidden' })
+    renderAt('/ugc/admin/settings')
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke authorization' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(postUgcClassificationPolicy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke authorization' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm revoke' }))
+    expect(await screen.findByText('Your account is not permitted to change the classification policy.')).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
+  })
+
+  it('shows a load failure without inventing status', async () => {
+    getUgcProviderReadiness.mockResolvedValue(readiness)
+    getUgcClassificationStatus.mockResolvedValue({ success: false, message: 'Classification status is unavailable.' })
+    renderAt('/ugc/admin/settings')
+    expect(await screen.findByText('Classification status is unavailable.')).toBeInTheDocument()
+    expect(screen.queryByText('Spoken text received')).not.toBeInTheDocument()
   })
 })
