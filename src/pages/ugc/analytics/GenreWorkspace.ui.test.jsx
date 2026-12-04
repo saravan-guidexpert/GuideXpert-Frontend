@@ -297,12 +297,13 @@ describe('genre workspace', () => {
     )
     expect(await screen.findByLabelText('Review mode')).toBeInTheDocument()
     expect(screen.queryByLabelText('Genre filters')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Classification studio/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Review inbox/i })).toBeInTheDocument()
     expect(screen.getAllByText('Python tip').length).toBeGreaterThan(0)
     expect(screen.getByText('Transcript')).toBeInTheDocument()
     expect(screen.getAllByText('Missing').length).toBeGreaterThan(0)
     expect(screen.queryByRole('combobox', { name: 'Review action' })).not.toBeInTheDocument()
-    expect(screen.getByRole('radiogroup', { name: 'Review action' })).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Review action' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve & next' })).toBeInTheDocument()
     const original = screen.getByRole('link', { name: 'Watch original reel' })
     expect(original).toHaveAttribute('href', 'https://www.instagram.com/reel/example/')
     expect(original).toHaveAttribute('target', '_blank')
@@ -313,10 +314,11 @@ describe('genre workspace', () => {
     expect(screen.getByRole('button', { name: /Python tip/ })).toHaveAttribute('data-selected', 'true')
     expect(screen.getAllByText('Not reported').length).toBeGreaterThan(0)
 
-    fireEvent.click(screen.getByRole('radio', { name: /Correct classification/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Correct genre' }))
+    expect(screen.getByRole('dialog', { name: 'Correct genre' })).toBeInTheDocument()
     expect(screen.getByLabelText('Content title')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('radio', { name: /Approve stored suggestion/i }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save human review' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Approve & next' }))
     expect(postUgcGenreReview).toHaveBeenCalledWith(expect.objectContaining({ classificationId: 'class-1', action: 'approve' }))
     expect(JSON.stringify(postUgcGenreReview.mock.calls)).not.toMatch(/gemini/i)
     expect(await screen.findByText(/Gemini was not called/)).toBeInTheDocument()
@@ -494,5 +496,87 @@ describe('genre workspace', () => {
     expect(view.container.querySelector('img')).toBeNull()
     expect(screen.getByRole('link', { name: 'Watch original reel' })).toHaveAttribute('href', 'https://www.instagram.com/reel/EXPIRED1/')
     expect(screen.getByRole('link', { name: 'Watch original reel, thumbnail' })).toHaveAttribute('href', 'https://www.instagram.com/reel/EXPIRED1/')
+  })
+
+  it('opens the next loaded record only after a successful review', async () => {
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          { attemptId: 'a', classificationId: 'class-1', state: 'classified', contentTitle: 'First post', contentType: 'image', platform: 'instagram' },
+          { attemptId: 'b', classificationId: 'class-2', state: 'classified', contentTitle: 'Second post', contentType: 'image', platform: 'instagram' },
+        ],
+      },
+    })
+    postUgcGenreReview.mockResolvedValue({ success: true, data: { liveInference: 'disabled' } })
+    render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: /First post/ })).toHaveAttribute('data-selected', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Approve & next' }))
+    expect(postUgcGenreReview).toHaveBeenCalledTimes(1)
+    expect(postUgcGenreReview).toHaveBeenCalledWith(expect.objectContaining({ classificationId: 'class-1', action: 'approve' }))
+    expect(await screen.findByRole('button', { name: /Second post/ })).toHaveAttribute('data-selected', 'true')
+    expect(screen.getByText('1 reviewed this session')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: /Reviewed/ }))
+    fireEvent.click(screen.getByRole('button', { name: /First post/ }))
+    fireEvent.click(screen.getByLabelText('Automatically open next post after successful review'))
+    postUgcGenreReview.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(await screen.findByText(/Gemini was not called/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /First post/ })).toHaveAttribute('data-selected', 'true')
+  })
+
+  it('stays on the record when a review fails and does not count a skip', async () => {
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          { attemptId: 'a', classificationId: 'class-1', state: 'classified', contentTitle: 'First post', contentType: 'image' },
+          { attemptId: 'b', classificationId: 'class-2', state: 'classified', contentTitle: 'Second post', contentType: 'image' },
+        ],
+      },
+    })
+    postUgcGenreReview.mockResolvedValue({ success: false, message: 'The review was not saved.' })
+    render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: /First post/ })).toHaveAttribute('data-selected', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Approve & next' }))
+    expect(await screen.findByText('The review was not saved.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /First post/ })).toHaveAttribute('data-selected', 'true')
+    expect(screen.getByText('0 reviewed this session')).toBeInTheDocument()
+
+    postUgcGenreReview.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    expect(screen.getByRole('button', { name: /Second post/ })).toHaveAttribute('data-selected', 'true')
+    expect(postUgcGenreReview).not.toHaveBeenCalled()
+    expect(screen.getByText('0 reviewed this session')).toBeInTheDocument()
+  })
+
+  it('keeps a correction draft on the record that owns it', async () => {
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          { attemptId: 'a', classificationId: 'class-1', state: 'classified', contentTitle: 'First post', primaryGenre: 'technology_ai', contentType: 'image' },
+          { attemptId: 'b', classificationId: 'class-2', state: 'classified', contentTitle: 'Second post', primaryGenre: 'lifestyle', contentType: 'image' },
+        ],
+      },
+    })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: /First post/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Correct genre' }))
+    fireEvent.change(screen.getByLabelText('Content title'), { target: { value: 'Draft title' } })
+    fireEvent.click(screen.getByRole('button', { name: /Second post/ }))
+    expect(confirm).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /First post/ })).toHaveAttribute('data-selected', 'true')
+    expect(screen.getByLabelText('Content title')).toHaveValue('Draft title')
+    confirm.mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: /Second post/ }))
+    expect(screen.getByRole('button', { name: /Second post/ })).toHaveAttribute('data-selected', 'true')
+    expect(screen.queryByLabelText('Content title')).not.toBeInTheDocument()
+    confirm.mockRestore()
   })
 })

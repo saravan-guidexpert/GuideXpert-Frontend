@@ -15,6 +15,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
   const [loadingQueue, setLoadingQueue] = useState(true);
   const discoverySeq = useRef(0);
+  const saveLock = useRef(false);
 
   const refreshQueue = useCallback(() => {
     setLoadingQueue(true);
@@ -121,37 +122,42 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
   }
 
   async function saveReview(form) {
-    if (saving) return null;
+    if (saving || saveLock.current) return null;
+    saveLock.current = true;
     setSaving(true);
     setNotice('');
-    const data = form instanceof FormData ? form : new FormData(form);
-    const secondary = listField(data.get('secondaryGenres'));
-    const topics = listField(data.get('topics'));
-    const languages = listField(data.get('languages'));
-    const action = data.get('action');
-    const payload = {
-      classificationId: data.get('classificationId'),
-      action,
-      primaryGenre: data.get('primaryGenre') || undefined,
-      secondaryGenres: secondary,
-      note: data.get('note') || undefined,
-    };
-    if (action === 'correct') {
-      payload.detailedGenre = data.get('detailedGenre') || null;
-      payload.contentTitle = data.get('contentTitle') || null;
-      payload.contentSummary = data.get('contentSummary') || null;
-      payload.topics = topics;
-      payload.contentFormat = data.get('contentFormat') || null;
-      payload.contentIntent = data.get('contentIntent') || null;
-      payload.languages = languages;
+    try {
+      const data = form instanceof FormData ? form : new FormData(form);
+      const secondary = listField(data.get('secondaryGenres'));
+      const topics = listField(data.get('topics'));
+      const languages = listField(data.get('languages'));
+      const action = data.get('action');
+      const payload = {
+        classificationId: data.get('classificationId'),
+        action,
+        primaryGenre: data.get('primaryGenre') || undefined,
+        secondaryGenres: secondary,
+        note: data.get('note') || undefined,
+      };
+      if (action === 'correct') {
+        payload.detailedGenre = data.get('detailedGenre') || null;
+        payload.contentTitle = data.get('contentTitle') || null;
+        payload.contentSummary = data.get('contentSummary') || null;
+        payload.topics = topics;
+        payload.contentFormat = data.get('contentFormat') || null;
+        payload.contentIntent = data.get('contentIntent') || null;
+        payload.languages = languages;
+      }
+      const result = await postUgcGenreReview(payload);
+      setNotice(result.success
+        ? 'The human review was saved. OpenAI was not called. Gemini was not called.'
+        : (result.message || 'The review was not saved.'));
+      if (result.success) await refreshQueue();
+      return result;
+    } finally {
+      saveLock.current = false;
+      setSaving(false);
     }
-    const result = await postUgcGenreReview(payload);
-    setNotice(result.success
-      ? 'The human review was saved. OpenAI was not called. Gemini was not called.'
-      : (result.message || 'The review was not saved.'));
-    if (result.success) await refreshQueue();
-    setSaving(false);
-    return result;
   }
 
   const data = workspace?.success ? workspace.data : null;

@@ -1,23 +1,8 @@
-import { useState } from 'react';
-import { stateLabel } from './constants';
+import { useEffect, useRef, useState } from 'react';
+import { contentIdentity } from './constants';
 
-const ACTIONS = [
-  {
-    id: 'approve',
-    label: 'Approve stored suggestion',
-    description: 'Accept the stored classification without changing genres.',
-  },
-  {
-    id: 'correct',
-    label: 'Correct classification',
-    description: 'Replace the stored genres and optional intelligence fields.',
-  },
-  {
-    id: 'unclassified',
-    label: 'Mark unclassified',
-    description: 'Record that no assignable genre is supported by the evidence.',
-  },
-];
+const FORMATS = ['image', 'carousel', 'video', 'reel', 'unknown'];
+const INTENTS = ['educational', 'entertainment', 'informational', 'mixed', 'unknown'];
 
 function DecisionForm({
   item,
@@ -26,178 +11,257 @@ function DecisionForm({
   saving,
   notice,
   onSave,
+  autoAdvance,
+  onAutoAdvance,
+  onSkip,
+  onDraftChange,
+  correctToken,
+  sessionCount,
+  remaining,
+  skippedOnly,
+  onRevisitSkipped,
 }) {
-  const [action, setAction] = useState('');
-  const canSave = Boolean((selectedId || item.classificationId) && action && !saving);
+  const [correctOpen, setCorrectOpen] = useState(false);
+  const [correctError, setCorrectError] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const pending = useRef(false);
+  const dialogRef = useRef(null);
+  const seenToken = useRef(0);
+  const closeRef = useRef(() => {});
+  const id = selectedId || item.classificationId || '';
+  const primaryStored = (taxonomy || []).some((genre) => genre.id === item.primaryGenre) ? item.primaryGenre : '';
+  const secondaryStored = (item.secondaryGenres || []).find((genreId) => (taxonomy || []).some((genre) => genre.id === genreId)) || '';
+
+  useEffect(() => {
+    onDraftChange?.(dirty && correctOpen);
+  }, [dirty, correctOpen, onDraftChange]);
+
+  useEffect(() => {
+    if (!correctToken || correctToken === seenToken.current) return;
+    seenToken.current = correctToken;
+    setCorrectOpen(true);
+    setCorrectError('');
+  }, [correctToken]);
+
+  function requestClose() {
+    if (dirty && !window.confirm('Discard this correction draft? It will not be saved.')) return;
+    setCorrectOpen(false);
+    setDirty(false);
+    setCorrectError('');
+    onDraftChange?.(false);
+  }
+  closeRef.current = requestClose;
+
+  useEffect(() => {
+    if (!correctOpen) return undefined;
+    const field = dialogRef.current?.querySelector('select, input, textarea, button');
+    field?.focus();
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeRef.current();
+      }
+      if (event.key !== 'Tab' || !dialogRef.current) return;
+      const nodes = [...dialogRef.current.querySelectorAll('button, input, select, textarea')].filter((node) => !node.disabled);
+      if (!nodes.length) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [correctOpen]);
+
+  async function saveAction(action) {
+    if (pending.current || saving || !id) return null;
+    const form = document.getElementById('human-review-form');
+    if (!form) return null;
+    const data = new FormData(form);
+    data.set('action', action);
+    if (action === 'correct' && !data.get('primaryGenre')) {
+      setCorrectError('Choose a primary genre from the taxonomy before saving.');
+      setCorrectOpen(true);
+      return null;
+    }
+    pending.current = true;
+    try {
+      const result = await onSave(data);
+      if (result?.success) {
+        setCorrectOpen(false);
+        setDirty(false);
+        setCorrectError('');
+        onDraftChange?.(false);
+      } else if (action === 'correct') {
+        setCorrectOpen(true);
+      }
+      return result;
+    } finally {
+      pending.current = false;
+    }
+  }
 
   function handleSubmit(event) {
     event.preventDefault();
-    if (!canSave) return;
-    onSave(event.currentTarget);
+    const action = event.nativeEvent.submitter?.value || 'approve';
+    saveAction(action);
   }
 
   return (
-    <section className="ugc-genre-decision" aria-label="Human decision">
-      <div className="ugc-genre-pane-head">
-        <h2>Review decision</h2>
-      </div>
-      <div className="ugc-genre-pane-body">
-        <form onSubmit={handleSubmit} aria-label="Human review" className="ugc-genre-decision-form">
-          <input type="hidden" name="classificationId" value={selectedId || item.classificationId || ''} />
-          <input type="hidden" name="action" value={action} />
-
-          <p className="ugc-genre-current-status">
-            Current classification — <strong>{stateLabel(item.state)}</strong>
-          </p>
-
-          <div className="ugc-genre-actions" role="radiogroup" aria-label="Review action">
-            {ACTIONS.map((option) => (
-              <label
-                key={option.id}
-                className={`ugc-genre-action${action === option.id ? ' is-active' : ''}`}
-              >
-                <input
-                  type="radio"
-                  name="reviewActionChoice"
-                  value={option.id}
-                  checked={action === option.id}
-                  onChange={() => setAction(option.id)}
-                />
-                <span className="ugc-genre-radio" aria-hidden="true" />
-                <span>
-                  <strong>{option.label}</strong>
-                  <em>{option.description}</em>
-                </span>
-              </label>
-            ))}
-          </div>
-
-          {!action ? (
-            <p className="ugc-genre-meta" style={{ marginTop: 10 }}>Choose a decision before saving.</p>
-          ) : null}
-
-          {action === 'correct' ? (
+    <form id="human-review-form" onSubmit={handleSubmit} aria-label="Human review" className="ugc-review-dock">
+      <input type="hidden" name="classificationId" value={id} />
+      {correctOpen ? (
+        <div className="ugc-review-dialog-backdrop">
+          <div
+            ref={dialogRef}
+            className="ugc-review-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="review-correct-title"
+          >
+            <p className="ugc-genre-eyebrow">Correct classification</p>
+            <h2 id="review-correct-title">Correct genre</h2>
+            <p className="ugc-genre-meta">{contentIdentity(item)}</p>
             <div className="ugc-genre-correct-grid">
-              <p className="ugc-genre-group-label is-full">Classification</p>
-              <label className="ugc-genre-field">
+              <label className="ugc-genre-field is-full">
                 <span>Primary genre</span>
-                <select name="primaryGenre" aria-label="Corrected primary genre" defaultValue="">
-                  <option value="">Leave unchanged</option>
-                  {(taxonomy || []).map((genre) => (
+                <select
+                  name="primaryGenre"
+                  aria-label="Corrected primary genre"
+                  defaultValue={primaryStored}
+                  onChange={() => { setDirty(true); setCorrectError(''); }}
+                >
+                  <option value="">Choose a primary genre</option>
+                  {(taxonomy || []).filter((genre) => genre.id !== 'unclassified').map((genre) => (
                     <option key={genre.id} value={genre.id}>{genre.name}</option>
                   ))}
                 </select>
               </label>
-              <label className="ugc-genre-field">
+              <label className="ugc-genre-field is-full">
                 <span>Secondary genre</span>
-                <select name="secondaryGenres" aria-label="Corrected secondary genres" defaultValue="">
+                <select name="secondaryGenres" aria-label="Corrected secondary genres" defaultValue={secondaryStored} onChange={() => setDirty(true)}>
                   <option value="">None</option>
-                  {(taxonomy || []).map((genre) => (
+                  {(taxonomy || []).filter((genre) => genre.id !== 'unclassified').map((genre) => (
                     <option key={genre.id} value={genre.id}>{genre.name}</option>
                   ))}
                 </select>
               </label>
               <label className="ugc-genre-field is-full">
                 <span>Detailed genre</span>
-                <input name="detailedGenre" aria-label="Detailed genre" defaultValue={item.detailedGenre || ''} />
+                <input name="detailedGenre" aria-label="Detailed genre" defaultValue={item.detailedGenre || ''} onChange={() => setDirty(true)} />
               </label>
-
-              <p className="ugc-genre-group-label is-full">Content intelligence</p>
+              <label className="ugc-genre-field is-full">
+                <span>Content intent</span>
+                <select name="contentIntent" aria-label="Review content intent" defaultValue={INTENTS.includes(item.contentIntent) ? item.contentIntent : ''} onChange={() => setDirty(true)}>
+                  <option value="">Clear intent</option>
+                  {INTENTS.map((intent) => <option key={intent} value={intent}>{intent}</option>)}
+                </select>
+              </label>
               <label className="ugc-genre-field is-full">
                 <span>AI title</span>
-                <input name="contentTitle" aria-label="Content title" defaultValue={item.contentTitle || ''} />
+                <input name="contentTitle" aria-label="Content title" defaultValue={item.contentTitle || ''} onChange={() => setDirty(true)} />
               </label>
               <label className="ugc-genre-field is-full">
                 <span>Summary</span>
-                <textarea name="contentSummary" aria-label="Content summary" defaultValue={item.contentSummary || ''} rows={3} />
+                <textarea name="contentSummary" aria-label="Content summary" defaultValue={item.contentSummary || ''} rows={3} onChange={() => setDirty(true)} />
               </label>
               <label className="ugc-genre-field">
                 <span>Topics</span>
-                <input name="topics" aria-label="Topics" defaultValue={(item.topics || []).join(', ')} />
-              </label>
-              <label className="ugc-genre-field">
-                <span>Content intent</span>
-                <select name="contentIntent" aria-label="Review content intent" defaultValue={item.contentIntent || ''}>
-                  <option value="">Leave unchanged / clear</option>
-                  <option value="educational">educational</option>
-                  <option value="entertainment">entertainment</option>
-                  <option value="informational">informational</option>
-                  <option value="mixed">mixed</option>
-                  <option value="unknown">unknown</option>
-                </select>
-              </label>
-
-              <p className="ugc-genre-group-label is-full">Additional metadata</p>
-              <label className="ugc-genre-field">
-                <span>Content format</span>
-                <input name="contentFormat" aria-label="Review content format" defaultValue={item.contentFormat || ''} />
+                <input name="topics" aria-label="Topics" defaultValue={(item.topics || []).join(', ')} onChange={() => setDirty(true)} />
               </label>
               <label className="ugc-genre-field">
                 <span>Languages</span>
-                <input name="languages" aria-label="Languages" defaultValue={(item.languages || []).join(', ')} />
+                <input name="languages" aria-label="Languages" defaultValue={(item.languages || []).join(', ')} onChange={() => setDirty(true)} />
+              </label>
+              <label className="ugc-genre-field is-full">
+                <span>Content format</span>
+                <select name="contentFormat" aria-label="Review content format" defaultValue={FORMATS.includes(item.contentFormat) ? item.contentFormat : ''} onChange={() => setDirty(true)}>
+                  <option value="">Clear format</option>
+                  {FORMATS.map((format) => <option key={format} value={format}>{format}</option>)}
+                </select>
               </label>
             </div>
-          ) : null}
-
-          <label className="ugc-genre-field ugc-genre-notes">
-            <span>Reviewer notes</span>
-            <textarea
-              name="note"
-              aria-label="Review note"
-              rows={4}
-              placeholder="Add the reason for your decision..."
-            />
-          </label>
-
-          <div className="ugc-genre-save-bar review-save-area">
-            <p className="ugc-genre-meta">
-              {canSave
-                ? 'Saving writes an audited human review. OpenAI and Gemini are not called.'
-                : (action ? 'Ready when the selected classification can be saved.' : 'Select a decision to enable save.')}
-            </p>
-            <button type="submit" className="ugc-genre-btn is-primary" disabled={!canSave}>
-              {saving ? 'Saving…' : 'Save human review'}
-            </button>
-            {notice ? (
-              <p className={`ugc-genre-feedback${/was saved/i.test(notice) ? ' is-ok' : ' is-error'}`}>{notice}</p>
-            ) : null}
+            {correctError ? <p className="ugc-genre-feedback is-error" role="alert">{correctError}</p> : null}
+            <div className="ugc-review-dialog-actions">
+              <button type="button" className="ugc-genre-btn" onClick={requestClose}>Cancel</button>
+              <button type="button" className="ugc-genre-btn is-primary" disabled={saving || !id} onClick={() => saveAction('correct')}>
+                {saving ? 'Saving…' : (autoAdvance ? 'Save correction & next' : 'Save correction')}
+              </button>
+            </div>
           </div>
-        </form>
+        </div>
+      ) : null}
+
+      <div className="ugc-review-dock-row">
+        <label className="ugc-review-advance">
+          <input
+            type="checkbox"
+            checked={autoAdvance}
+            onChange={(event) => onAutoAdvance(event.target.checked)}
+          />
+          <span>Automatically open next post after successful review</span>
+        </label>
+        <p className="ugc-genre-meta ugc-review-session">
+          {sessionCount} reviewed this session
+          <span>{remaining} remaining in the loaded queue</span>
+        </p>
       </div>
-    </section>
+      <label className="ugc-genre-field ugc-genre-notes">
+        <span>Reviewer notes</span>
+        <textarea
+          name="note"
+          aria-label="Review note"
+          rows={2}
+          maxLength={300}
+          placeholder="Add the reason for your decision"
+        />
+      </label>
+      {!id ? <p className="ugc-genre-meta">This loaded record has no classification id, so a review cannot be saved.</p> : null}
+      {item.locked ? <p className="ugc-genre-meta">A previous review locked this record. Saving writes another audited decision if the server accepts it.</p> : null}
+      {skippedOnly ? (
+        <p className="ugc-genre-meta">
+          Only skipped records remain in this loaded filter. Skipping does not change the stored review.
+          <button type="button" className="ugc-review-clear" onClick={onRevisitSkipped}>Revisit skipped records</button>
+        </p>
+      ) : null}
+      <div className="ugc-review-actions">
+        <button type="button" className="ugc-genre-btn" onClick={onSkip} disabled={saving}>Skip</button>
+        <button type="button" className="ugc-genre-btn" disabled={saving || !id} onClick={() => saveAction('unclassified')}>Mark unclassified</button>
+        <button type="button" className="ugc-genre-btn" onClick={() => { setCorrectError(''); setCorrectOpen(true); }} disabled={saving || !id}>Correct genre</button>
+        <button type="button" className="ugc-genre-btn is-primary" disabled={saving || !id} onClick={() => saveAction('approve')}>
+          {saving ? 'Saving…' : (autoAdvance ? 'Approve & next' : 'Approve')}
+        </button>
+      </div>
+      <details className="ugc-review-keys">
+        <summary>Keyboard shortcuts</summary>
+        <p>J next, K previous, E correct, S skip, / search. Shortcuts do not approve a record.</p>
+      </details>
+      {notice ? (
+        <p className={`ugc-genre-feedback${/was saved/i.test(notice) ? ' is-ok' : ' is-error'}`} role="status">{notice}</p>
+      ) : null}
+    </form>
   );
 }
 
-export default function HumanDecisionPanel({
-  item,
-  taxonomy,
-  selectedId,
-  saving,
-  notice,
-  onSave,
-}) {
-  if (!item) {
+export default function HumanDecisionPanel(props) {
+  if (!props.item) {
     return (
-      <section className="ugc-genre-decision" aria-label="Human decision">
-        <div className="ugc-genre-pane-head">
-          <h2>Review decision</h2>
-        </div>
-        <div className="ugc-genre-pane-body">
-          <p className="ugc-genre-empty">No queued classification is selected.</p>
-        </div>
-      </section>
+      <div className="ugc-review-dock" aria-label="Human decision">
+        <p className="ugc-genre-empty">No queued classification is selected.</p>
+      </div>
     );
   }
 
   return (
     <DecisionForm
-      key={item.classificationId || item.attemptId || 'selected'}
-      item={item}
-      taxonomy={taxonomy}
-      selectedId={selectedId}
-      saving={saving}
-      notice={notice}
-      onSave={onSave}
+      key={props.item.classificationId || props.item.attemptId || 'selected'}
+      {...props}
     />
   );
 }

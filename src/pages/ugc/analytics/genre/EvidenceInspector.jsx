@@ -52,9 +52,19 @@ function FieldRow({ label, value }) {
   );
 }
 
+const TABS = [
+  ['evidence', 'Evidence'],
+  ['caption', 'Caption & summary'],
+  ['classification', 'Classification'],
+  ['technical', 'Technical details'],
+];
+
 export default function EvidenceInspector({ item, taxonomy }) {
-  const [contentOpen, setContentOpen] = useState(false);
-  const [techOpen, setTechOpen] = useState(false);
+  const [tabState, setTabState] = useState({ id: '', tab: 'evidence' });
+  const tab = tabState.id === (item?.classificationId || '') ? tabState.tab : 'evidence';
+  function selectTab(next) {
+    setTabState({ id: item?.classificationId || '', tab: next });
+  }
 
   if (!item) {
     return (
@@ -83,14 +93,32 @@ export default function EvidenceInspector({ item, taxonomy }) {
     || item.language,
   );
 
+  const genreLabel = genreName(taxonomy, item.primaryGenre) || 'Unclassified';
+
   return (
     <section className="ugc-genre-evidence" aria-label="Content evidence">
-      <div className="ugc-genre-pane-head">
-        <h2>Evidence inspector</h2>
-        <span className={`ugc-genre-pill${insufficient ? ' is-review' : ''}`}>{stateLabel(item.state)}</span>
-      </div>
       <div className="ugc-genre-pane-body">
         <OriginalContentPreview key={item.classificationId || item.contentId || 'original'} item={item} />
+
+        <div className="ugc-review-spotlight">
+          <p>Stored classification</p>
+          <strong>{genreLabel}</strong>
+          <dl>
+            <div>
+              <dt>Current status</dt>
+              <dd>{stateLabel(item.state)}</dd>
+            </div>
+            <div>
+              <dt>Confidence</dt>
+              <dd>{confidence == null ? 'Not reported' : String(confidence)}</dd>
+            </div>
+            <div>
+              <dt>Evidence</dt>
+              <dd>{item.evidenceMode ? stateLabel(item.evidenceMode) : 'Not reported'}</dd>
+            </div>
+          </dl>
+          <p className="ugc-genre-meta">Confidence below 0.85 is a review signal, not measured accuracy.</p>
+        </div>
 
         {insufficient ? (
           <div className="ugc-genre-alert" role="status">
@@ -99,92 +127,79 @@ export default function EvidenceInspector({ item, taxonomy }) {
           </div>
         ) : null}
 
-        <div className="ugc-genre-evidence-block">
-          <h3>Evidence coverage</h3>
-          <div className="ugc-genre-evidence-grid">
-            {rows.map((row) => (
-              <article key={row.label} className={`is-${row.state}`}>
-                <span className="ugc-genre-dot" aria-hidden="true" />
-                <div>
-                  <strong>{row.label}</strong>
-                  <em>{stateCopy(row.state)}</em>
-                </div>
-              </article>
-            ))}
+        <div className="ugc-review-tablist" role="tablist" aria-label="Stored evidence">
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`review-tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`review-panel-${id}`}
+              className={tab === id ? 'is-selected' : ''}
+              onClick={() => selectTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'evidence' ? (
+          <div role="tabpanel" id="review-panel-evidence" aria-labelledby="review-tab-evidence" className="ugc-genre-evidence-block">
+            <h3>Evidence availability</h3>
+            <div className="ugc-genre-evidence-grid">
+              {rows.map((row) => (
+                <article key={row.label} className={`is-${row.state}`}>
+                  <span className="ugc-genre-dot" aria-hidden="true" />
+                  <div>
+                    <strong>{row.label}</strong>
+                    <em>{stateCopy(row.state)}</em>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {item.evidenceMode === 'metadata_only' ? (
+              <p className="ugc-genre-meta">Metadata-only rows do not include image, transcript, or spoken analysis.</p>
+            ) : null}
+            <p className="ugc-genre-meta">A stored thumbnail is a preview. It is not model-analyzed image evidence.</p>
           </div>
-          {item.evidenceMode === 'metadata_only' ? (
-            <p className="ugc-genre-meta">Metadata-only rows do not include image, transcript, or spoken analysis.</p>
-          ) : null}
-          <p className="ugc-genre-meta">A stored thumbnail is a preview. It is not model-analyzed image evidence.</p>
-        </div>
+        ) : null}
 
-        <div className="ugc-genre-evidence-block">
-          <h3>Stored classification</h3>
-          <dl className="ugc-genre-kv-list">
-            <FieldRow label="Suggested genre" value={genreName(taxonomy, item.primaryGenre) || 'None'} />
-            <FieldRow label="Secondary genre" value={secondary.length ? secondary.join(', ') : 'None'} />
-            <FieldRow label="Content intent" value={item.contentIntent || 'None'} />
-            <FieldRow
-              label="Confidence"
-              value={confidence == null ? 'Not reported' : String(confidence)}
-            />
-            <FieldRow
-              label="Confidence indicator"
-              value={item.confidenceIndicator ? stateLabel(item.confidenceIndicator) : 'Not stated'}
-            />
-          </dl>
-          <p className="ugc-genre-meta">Confidence below 0.85 is a review signal, not measured accuracy.</p>
-          {item.explanation ? (
-            <details className="ugc-genre-disclosure">
-              <summary>Stored explanation</summary>
-              <p>{item.explanation}</p>
-            </details>
-          ) : null}
-        </div>
+        {tab === 'caption' ? (
+          <div role="tabpanel" id="review-panel-caption" aria-labelledby="review-tab-caption" className="ugc-genre-evidence-block">
+            {!hasContentInfo ? (
+              <p className="ugc-genre-meta">Caption, AI title, summary, and related content fields are not stored for this record.</p>
+            ) : (
+              <>
+                <h3>Original caption</h3>
+                <p>{item.caption || 'No caption is stored.'}</p>
+                <h3>Stored summary</h3>
+                <p>{item.contentSummary || 'No summary is stored.'}</p>
+                {item.contentTitle ? <p className="ugc-genre-meta">Stored AI title: {item.contentTitle}</p> : null}
+              </>
+            )}
+          </div>
+        ) : null}
 
-        <div className="ugc-genre-evidence-block">
-          <h3>Content information</h3>
-          {!hasContentInfo ? (
-            <p className="ugc-genre-meta">Caption, AI title, summary, and related content fields are not stored for this record.</p>
-          ) : (
-            <>
-              <dl className="ugc-genre-kv-list">
-                {item.contentTitle ? <FieldRow label="Stored AI title" value={item.contentTitle} /> : null}
-                {item.detailedGenre ? <FieldRow label="Detailed genre" value={item.detailedGenre} /> : null}
-                {(item.topics || []).length ? <FieldRow label="Topics" value={(item.topics || []).join(', ')} /> : null}
-                {(item.languages || []).length || item.language ? (
-                  <FieldRow
-                    label="Languages"
-                    value={(item.languages || []).length ? (item.languages || []).join(', ') : item.language}
-                  />
-                ) : null}
-              </dl>
-              {(item.caption || item.contentSummary) ? (
-                <details className="ugc-genre-disclosure" open={contentOpen} onToggle={(event) => setContentOpen(event.currentTarget.open)}>
-                  <summary>{contentOpen ? 'Hide caption and summary' : 'Show caption and summary'}</summary>
-                  {item.caption ? (
-                    <div>
-                      <h4>Original caption</h4>
-                      <p>{item.caption}</p>
-                    </div>
-                  ) : <p className="ugc-genre-meta">No caption is stored.</p>}
-                  {item.contentSummary ? (
-                    <div>
-                      <h4>Stored summary</h4>
-                      <p>{item.contentSummary}</p>
-                    </div>
-                  ) : <p className="ugc-genre-meta">No summary is stored.</p>}
-                </details>
-              ) : null}
-            </>
-          )}
-        </div>
+        {tab === 'classification' ? (
+          <div role="tabpanel" id="review-panel-classification" aria-labelledby="review-tab-classification" className="ugc-genre-evidence-block">
+            <h3>Stored classification</h3>
+            <dl className="ugc-genre-kv-list">
+              <FieldRow label="Suggested genre" value={genreName(taxonomy, item.primaryGenre) || 'None'} />
+              <FieldRow label="Secondary genre" value={secondary.length ? secondary.join(', ') : 'None'} />
+              <FieldRow label="Detailed genre" value={item.detailedGenre || 'None'} />
+              <FieldRow label="Content intent" value={item.contentIntent || 'None'} />
+              <FieldRow label="Confidence" value={confidence == null ? 'Not reported' : String(confidence)} />
+              <FieldRow label="Confidence indicator" value={item.confidenceIndicator ? stateLabel(item.confidenceIndicator) : 'Not stated'} />
+            </dl>
+            {item.explanation ? <p>{item.explanation}</p> : <p className="ugc-genre-meta">No stored explanation.</p>}
+            <p>{item.reviewReason || 'No review reason is stored.'}</p>
+          </div>
+        ) : null}
 
-        <div className="ugc-genre-evidence-block">
-          <h3>Review reason</h3>
-          <p>{item.reviewReason || stateLabel(item.state)}</p>
-          <details className="ugc-genre-disclosure" open={techOpen} onToggle={(event) => setTechOpen(event.currentTarget.open)}>
-            <summary>Technical details</summary>
+        {tab === 'technical' ? (
+          <div role="tabpanel" id="review-panel-technical" aria-labelledby="review-tab-technical" className="ugc-genre-evidence-block">
+            <h3>Technical details</h3>
             <dl className="ugc-genre-kv-list">
               <FieldRow label="Evidence mode" value={stateLabel(item.evidenceMode || 'not stored')} />
               <FieldRow label="Classification status" value={stateLabel(item.state)} />
@@ -195,8 +210,8 @@ export default function EvidenceInspector({ item, taxonomy }) {
                 <FieldRow label="Missing evidence list" value={(item.missingEvidence || []).join(', ')} />
               ) : null}
             </dl>
-          </details>
-        </div>
+          </div>
+        ) : null}
       </div>
     </section>
   );

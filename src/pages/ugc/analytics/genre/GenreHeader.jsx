@@ -8,8 +8,8 @@ export default function GenreHeader({ mode = 'analytics', recordCount = null }) 
         <header className="ugc-genre-review-head">
           <div>
             <p className="ugc-genre-eyebrow">Content intelligence</p>
-            <h1>Classification studio<span className="ugc-genre-period">.</span></h1>
-            <p>Inspect stored evidence and record a human decision. No live model runs from this studio.</p>
+            <h1>Review inbox<span className="ugc-genre-period">.</span></h1>
+            <p>Review, resolve and move through your content queue.</p>
           </div>
           <Link className="ugc-genre-btn" to="/ugc/admin/genres">
             Genre analytics <LuArrowUpRight size={14} aria-hidden="true" />

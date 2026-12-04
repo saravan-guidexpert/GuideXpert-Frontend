@@ -1,8 +1,10 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EvidenceInspector from './EvidenceInspector';
 import GenreHeader from './GenreHeader';
 import HumanDecisionPanel from './HumanDecisionPanel';
 import ReviewQueue from './ReviewQueue';
+import { contentIdentity, hasInsufficientEvidence } from './constants';
+import { filterQueue, loadedCounts, neighborId, nextEligibleId, recordId } from './reviewSession';
 import { useGenreWorkspaceData } from './useGenreWorkspaceData';
 
 export default function GenreReviewStudio() {
@@ -17,34 +19,220 @@ export default function GenreReviewStudio() {
     notice,
     saveReview,
   } = useGenreWorkspaceData();
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+  const [platform, setPlatform] = useState('');
+  const [sort, setSort] = useState('');
+  const [tab, setTab] = useState('needs');
+  const [autoAdvance, setAutoAdvance] = useState(true);
+  const [reviewed, setReviewed] = useState(() => new Set());
+  const [skipped, setSkipped] = useState(() => new Set());
+  const [correctToken, setCorrectToken] = useState(0);
+  const draftRef = useRef(false);
+  const onDraftChange = useCallback((value) => {
+    draftRef.current = value;
+  }, []);
 
   useEffect(() => {
-    if (selected) return;
+    if (!items.length) return;
+    if (items.some((item) => item.classificationId === selected)) return;
     const first = items.find((item) => item.classificationId);
     if (first?.classificationId) setSelected(first.classificationId);
   }, [items, selected, setSelected]);
 
+  const counts = useMemo(() => loadedCounts(items, reviewed), [items, reviewed]);
+  const visible = useMemo(
+    () => filterQueue(items, { query, status, platform, tab, reviewedIds: reviewed, sort }),
+    [items, query, status, platform, tab, reviewed, sort],
+  );
   const selectedId = selected || current?.classificationId || '';
+  const selectedIndex = visible.findIndex((item) => recordId(item) === selectedId);
+  const positionLabel = selectedIndex >= 0
+    ? `Reviewing loaded record ${selectedIndex + 1} of ${visible.length}`
+    : 'Selected record is outside the current loaded filter';
+  const unreviewedPool = useMemo(
+    () => filterQueue(items, { query, status, platform, tab: 'needs', reviewedIds: reviewed, sort }),
+    [items, query, status, platform, reviewed, sort],
+  );
+  const skippedOnly = unreviewedPool.length > 0
+    && unreviewedPool.every((item) => skipped.has(recordId(item)));
+
+  function confirmLeave() {
+    if (!draftRef.current) return true;
+    const ok = window.confirm('This correction draft belongs to the current record. Leave and discard it?');
+    if (!ok) return false;
+    draftRef.current = false;
+    return true;
+  }
+
+  function selectRecord(id) {
+    if (!id || id === selectedId) return;
+    if (!confirmLeave()) return;
+    setSelected(id);
+  }
+
+  async function handleSave(form) {
+    const id = selectedId;
+    const result = await saveReview(form);
+    if (!result?.success) return result;
+    const nextReviewed = new Set(reviewed);
+    nextReviewed.add(id);
+    setReviewed(nextReviewed);
+    if (autoAdvance) {
+      const pool = filterQueue(items, {
+        query,
+        status,
+        platform,
+        tab: 'needs',
+        reviewedIds: nextReviewed,
+        sort,
+      });
+      const nextId = nextEligibleId(pool, id, { reviewedIds: nextReviewed, skippedIds: skipped });
+      if (nextId) setSelected(nextId);
+    }
+    return result;
+  }
+
+  function skip() {
+    if (!selectedId || !confirmLeave()) return;
+    const nextSkipped = new Set(skipped);
+    nextSkipped.add(selectedId);
+    setSkipped(nextSkipped);
+    const nextId = nextEligibleId(unreviewedPool, selectedId, { reviewedIds: reviewed, skippedIds: nextSkipped });
+    if (nextId) setSelected(nextId);
+  }
+
+  function revisitSkipped() {
+    if (!confirmLeave()) return;
+    setSkipped(new Set());
+    const nextId = nextEligibleId(unreviewedPool, selectedId, { reviewedIds: reviewed, skippedIds: new Set(), includeSkipped: true });
+    if (nextId) setSelected(nextId);
+  }
+
+  useEffect(() => {
+    function onKey(event) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const key = event.key.toLowerCase();
+      if (key === 'j') {
+        const next = neighborId(visible, selectedId, 1);
+        if (next) {
+          event.preventDefault();
+          selectRecord(next);
+        }
+      } else if (key === 'k') {
+        const previous = neighborId(visible, selectedId, -1);
+        if (previous) {
+          event.preventDefault();
+          selectRecord(previous);
+        }
+      } else if (key === 'e') {
+        event.preventDefault();
+        setCorrectToken((value) => value + 1);
+      } else if (key === 's') {
+        event.preventDefault();
+        skip();
+      } else if (key === '/') {
+        event.preventDefault();
+        document.getElementById('review-queue-search')?.focus();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const previousId = neighborId(visible, selectedId, -1);
+  const nextId = neighborId(visible, selectedId, 1);
+  const finished = !loadingQueue && items.length > 0 && counts.needsReview === 0;
 
   return (
     <div className="ugc-genre ugc-genre-review-shell" aria-label="Review mode">
       <GenreHeader mode="review" recordCount={loadingQueue ? null : items.length} />
-      <div className="ugc-genre-review classification-workspace classification-studio">
+      <section className="ugc-review-metrics" aria-label="Loaded review counts">
+        <p>Loaded records</p>
+        <dl>
+          <div>
+            <dt>Needs review</dt>
+            <dd>{counts.needsReview}</dd>
+          </div>
+          <div>
+            <dt>Insufficient evidence</dt>
+            <dd>{counts.insufficient}</dd>
+          </div>
+          <div>
+            <dt>Reviewed</dt>
+            <dd>{counts.reviewed}</dd>
+          </div>
+          <div>
+            <dt>Pending classification</dt>
+            <dd>{counts.pending}</dd>
+          </div>
+        </dl>
+        <p className="ugc-genre-meta">Counts are from the loaded records. Statuses can overlap. This is not an organization-wide total.</p>
+      </section>
+      <div className="ugc-genre-review classification-workspace classification-studio review-workspace">
         <ReviewQueue
-          items={items}
+          items={visible}
+          source={items}
           selectedId={selectedId}
           loading={loadingQueue}
-          onSelect={(id) => setSelected(id)}
+          onSelect={selectRecord}
+          query={query}
+          onQuery={setQuery}
+          status={status}
+          onStatus={setStatus}
+          platform={platform}
+          onPlatform={setPlatform}
+          sort={sort}
+          onSort={setSort}
+          tab={tab}
+          onTab={setTab}
+          reviewedCount={counts.reviewed}
+          needsCount={counts.needsReview}
         />
-        <EvidenceInspector item={current} taxonomy={taxonomy} />
-        <HumanDecisionPanel
-          item={current}
-          taxonomy={taxonomy}
-          selectedId={selectedId}
-          saving={saving}
-          notice={notice}
-          onSave={saveReview}
-        />
+        <section className="ugc-review-main" aria-label="Reviewing content">
+          <header className="ugc-review-nav">
+            <div>
+              <button type="button" className="ugc-review-back" onClick={() => document.querySelector('.ugc-genre-queue')?.scrollIntoView()}>
+                Content queue
+              </button>
+              <h2>Reviewing content</h2>
+              <p className="ugc-review-position" aria-live="polite">{current ? positionLabel : 'No loaded record is selected'}</p>
+            </div>
+            <div className="ugc-review-nav-actions">
+              <button type="button" className="ugc-genre-btn" onClick={() => selectRecord(previousId)} disabled={!previousId}>Previous</button>
+              <button type="button" className="ugc-genre-btn" onClick={() => selectRecord(nextId)} disabled={!nextId}>Next</button>
+            </div>
+          </header>
+          {finished ? (
+            <div className="ugc-review-complete" role="status">
+              <strong>Loaded queue reviewed</strong>
+              <p>{reviewed.size} records reviewed during this session. No remaining eligible records are in this loaded set. The queue request is capped at 50 records, so this is not a database-wide completion.</p>
+              <button type="button" className="ugc-genre-btn" onClick={() => setTab('reviewed')}>Review completed records</button>
+              <button type="button" className="ugc-genre-btn" onClick={() => { setQuery(''); setStatus(''); setPlatform(''); setSort(''); setTab('needs'); }}>Change filters</button>
+            </div>
+          ) : null}
+          <EvidenceInspector item={current} taxonomy={taxonomy} />
+          <HumanDecisionPanel
+            item={current}
+            taxonomy={taxonomy}
+            selectedId={selectedId}
+            saving={saving}
+            notice={notice}
+            onSave={handleSave}
+            autoAdvance={autoAdvance}
+            onAutoAdvance={setAutoAdvance}
+            onSkip={skip}
+            onDraftChange={onDraftChange}
+            correctToken={correctToken}
+            sessionCount={reviewed.size}
+            remaining={counts.needsReview}
+            skippedOnly={skippedOnly}
+            onRevisitSkipped={revisitSkipped}
+          />
+        </section>
       </div>
       <details className="ugc-genre-methodology">
         <summary>
@@ -59,10 +247,15 @@ export default function GenreReviewStudio() {
             <li>Missing numeric confidence is reported as not reported. Zero is never invented.</li>
             <li>Human review can approve, correct, or mark unclassified. Those actions persist audited decisions and do not start a model request.</li>
             <li>Original content opens the stored permalink in a new tab. That does not download media, start a provider run, or create a classification attempt.</li>
-            <li>Queue status filters apply only to currently loaded records. They do not search the complete database.</li>
+            <li>Queue search, status, platform, and sort apply only to currently loaded records. The queue read returns at most 50 stored attempts and has no server pagination.</li>
+            <li>The server does not return a revision token. A later review can overwrite an earlier one. This page does not claim concurrent-edit protection.</li>
           </ul>
         </div>
       </details>
+      <p className="ugc-sr" aria-live="polite">
+        {current ? `Selected ${contentIdentity(current)}` : ''}
+        {hasInsufficientEvidence(current) ? ' Insufficient evidence.' : ''}
+      </p>
     </div>
   );
 }
