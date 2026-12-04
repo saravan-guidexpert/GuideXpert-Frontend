@@ -276,27 +276,25 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
     const response = await guard(() => configureUgcInfluencerSchedule(registration.id, { cadence, enabled: false }));
     if (!response) return;
     await refreshStatus(registration.id);
-    if (!response.success) setError(response.message || 'The schedule was not saved.');
+    if (!response.success) {
+      setError(response.message || 'The schedule was not saved.');
+      return;
+    }
+    setError('');
     setStep(5);
   }
+
+  const verified = Boolean(status?.identity?.verified);
+  const collected = status?.account?.onboardingStage === 'active' && Boolean(status?.baselineAvailable);
 
   function stepVisual(index) {
     if (platform === 'youtube' && index > 0 && step === 0) return 'blocked';
     if (index === step) return 'current';
-    if (index === 2) {
-      if (status?.identity?.verified) return 'done';
-      if (step > 2) return 'pending';
-    }
-    if (index === 3) {
-      if (status?.baselineAvailable) return 'done';
-      if (step > 3) return 'pending';
-    }
-    if (index < step) return 'done';
-    return 'upcoming';
+    if (index > step) return 'upcoming';
+    if (index === 2 && !verified) return 'pending';
+    if (index === 3 && !collected) return 'pending';
+    return 'done';
   }
-
-  const verified = Boolean(status?.identity?.verified);
-  const collected = Boolean(status?.baselineAvailable);
   const recurring = status?.recurringAuthorization?.status === 'active';
   const operation = status?.operation?.status || 'not_started';
   const running = ['submitting', 'submitted', 'running', 'verifying'].includes(operation);
@@ -518,14 +516,14 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
             {step === 1 ? <button type="button" className="ugc-btn" onClick={() => { setError(''); setStep(0); }}>Back</button> : null}
             {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={submitRegistration} disabled={saving}>{saving ? 'Checking…' : 'Register influencer'}</button> : null}
             {step === 2 ? <button type="button" className="ugc-btn" onClick={requestVerification} disabled={saving || verified}>{saving ? 'Checking…' : 'Request verification'}</button> : null}
-            {step === 2 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(3); }}>Continue</button> : null}
+            {step === 2 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(3); }} disabled={!verified}>Continue</button> : null}
             {step === 3 ? (
               <button type="button" className="ugc-btn" onClick={requestCollection} disabled={saving || !verified || collected}>
                 {admission?.eligible === false ? 'Collection waiting' : (saving ? 'Checking…' : 'Request initial collection')}
               </button>
             ) : null}
-            {step === 3 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(4); }}>Continue</button> : null}
-            {step === 4 ? <button type="submit" form="ugc-onboard-schedule" className="ugc-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Finish'}</button> : null}
+            {step === 3 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(4); }} disabled={!collected}>Continue</button> : null}
+            {step === 4 ? <button type="submit" form="ugc-onboard-schedule" className="ugc-btn is-primary" disabled={saving || !verified || !collected}>{saving ? 'Saving…' : 'Finish'}</button> : null}
             {step === 5 && registration?.creatorId ? <Link className="ugc-btn is-primary" to={`/ugc/admin/creators/${registration.creatorId}`}>Open influencer</Link> : null}
             {step === 5 ? <Link className="ugc-btn" to="/ugc/admin/sync">Collection history</Link> : null}
             {step === 5 ? <button type="button" className="ugc-btn" onClick={() => onClose(Boolean(registration))}>Return to directory</button> : null}

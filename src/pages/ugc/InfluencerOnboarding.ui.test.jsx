@@ -6,13 +6,15 @@ import InfluencerOnboarding from './InfluencerOnboarding'
 const registerUgcInfluencer = vi.fn()
 const getUgcInfluencerStatus = vi.fn()
 const requestUgcInfluencerVerification = vi.fn()
+const requestUgcInfluencerCollection = vi.fn()
+const configureUgcInfluencerSchedule = vi.fn(async () => ({ success: true, data: {} }))
 
 vi.mock('../../utils/adminApi', () => ({
   registerUgcInfluencer: (...args) => registerUgcInfluencer(...args),
   getUgcInfluencerStatus: (...args) => getUgcInfluencerStatus(...args),
   requestUgcInfluencerVerification: (...args) => requestUgcInfluencerVerification(...args),
-  requestUgcInfluencerCollection: vi.fn(),
-  configureUgcInfluencerSchedule: vi.fn(async () => ({ success: true, data: {} })),
+  requestUgcInfluencerCollection: (...args) => requestUgcInfluencerCollection(...args),
+  configureUgcInfluencerSchedule: (...args) => configureUgcInfluencerSchedule(...args),
 }))
 
 const pendingStatus = {
@@ -43,6 +45,9 @@ describe('influencer onboarding wizard', () => {
     registerUgcInfluencer.mockReset()
     getUgcInfluencerStatus.mockReset()
     requestUgcInfluencerVerification.mockReset()
+    requestUgcInfluencerCollection.mockReset()
+    configureUgcInfluencerSchedule.mockReset()
+    configureUgcInfluencerSchedule.mockResolvedValue({ success: true, data: {} })
     sessionStorage.clear()
     getUgcInfluencerStatus.mockResolvedValue(pendingStatus)
   })
@@ -68,6 +73,7 @@ describe('influencer onboarding wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
     expect(await screen.findByText(/Verification has not started/)).toBeInTheDocument()
     expect(screen.getByText('Not verified.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
     expect(registerUgcInfluencer).toHaveBeenCalledWith(expect.objectContaining({ identity: '@New.Creator' }))
     requestUgcInfluencerVerification.mockResolvedValue({ success: false, status: 403, message: 'Verification requires the verify_accounts grant.' })
     fireEvent.click(screen.getByRole('button', { name: 'Request verification' }))
@@ -83,5 +89,60 @@ describe('influencer onboarding wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/already registered/)
     expect(screen.queryByText(/Verification has not started/)).not.toBeInTheDocument()
+  })
+
+  it('opens each later step only after the previous one is stored', async () => {
+    registerUgcInfluencer.mockResolvedValue({
+      success: true,
+      data: { account: { id: 'a1', creatorId: 'c1', onboardingStage: 'pending_verification' } },
+    })
+    requestUgcInfluencerVerification.mockResolvedValue({ success: true, data: {} })
+    renderWizard()
+    fireEvent.change(screen.getByLabelText(/Instagram username/), { target: { value: '@New.Creator' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Review account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
+    expect(await screen.findByText(/Verification has not started/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+
+    getUgcInfluencerStatus.mockResolvedValue({
+      success: true,
+      data: {
+        ...pendingStatus.data,
+        account: { onboardingStage: 'verified', creatorId: 'c1' },
+        identity: { verified: true, platformAccountId: '80382460953', username: 'new.creator' },
+        baselineAvailable: true,
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Request verification' }))
+    expect(await screen.findByText('Verification complete')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('heading', { name: 'Initial collection' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+
+    getUgcInfluencerStatus.mockResolvedValue({
+      success: true,
+      data: {
+        ...pendingStatus.data,
+        account: { onboardingStage: 'active', creatorId: 'c1' },
+        identity: { verified: true, platformAccountId: '80382460953', username: 'new.creator' },
+        baselineAvailable: true,
+      },
+    })
+    requestUgcInfluencerCollection.mockResolvedValue({ success: true, data: {} })
+    fireEvent.click(screen.getByRole('button', { name: 'Request initial collection' }))
+    expect(await screen.findByText('Collection completed')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+    configureUgcInfluencerSchedule.mockResolvedValue({
+      success: false,
+      status: 409,
+      message: 'The schedule was not saved.',
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not saved/)
+    expect(screen.queryByText(/Schedule preference was submitted/)).not.toBeInTheDocument()
+    expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('a1', { cadence: 'twice_daily_ist', enabled: false })
   })
 })
