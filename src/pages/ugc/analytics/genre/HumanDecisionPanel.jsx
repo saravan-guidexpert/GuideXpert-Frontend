@@ -9,7 +9,6 @@ function DecisionForm({
   taxonomy,
   selectedId,
   saving,
-  notice,
   onSave,
   autoAdvance,
   onAutoAdvance,
@@ -248,9 +247,6 @@ function DecisionForm({
         <summary>Keyboard shortcuts</summary>
         <p>J next, K previous, E correct, S skip, / search. Shortcuts do not approve a record.</p>
       </details>
-      {notice ? (
-        <p className={`ugc-genre-feedback${/was saved/i.test(notice) ? ' is-ok' : ' is-error'}`} role="status">{notice}</p>
-      ) : null}
     </form>
   );
 }

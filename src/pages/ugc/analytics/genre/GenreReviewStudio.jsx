@@ -11,7 +11,6 @@ import { useGenreWorkspaceData } from './useGenreWorkspaceData';
 export default function GenreReviewStudio() {
   const {
     items,
-    current,
     selected,
     setSelected,
     taxonomy,
@@ -21,6 +20,7 @@ export default function GenreReviewStudio() {
     saveReview,
     monitor,
     data,
+    refreshStatus,
   } = useGenreWorkspaceData();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -36,23 +36,24 @@ export default function GenreReviewStudio() {
     draftRef.current = value;
   }, []);
 
-  useEffect(() => {
-    if (!items.length) return;
-    if (items.some((item) => item.classificationId === selected)) return;
-    const first = items.find((item) => item.classificationId);
-    if (first?.classificationId) setSelected(first.classificationId);
-  }, [items, selected, setSelected]);
-
   const counts = useMemo(() => loadedCounts(items, reviewed), [items, reviewed]);
   const visible = useMemo(
     () => filterQueue(items, { query, status, platform, tab, reviewedIds: reviewed, sort }),
     [items, query, status, platform, tab, reviewed, sort],
   );
-  const selectedId = selected || current?.classificationId || '';
+
+  useEffect(() => {
+    if (visible.some((item) => recordId(item) === selected)) return;
+    const first = visible.find((item) => recordId(item));
+    const nextId = first ? recordId(first) : '';
+    if (nextId !== selected) setSelected(nextId);
+  }, [visible, selected, setSelected]);
+  const displayed = visible.find((item) => recordId(item) === selected) || visible[0] || null;
+  const selectedId = recordId(displayed);
   const selectedIndex = visible.findIndex((item) => recordId(item) === selectedId);
   const positionLabel = selectedIndex >= 0
-    ? `Record ${String(selectedIndex + 1).padStart(2, '0')} / ${String(visible.length).padStart(2, '0')}`
-    : 'Selected record is outside the current loaded filter';
+    ? `${selectedIndex + 1} of ${visible.length}`
+    : 'No record in this filter';
   const unreviewedPool = useMemo(
     () => filterQueue(items, { query, status, platform, tab: 'needs', reviewedIds: reviewed, sort }),
     [items, query, status, platform, reviewed, sort],
@@ -202,13 +203,16 @@ export default function GenreReviewStudio() {
                 Content queue
               </button>
               <h2>Reviewing content</h2>
-              <p className="ugc-review-position" aria-live="polite">{current ? positionLabel : 'No loaded record is selected'}</p>
+              <p className="ugc-review-position" aria-live="polite">{displayed ? positionLabel : 'No record in this filter'}</p>
             </div>
             <div className="ugc-review-nav-actions">
               <button type="button" className="ugc-genre-btn" onClick={() => selectRecord(previousId)} disabled={!previousId}>Previous</button>
               <button type="button" className="ugc-genre-btn" onClick={() => selectRecord(nextId)} disabled={!nextId}>Next</button>
             </div>
           </header>
+          {notice ? (
+            <p className={`ugc-genre-feedback${notice.startsWith('The human review was saved') ? ' is-ok' : ' is-error'}`} role="status">{notice}</p>
+          ) : null}
           {finished ? (
             <div className="ugc-review-complete" role="status">
               <strong>Loaded queue reviewed</strong>
@@ -217,9 +221,9 @@ export default function GenreReviewStudio() {
               <button type="button" className="ugc-genre-btn" onClick={() => { setQuery(''); setStatus(''); setPlatform(''); setSort(''); setTab('needs'); }}>Change filters</button>
             </div>
           ) : null}
-          <EvidenceInspector item={current} taxonomy={taxonomy} />
+          <EvidenceInspector item={displayed} taxonomy={taxonomy} />
           <HumanDecisionPanel
-            item={current}
+            item={displayed}
             taxonomy={taxonomy}
             selectedId={selectedId}
             saving={saving}
@@ -237,7 +241,7 @@ export default function GenreReviewStudio() {
           />
         </section>
       </div>
-      <ClassificationMonitor items={items} monitor={monitor} sample={data?.sample || null} />
+      <ClassificationMonitor items={items} monitor={monitor} sample={data?.sample || null} onRefresh={refreshStatus} />
       <details className="ugc-genre-methodology">
         <summary>
           Classification methodology and evidence limitations
@@ -257,8 +261,8 @@ export default function GenreReviewStudio() {
         </div>
       </details>
       <p className="ugc-sr" aria-live="polite">
-        {current ? `Selected ${contentIdentity(current)}` : ''}
-        {hasInsufficientEvidence(current) ? ' Insufficient evidence.' : ''}
+        {displayed ? `Selected ${contentIdentity(displayed)}` : ''}
+        {hasInsufficientEvidence(displayed) ? ' Insufficient evidence.' : ''}
       </p>
     </div>
   );

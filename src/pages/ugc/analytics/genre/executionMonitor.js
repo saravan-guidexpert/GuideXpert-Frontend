@@ -96,8 +96,60 @@ export function executionGraph(item) {
   };
 }
 
+export const OUTCOME_BRANCHES = [
+  { key: 'classified', label: 'Classified', states: ['classified', 'human_verified'] },
+  { key: 'review', label: 'Needs review', states: ['review_required'] },
+  { key: 'unclassified', label: 'Unclassified', states: ['insufficient_evidence', 'human_unclassified', 'not_classified'] },
+  { key: 'failed', label: 'Failed', states: ['failed', 'provider_failed', 'provider_unavailable', 'submission_unknown'] },
+  { key: 'waiting', label: 'Waiting for cap', states: ['budget_blocked'] },
+];
+
+const ERROR_CATEGORY = {
+  provider_timeout: 'Provider timeout',
+  rate_limited: 'Rate limiting',
+  budget_blocked: 'Financial restriction',
+  invalid_model_response: 'Response validation failure',
+  evidence_missing: 'Missing evidence',
+  candidate_not_persisted: 'Persistence failure',
+  ambiguous_submission: 'Submission unknown',
+};
+
 export function executionId(item) {
   return item?.attemptId || item?.contentId || item?.classificationId || '';
+}
+
+export function branchKey(item) {
+  const state = item?.state || '';
+  const match = OUTCOME_BRANCHES.find((branch) => branch.states.includes(state));
+  return match ? match.key : '';
+}
+
+export function failureReport(item) {
+  const state = item?.state || '';
+  const code = item?.error?.code || item?.failureReason || null;
+  return {
+    failed: FAILED.has(state),
+    insufficientEvidence: state === 'insufficient_evidence' || state === 'human_unclassified',
+    queued: state === 'queued',
+    category: code ? (ERROR_CATEGORY[code] || 'Recorded error') : null,
+    code,
+    message: item?.error?.message || null,
+    retryable: item?.error?.retryable === true,
+    attemptCount: Number(item?.attemptCount || 0) || null,
+    updatedAt: item?.updatedAt || null,
+    attemptId: item?.attemptId || null,
+    contentId: item?.contentId || null,
+  };
+}
+
+export function recordedEvents(item) {
+  const events = [];
+  if (item?.createdAt) events.push({ at: item.createdAt, label: 'Attempt record created', status: null });
+  (Array.isArray(item?.attemptHistory) ? item.attemptHistory : []).forEach((entry) => {
+    if (entry?.status) events.push({ at: entry.at || null, label: 'Prior attempt snapshot', status: entry.status });
+  });
+  if (item?.updatedAt) events.push({ at: item.updatedAt, label: 'Latest status write', status: item?.state || null });
+  return events;
 }
 
 export function filterExecutions(items, { query = '', bucket = '', creator = '' } = {}) {

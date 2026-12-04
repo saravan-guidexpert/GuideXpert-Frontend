@@ -282,5 +282,6 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     resetFilters,
     saveReview,
     refreshQueue,
+    refreshStatus: () => quietRefresh(filters),
   };
 }

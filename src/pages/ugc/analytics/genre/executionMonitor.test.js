@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { executionGraph, filterExecutions, progressOf, summarizeLoadedAttempts } from './executionMonitor.js';
+import { branchKey, executionGraph, failureReport, filterExecutions, progressOf, recordedEvents, summarizeLoadedAttempts } from './executionMonitor.js';
 
 const items = [
   { attemptId: 'q', state: 'queued', contentTitle: 'Waiting', createdAt: '2026-12-04T14:00:00.000Z', updatedAt: '2026-12-04T14:00:00.000Z' },
@@ -41,5 +41,20 @@ describe('classification execution monitor', () => {
   it('filters the loaded attempts without treating the filter as account-wide', () => {
     assert.deepEqual(filterExecutions(items, { bucket: 'failed' }).map((item) => item.attemptId), ['bad']);
     assert.deepEqual(filterExecutions(items, { query: 'running' }).map((item) => item.attemptId), ['run']);
+  });
+
+  it('keeps outcome branches and failure details tied to stored fields', () => {
+    assert.equal(branchKey(items[0]), '');
+    assert.equal(branchKey(items[2]), 'classified');
+    assert.equal(branchKey(items[3]), 'failed');
+    const report = failureReport(items[3]);
+    assert.equal(report.failed, true);
+    assert.equal(report.category, 'Provider timeout');
+    assert.equal(report.code, 'provider_timeout');
+    assert.equal(report.retryable, false);
+    const events = recordedEvents(items[0]);
+    assert.deepEqual(events.map((event) => event.label), ['Attempt record created', 'Latest status write']);
+    assert.equal(recordedEvents(items[4]).some((event) => event.label === 'Prior attempt snapshot'), true);
+    assert.equal(recordedEvents(items[4]).some((event) => event.label === 'Evidence preparation completed'), false);
   });
 });
