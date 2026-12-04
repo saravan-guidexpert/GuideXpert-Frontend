@@ -20,6 +20,7 @@ export default function GenreReviewStudio() {
     saveReview,
     monitor,
     data,
+    queue,
     refreshStatus,
   } = useGenreWorkspaceData();
   const [query, setQuery] = useState('');
@@ -37,6 +38,10 @@ export default function GenreReviewStudio() {
     draftRef.current = value;
   }, []);
 
+  const queueInfo = queue?.success ? queue.data : null;
+  const queueTotal = Number(queueInfo?.total);
+  const awaitingQueue = Number(queueInfo?.awaitingQueue) || 0;
+  const truncated = queueInfo?.truncated === true && Number.isFinite(queueTotal);
   const counts = useMemo(() => loadedCounts(items, reviewed), [items, reviewed]);
   const visible = useMemo(
     () => filterQueue(items, { query, status, platform, tab, reviewedIds: reviewed, sort }),
@@ -180,7 +185,12 @@ export default function GenreReviewStudio() {
             <dt>Queued</dt>
           </div>
         </dl>
-        <p>Loaded attempts, at most 200. A queued attempt is not human review.</p>
+        <p>
+          {truncated
+            ? `Showing the newest ${items.length} of ${queueTotal} attempts. Older attempts are not loaded.`
+            : `${items.length} attempts loaded.`}
+          {' '}A queued attempt is not human review.
+        </p>
       </section>
       <div className="ugc-review-workspace" data-view={mobileView}>
         <ReviewQueue
@@ -222,7 +232,7 @@ export default function GenreReviewStudio() {
           {finished ? (
             <div className="ugc-review-complete" role="status">
               <strong>Loaded queue reviewed</strong>
-              <p>{reviewed.size} records reviewed during this session. No remaining human-review records are in this loaded set. The queue read returns at most 200 attempts, so this is not a database-wide completion.</p>
+              <p>{reviewed.size} records reviewed during this session. No remaining human-review records are in this loaded set. The queue read is capped, so this is not a database-wide completion.</p>
               <button type="button" className="ugc-genre-btn" onClick={() => setTab('reviewed')}>Review completed records</button>
               <button type="button" className="ugc-genre-btn" onClick={() => { setQuery(''); setStatus(''); setPlatform(''); setSort(''); setTab('needs'); }}>Change filters</button>
             </div>
@@ -247,6 +257,12 @@ export default function GenreReviewStudio() {
           />
         </section>
       </div>
+      {truncated || awaitingQueue > 0 ? (
+        <p className="ugc-genre-feedback is-error" role="status">
+          {truncated ? `Only the newest ${items.length} of ${queueTotal} attempts are loaded. Older attempts are not shown. ` : ''}
+          {awaitingQueue > 0 ? `${awaitingQueue} stored historical posts do not have a classification attempt yet. They are added to the queue in batches and will appear here once queued.` : ''}
+        </p>
+      ) : null}
       <ClassificationMonitor items={items} monitor={monitor} sample={data?.sample || null} onRefresh={refreshStatus} />
       <details className="ugc-genre-methodology">
         <summary>
@@ -261,7 +277,7 @@ export default function GenreReviewStudio() {
             <li>Missing numeric confidence is reported as not reported. Zero is never invented.</li>
             <li>Human review can approve, correct, or mark unclassified. Those actions persist audited decisions and do not start a model request.</li>
             <li>Original content opens the stored permalink in a new tab. That does not download media, start a provider run, or create a classification attempt.</li>
-            <li>Queue search, status, platform, and sort apply only to currently loaded records. The queue read returns at most 200 stored attempts and has no server pagination.</li>
+            <li>Queue search, status, platform, and sort apply only to currently loaded records. The queue read returns the newest stored attempts up to a cap and has no server pagination.</li>
             <li>The server does not return a revision token. A later review can overwrite an earlier one. This page does not claim concurrent-edit protection.</li>
           </ul>
         </div>

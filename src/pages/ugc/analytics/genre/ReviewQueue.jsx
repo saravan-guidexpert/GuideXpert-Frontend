@@ -191,7 +191,7 @@ export default function ReviewQueue({
         <p className="ugc-genre-meta ugc-review-queue-foot">
           {loaded.length === 0
             ? 'No attempts are loaded.'
-            : `Showing ${items.length} of ${loaded.length} loaded attempts. This read returns at most 200.`}
+            : `Showing ${items.length} of ${loaded.length} loaded attempts, newest first.`}
         </p>
       </div>
     </section>
