@@ -20,10 +20,10 @@ function StatusBar({ label, count, total, tone }) {
 export default function ClassificationOverview({ data, loading, unavailable }) {
   if (loading) {
     return (
-      <section className="ugc-genre-panel" aria-label="Classification overview">
+      <section className="ugc-genre-analysis-pane" aria-label="Classification overview">
         <div className="ugc-genre-panel-head">
           <div>
-            <h2>Classification overview</h2>
+            <h2>Classification coverage</h2>
             <p>Loading stored classification statuses.</p>
           </div>
         </div>
@@ -33,10 +33,10 @@ export default function ClassificationOverview({ data, loading, unavailable }) {
 
   if (unavailable || !data) {
     return (
-      <section className="ugc-genre-panel" aria-label="Classification overview">
+      <section className="ugc-genre-analysis-pane" aria-label="Classification overview">
         <div className="ugc-genre-panel-head">
           <div>
-            <h2>Classification overview</h2>
+            <h2>Classification coverage</h2>
             <p>Status bars will appear when stored classifications are available.</p>
           </div>
         </div>
@@ -52,7 +52,7 @@ export default function ClassificationOverview({ data, loading, unavailable }) {
   const pending = data.pending ?? sample.pending ?? 0;
 
   return (
-    <section className="ugc-genre-panel" aria-label="Classification overview">
+    <section className="ugc-genre-analysis-pane" aria-label="Classification overview">
       <div className="ugc-genre-panel-head">
         <div>
           <h2>Classification overview</h2>

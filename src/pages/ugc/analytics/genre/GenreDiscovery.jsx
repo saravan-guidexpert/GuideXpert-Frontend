@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LuSearch, LuSlidersHorizontal } from 'react-icons/lu';
 import { ADVANCED_FILTER_KEYS, EMPTY_FILTERS } from './constants';
-import OriginalLinkActions from '../../OriginalLink.jsx';
+import DiscoveryContentCard, { DiscoverySkeleton } from './DiscoveryContentCard';
+import { discoveryPostFromSources } from './discoveryModel';
 
 function advancedCount(filters) {
   return ADVANCED_FILTER_KEYS.reduce((sum, key) => sum + (filters[key] ? 1 : 0), 0);
@@ -33,6 +34,8 @@ export default function GenreDiscovery({
   discovery,
   influencers,
   content,
+  records,
+  loading,
   onApply,
   onReset,
 }) {
@@ -88,9 +91,10 @@ export default function GenreDiscovery({
     <section className="ugc-genre-panel ugc-genre-discovery" aria-label="Genre filters">
       <div className="ugc-genre-panel-head">
         <div>
-          <h2>Discover by genre</h2>
-          <p>Find creators using stored content classifications and supporting evidence. Matching is keyword/exact over stored fields — not semantic search.</p>
+          <h2>Creator discovery<span className="ugc-genre-period" aria-hidden="true">.</span></h2>
+          <p>Discover creators through their content and stored classifications.</p>
         </div>
+        <p className="ugc-discovery-note">Stored-field matching</p>
       </div>
 
       <form onSubmit={submit}>
@@ -249,61 +253,157 @@ export default function GenreDiscovery({
         </ul>
       ) : null}
 
-      <p className="ugc-genre-meta">One matching post is not a strong fit. Missing follower, engagement, or freshness data stays insufficient.</p>
-
-      {discovery?.success ? (
-        (discovery.data.influencers || []).length === 0 ? (
-          <p className="ugc-genre-empty">No creators matched these stored classification filters.</p>
-        ) : (
-          <ul className="ugc-genre-results" aria-label="Discovery results">
-            {discovery.data.influencers.map((row) => (
-              <li key={row.accountId}>
-                <Link to={`/ugc/admin/creators/${row.creatorId}`}>{row.displayName || row.creatorId}</Link>
-                <p>
-                  {row.platform || 'platform unknown'}
-                  {' · '}
-                  fit {row.fit || 'unavailable'}
-                  {row.reason ? ` (${row.reason})` : ''}
-                  {' · '}
-                  strong fit {row.strong ? 'yes' : 'no'}
-                  {row.matchedPosts != null ? ` · matched posts ${row.matchedPosts}` : ''}
-                </p>
-                {(row.matchReasons || []).length ? (
-                  <p className="ugc-genre-meta">
-                    Reasons: {row.matchReasons.map((reason) => `${reason.kind}=${reason.value}`).join(', ')}
-                  </p>
-                ) : null}
-                {(row.matchedContent || []).length ? (
-                  <ul className="ugc-genre-matched" aria-label="Matched posts">
-                    {row.matchedContent.map((item) => (
-                      <li key={item.contentId}>
-                        <OriginalLinkActions variant="text" permalink={item.permalink} platform={item.platform} format={item.format} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                <p className="ugc-genre-meta">{row.matchingNote || discovery.data.matchingNote || 'Keyword/exact matching only.'}</p>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : discovery ? (
-        <p className="ugc-genre-empty">Influencer discovery is not available on this API process. No influencer was labeled.</p>
-      ) : null}
-
-      {(influencers || []).length || (content || []).length ? (
-        <div className="ugc-genre-links" aria-label="Workspace links">
-          {(influencers || []).map((row) => (
-            <Link key={`inf-${row.id}`} to={`/ugc/admin/creators/${row.id}`}>{row.label}</Link>
-          ))}
-          {(content || []).map((row) => (
-            <span className="ugc-genre-link-item" key={`content-${row.id}`}>
-              <Link to={`/ugc/admin/content/${row.id}`}>{row.label}</Link>
-              <OriginalLinkActions variant="text" permalink={row.permalink} platform={row.platform} format={row.format} />
-            </span>
-          ))}
+      {loading ? (
+        <div className="ugc-discovery-feed" aria-hidden="true">
+          <DiscoverySkeleton />
+          <DiscoverySkeleton />
         </div>
       ) : null}
+
+      <DiscoveryResults
+        discovery={discovery}
+        content={content}
+        influencers={influencers}
+        records={records}
+        taxonomy={taxonomy}
+        loading={loading}
+      />
+
+      <p className="ugc-genre-meta">Stored-field matching only. This is not semantic search. One matching post does not establish overall creator suitability. Missing follower, engagement, or freshness data stays insufficient.</p>
     </section>
+  );
+}
+
+function DiscoveryResults({ discovery, content, influencers, records, taxonomy, loading }) {
+  const storedById = useMemo(() => {
+    const map = new Map();
+    (records || []).forEach((item) => {
+      if (item?.contentId) map.set(String(item.contentId), item);
+    });
+    return map;
+  }, [records]);
+  const workspaceById = useMemo(() => {
+    const map = new Map();
+    (content || []).forEach((row) => {
+      if (row?.id) map.set(String(row.id), row);
+    });
+    return map;
+  }, [content]);
+
+  if (loading) return null;
+
+  const accounts = discovery?.success ? (discovery.data.influencers || []) : [];
+  const matched = accounts.flatMap((account) => (account.matchedContent || []).map((item) => ({ account, item })));
+  const reported = accounts.reduce((sum, account) => sum + (Number(account.matchedPosts) || 0), 0);
+  const matchedKeys = new Set(matched.map(({ item }) => `${item.contentId}|${item.format || ''}|${item.permalink?.value || ''}`));
+  const sample = (content || []).filter((row) => !matchedKeys.has(`${row.id}|${row.format || ''}|${row.permalink?.value || ''}`));
+
+  return (
+    <>
+      {discovery?.success ? (
+        accounts.length === 0 ? (
+          <div className="ugc-discovery-empty" role="status">
+            <strong>No matching content</strong>
+            <p>No creators matched these stored classification filters. Try adjusting the filters.</p>
+          </div>
+        ) : (
+          <div>
+            {matched.length ? (
+              <div className="ugc-discovery-results-head">
+                <h3>Matching content</h3>
+                <p>
+                  {reported > matched.length
+                    ? `Showing ${matched.length} of ${reported} matched posts returned for these accounts`
+                    : `${matched.length} in this response`}
+                </p>
+              </div>
+            ) : null}
+            <div className="ugc-discovery-groups">
+              {accounts.map((account) => {
+                const posts = account.matchedContent || [];
+                return (
+                  <section key={account.accountId} aria-label={account.displayName || 'Creator'}>
+                    <p className="ugc-discovery-account">
+                      {account.creatorId ? (
+                        <Link to={`/ugc/admin/creators/${account.creatorId}`}>{account.displayName || 'Creator name not stored'}</Link>
+                      ) : (
+                        account.displayName || 'Creator name not stored'
+                      )}
+                      {account.platform === 'youtube' ? ' · YouTube' : account.platform === 'instagram' ? ' · Instagram' : ''}
+                      {account.matchedPosts != null ? ` · matched posts ${account.matchedPosts}` : ''}
+                      {` · fit ${account.fit || 'unavailable'}`}
+                      {account.reason ? ` (${account.reason})` : ''}
+                      {` · strong fit ${account.strong ? 'yes' : 'no'}`}
+                    </p>
+                    {(account.matchReasons || []).length ? (
+                      <p className="ugc-genre-meta">
+                        Reasons: {account.matchReasons.map((reason) => `${reason.kind}=${reason.value}`).join(', ')}
+                      </p>
+                    ) : null}
+                    {posts.length ? (
+                      <div className="ugc-discovery-feed" aria-label="Matched posts">
+                        {posts.map((item) => (
+                          <DiscoveryContentCard
+                            key={item.contentId}
+                            post={discoveryPostFromSources({
+                              source: item,
+                              account,
+                              stored: storedById.get(String(item.contentId)),
+                              workspaceRow: workspaceById.get(String(item.contentId)),
+                              taxonomy,
+                            })}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="ugc-genre-meta">No matched posts were returned for this account.</p>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        )
+      ) : discovery ? (
+        <div className="ugc-discovery-empty" role="status">
+          <strong>Discovery is unavailable</strong>
+          <p>Influencer discovery is not available on this API process. No influencer was labeled.</p>
+        </div>
+      ) : null}
+
+      {sample.length ? (
+        <div>
+          <div className="ugc-discovery-results-head">
+            <h3>Stored content in view</h3>
+            <p>{sample.length} in this view</p>
+          </div>
+          <div className="ugc-discovery-feed" aria-label="Stored content in view">
+            {sample.map((row) => (
+              <DiscoveryContentCard
+                key={`content-${row.id}`}
+                post={discoveryPostFromSources({
+                  source: { contentId: row.id, platform: row.platform, format: row.format, permalink: row.permalink },
+                  account: null,
+                  stored: storedById.get(String(row.id)),
+                  workspaceRow: row,
+                  taxonomy,
+                })}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {(influencers || []).length ? (
+        <p className="ugc-genre-meta">
+          Creators in this sample:{' '}
+          {influencers.map((row, index) => (
+            <span key={`inf-${row.id}`}>
+              {index ? ', ' : ''}
+              <Link to={`/ugc/admin/creators/${row.id}`}>{row.label}</Link>
+            </span>
+          ))}
+        </p>
+      ) : null}
+    </>
   );
 }

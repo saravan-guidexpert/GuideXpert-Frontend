@@ -134,9 +134,9 @@ export default function OriginalContentPreview({ item }) {
           </div>
         </dl>
         <ul className="ugc-genre-original-metrics">
-          <li><span>Likes</span><strong>{formatStoredCount(item?.likes)}</strong></li>
-          <li><span>Comments</span><strong>{formatStoredCount(item?.comments)}</strong></li>
-          <li><span>Views</span><strong>{formatStoredCount(item?.views)}</strong></li>
+          <li><strong>{formatStoredCount(item?.likes)}</strong><span>Likes</span></li>
+          <li><strong>{formatStoredCount(item?.comments)}</strong><span>Comments</span></li>
+          <li><strong>{formatStoredCount(item?.views)}</strong><span>Views</span></li>
         </ul>
         <div className="ugc-genre-original-actions">
           {href ? (

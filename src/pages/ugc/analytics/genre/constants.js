@@ -84,8 +84,7 @@ export function queueSubtitle(item) {
   const format = item?.contentType || item?.contentFormat;
   if (format) parts.push(formatLabel(format));
   if (item?.publishedAt) parts.push(shortDate(item.publishedAt));
-  else if (item?.platformContentId) parts.push(`#${String(item.platformContentId).slice(-6)}`);
-  else if (item?.contentId) parts.push(`#${String(item.contentId).slice(-6)}`);
+  else parts.push('Date not stored');
   return parts.join(' · ') || 'Details not stored';
 }
 

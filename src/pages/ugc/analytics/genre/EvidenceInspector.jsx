@@ -115,6 +115,7 @@ export default function EvidenceInspector({ item, taxonomy }) {
           {item.evidenceMode === 'metadata_only' ? (
             <p className="ugc-genre-meta">Metadata-only rows do not include image, transcript, or spoken analysis.</p>
           ) : null}
+          <p className="ugc-genre-meta">A stored thumbnail is a preview. It is not model-analyzed image evidence.</p>
         </div>
 
         <div className="ugc-genre-evidence-block">

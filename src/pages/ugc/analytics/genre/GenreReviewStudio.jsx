@@ -29,7 +29,7 @@ export default function GenreReviewStudio() {
   return (
     <div className="ugc-genre ugc-genre-review-shell" aria-label="Review mode">
       <GenreHeader mode="review" recordCount={loadingQueue ? null : items.length} />
-      <div className="ugc-genre-review classification-workspace">
+      <div className="ugc-genre-review classification-workspace classification-studio">
         <ReviewQueue
           items={items}
           selectedId={selectedId}

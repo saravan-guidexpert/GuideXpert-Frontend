@@ -81,6 +81,69 @@ describe('genre workspace', () => {
     vi.unstubAllGlobals()
   })
 
+  it('renders a stored thumbnail and observed counts on the discovery card without fetching media', async () => {
+    const thumb = 'https://scontent.cdninstagram.com/v/t51.reel.jpg'
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({
+      success: true,
+      data: {
+        geminiEnabled: false,
+        items: [{
+          contentId: 'post-9',
+          state: 'insufficient_evidence',
+          primaryGenre: 'technology_ai',
+          contentTitle: 'Campus reel',
+          contentType: 'reel',
+          platform: 'instagram',
+          caption: 'Besties beyond the office and a very long caption',
+          likes: { availability: 'present', value: 432 },
+          comments: { availability: 'present', value: 10 },
+          views: { availability: 'missing' },
+          thumbnail: { url: thumb, availability: 'present' },
+          permalink: { value: 'https://www.instagram.com/reel/DaxoX5GIIer/', availability: 'present' },
+        }],
+      },
+    })
+    getUgcGenreDiscovery.mockResolvedValue({
+      success: true,
+      data: {
+        influencers: [{
+          accountId: 'acct-9',
+          creatorId: 'creator-1',
+          displayName: 'Ada',
+          platform: 'instagram',
+          fit: 'insufficient_data',
+          strong: false,
+          reason: 'one_post_is_not_a_strong_fit',
+          matchedPosts: 1,
+          matchedContent: [{
+            contentId: 'post-9',
+            platform: 'instagram',
+            format: 'reel',
+            permalink: { value: 'https://www.instagram.com/reel/DaxoX5GIIer/', availability: 'present' },
+          }],
+        }],
+      },
+    })
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    render(
+      <MemoryRouter initialEntries={['/ugc/admin/genres?topic=python']}>
+        <Routes>
+          <Route path="/ugc/admin/genres" element={<GenreWorkspace />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('432')).toBeInTheDocument()
+    expect(screen.getAllByText('Campus reel').length).toBeGreaterThan(0)
+    const card = screen.getByRole('article', { name: 'Campus reel' })
+    expect(card.querySelector(`img[src="${thumb}"]`)).toBeTruthy()
+    expect(within(card).getByLabelText('Views, Not stored')).toBeInTheDocument()
+    expect(within(card).getByText('Insufficient evidence')).toBeInTheDocument()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
   it('shows the honest unavailable state when the API has no classifications', async () => {
     getUgcGenreWorkspace.mockResolvedValue({ success: false, status: 404, message: 'This API process does not expose genre intelligence.' })
     getUgcGenreQueue.mockResolvedValue({ success: false, status: 404, message: 'Queue unavailable' })
@@ -88,7 +151,7 @@ describe('genre workspace', () => {
     expect((await screen.findAllByText(/No stored genre classification is available/)).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/does not call Gemini/).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /gemini/i })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { name: 'Discover by genre' })).toHaveLength(1)
+    expect(screen.getAllByRole('heading', { name: 'Creator discovery' })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Save human review' })).not.toBeInTheDocument()
   })
 
@@ -104,11 +167,11 @@ describe('genre workspace', () => {
     })
     render(<MemoryRouter><GenreWorkspace /></MemoryRouter>)
     expect(await screen.findByText(/Technology and AI/)).toBeInTheDocument()
-    expect(screen.getByText(/1 · 100%/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open review queue/i })).toHaveAttribute('href', '/ugc/admin/genres/review')
+    expect(screen.getByText(/100% of the classified sample/)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /Open review studio/i }).every((link) => link.getAttribute('href') === '/ugc/admin/genres/review')).toBe(true)
     expect(screen.queryByRole('button', { name: 'Save human review' })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { name: 'Discover by genre' })).toHaveLength(1)
-    expect(screen.getAllByRole('heading', { name: 'Human review' })).toHaveLength(1)
+    expect(screen.getAllByRole('heading', { name: 'Creator discovery' })).toHaveLength(1)
+    expect(screen.getAllByRole('heading', { name: 'Human review workspace' })).toHaveLength(1)
 
     fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
     fireEvent.change(screen.getByLabelText('Dominant genre'), { target: { value: 'technology_ai' } })

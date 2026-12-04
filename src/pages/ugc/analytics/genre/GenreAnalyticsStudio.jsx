@@ -8,6 +8,18 @@ import HumanReviewSummary from './HumanReviewSummary';
 import MethodologyDisclosure from './MethodologyDisclosure';
 import { useGenreWorkspaceData } from './useGenreWorkspaceData';
 
+function readableStatus(value) {
+  const labels = {
+    insufficient_data: 'Insufficient data',
+    present: 'Available',
+    missing: 'Not stored',
+    unsupported: 'Not available',
+    hidden: 'Hidden',
+  };
+  if (!value) return 'Not stored';
+  return labels[value] || String(value).replaceAll('_', ' ');
+}
+
 export default function GenreAnalyticsStudio() {
   const {
     filters,
@@ -33,16 +45,12 @@ export default function GenreAnalyticsStudio() {
   return (
     <div className="ugc-genre">
       <GenreHeader mode="analytics" />
-      <ClassificationNotice />
+      <ClassificationNotice sampleNote={!loadingWorkspace && data?.sampleNote ? data.sampleNote : ''} />
 
       {showUnavailableCopy ? (
         <p className="ugc-genre-empty" role="status">
           No stored genre classification is available. {apiMessage} No genre was invented.
         </p>
-      ) : null}
-
-      {!loadingWorkspace && data?.sampleNote ? (
-        <p className="ugc-genre-meta">{data.sampleNote}</p>
       ) : null}
 
       <ClassificationMetrics
@@ -51,7 +59,7 @@ export default function GenreAnalyticsStudio() {
         unavailable={unavailable}
       />
 
-      <div className="ugc-genre-overview-grid">
+      <div className="ugc-genre-panel ugc-genre-analysis">
         <ClassificationOverview data={data} loading={loadingWorkspace} unavailable={unavailable} />
         <GenreDistributionPanel data={data} loading={loadingWorkspace} unavailable={unavailable} />
       </div>
@@ -62,6 +70,8 @@ export default function GenreAnalyticsStudio() {
         discovery={discovery}
         influencers={data?.influencers}
         content={data?.content}
+        records={items}
+        loading={loadingWorkspace}
         onApply={applyFilters}
         onReset={resetFilters}
       />
@@ -69,18 +79,31 @@ export default function GenreAnalyticsStudio() {
       <HumanReviewSummary items={items} loading={loadingQueue} />
 
       {!unavailable && (data?.performance || []).length ? (
-        <section className="ugc-genre-panel" aria-label="Genre performance notes">
+        <section className="ugc-genre-panel" aria-label="Stored performance insights">
           <div className="ugc-genre-panel-head">
             <div>
-              <h2>Stored performance notes</h2>
-              <p>Derived from classified sample rows only. Missing metrics stay insufficient.</p>
+              <h2>Stored performance insights</h2>
+              <p>Counts and averages already stored for classified rows. A single item is not a trend.</p>
             </div>
           </div>
-          {(data.performance || []).map((row) => (
-            <p key={row.genre} className="ugc-genre-meta" style={{ marginBottom: 8 }}>
-              {row.name || row.genre}: sample {row.content}. Likes average {row.likes?.average ?? 'unavailable'}, median {row.likes?.median ?? 'unavailable'}. Comments average {row.comments?.average ?? 'unavailable'}. Views {row.views?.status || 'insufficient_data'}. Posting {row.postingFrequency?.status}. Historical performance {row.historicalPerformance?.status}.
-            </p>
-          ))}
+          <div className="ugc-genre-performance">
+            {(data.performance || []).map((row) => (
+              <article key={row.genre}>
+                <header>
+                  <h3>{row.name || row.genre}</h3>
+                  <p>{row.content === 1 ? 'Single-item sample' : `${row.content ?? 'Unknown'} classified items`}</p>
+                </header>
+                <dl>
+                  <div><dt>Average likes</dt><dd>{row.likes?.average ?? 'Not stored'}</dd></div>
+                  <div><dt>Median likes</dt><dd>{row.likes?.median ?? 'Not stored'}</dd></div>
+                  <div><dt>Average comments</dt><dd>{row.comments?.average ?? 'Not stored'}</dd></div>
+                  <div><dt>Views</dt><dd>{readableStatus(row.views?.status)}</dd></div>
+                  <div><dt>Posting data</dt><dd>{readableStatus(row.postingFrequency?.status)}</dd></div>
+                  <div><dt>Historical performance</dt><dd>{readableStatus(row.historicalPerformance?.status)}</dd></div>
+                </dl>
+              </article>
+            ))}
+          </div>
         </section>
       ) : null}
 

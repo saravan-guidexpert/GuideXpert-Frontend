@@ -8,11 +8,11 @@ export default function GenreDistributionPanel({ data, loading, unavailable }) {
   const classified = data?.sample?.classified ?? 0;
 
   return (
-    <section className="ugc-genre-panel" aria-label="Genre distribution">
+    <section className="ugc-genre-analysis-pane" aria-label="Genre distribution">
       <div className="ugc-genre-panel-head">
         <div>
-          <h2>Genre distribution</h2>
-          <p>Stored classified content only. Shares use the classified sample.</p>
+          <h2>Genre composition</h2>
+          <p>Shares use the classified sample only, not every eligible post.</p>
         </div>
       </div>
 
@@ -26,6 +26,20 @@ export default function GenreDistributionPanel({ data, loading, unavailable }) {
             View review queue <LuArrowUpRight size={14} aria-hidden="true" />
           </Link>
         </div>
+      ) : rows.length === 1 ? (
+        <div className="ugc-genre-composition-single">
+          <p className="ugc-genre-eyebrow">Classified sample</p>
+          <h3>{rows[0].name || rows[0].genre}</h3>
+          <p>
+            <strong>{formatNumber(rows[0].count)}</strong>
+            {' '}
+            classified item{rows[0].count === 1 ? '' : 's'}
+          </p>
+          <p>
+            {classified > 0 ? `${Math.round((rows[0].count / classified) * 100)}% of the classified sample` : 'Share unavailable'}
+          </p>
+          <p className="ugc-genre-meta">One stored classification does not describe a creator&apos;s whole profile.</p>
+        </div>
       ) : (
         <ul className="ugc-genre-dist-list">
           {rows.map((row) => {
@@ -37,7 +51,7 @@ export default function GenreDistributionPanel({ data, loading, unavailable }) {
                   <span>{row.name || row.genre}</span>
                   <strong>
                     {formatNumber(row.count)}
-                    {share == null ? '' : ` · ${share.toFixed(0)}%`}
+                    {share == null ? '' : ` · ${share.toFixed(0)}% of the classified sample`}
                   </strong>
                 </div>
                 <div className="ugc-genre-bar is-classified" aria-hidden="true">

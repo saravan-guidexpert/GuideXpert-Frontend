@@ -149,7 +149,7 @@ function DecisionForm({
             />
           </label>
 
-          <div className="ugc-genre-save-bar">
+          <div className="ugc-genre-save-bar review-save-area">
             <p className="ugc-genre-meta">
               {canSave
                 ? 'Saving writes an audited human review. OpenAI and Gemini are not called.'

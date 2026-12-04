@@ -9,7 +9,7 @@ export default function GenreHeader({ mode = 'analytics', recordCount = null }) 
           <div>
             <p className="ugc-genre-eyebrow">Content intelligence</p>
             <h1>Classification studio<span className="ugc-genre-period">.</span></h1>
-            <p>Inspect evidence. Resolve classifications. Maintain content integrity.</p>
+            <p>Inspect stored evidence and record a human decision. No live model runs from this studio.</p>
           </div>
           <Link className="ugc-genre-btn" to="/ugc/admin/genres">
             Genre analytics <LuArrowUpRight size={14} aria-hidden="true" />
@@ -33,10 +33,10 @@ export default function GenreHeader({ mode = 'analytics', recordCount = null }) 
       <div className="ugc-genre-header-copy">
         <p className="ugc-genre-eyebrow">Content intelligence</p>
         <h1>Genre intelligence<span className="ugc-genre-period">.</span></h1>
-        <p>Understand content categories, discover creators and review stored classifications.</p>
+        <p>Explore stored classifications and discover relevant creators.</p>
       </div>
       <Link className="ugc-genre-btn is-primary" to="/ugc/admin/genres/review">
-        Open review queue <LuArrowUpRight size={14} aria-hidden="true" />
+        Open review studio <LuArrowUpRight size={14} aria-hidden="true" />
       </Link>
     </header>
   );

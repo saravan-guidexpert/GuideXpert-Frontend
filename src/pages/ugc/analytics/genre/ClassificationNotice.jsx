@@ -1,8 +1,9 @@
-export default function ClassificationNotice() {
+export default function ClassificationNotice({ sampleNote = '' }) {
   return (
     <div className="ugc-genre-notice" role="status">
-      <strong>Stored classifications only</strong>
-      <span>Live model execution is unavailable. Results represent the collected sample.</span>
+      <strong>Stored intelligence only</strong>
+      <span>Execution unavailable. These figures describe the collected sample, not a live classification run.</span>
+      {sampleNote ? <span>{sampleNote}</span> : null}
       <a href="#genre-methodology">Methodology</a>
     </div>
   );

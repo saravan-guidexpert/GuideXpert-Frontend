@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getUgcGenreDiscovery, getUgcGenreQueue, getUgcGenreWorkspace, postUgcGenreReview } from '../../../../utils/adminApi';
 import { EMPTY_FILTERS, FALLBACK_GENRES, listField, readFilters } from './constants';
@@ -14,6 +14,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
   const [saving, setSaving] = useState(false);
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
   const [loadingQueue, setLoadingQueue] = useState(true);
+  const discoverySeq = useRef(0);
 
   const refreshQueue = useCallback(() => {
     setLoadingQueue(true);
@@ -57,6 +58,8 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     if (!loadDiscovery) return undefined;
     const hasAny = Object.values(filters).some(Boolean);
     if (!hasAny) return undefined;
+    const seq = discoverySeq.current + 1;
+    discoverySeq.current = seq;
     let active = true;
     getUgcGenreDiscovery({
       platform: filters.platform || undefined,
@@ -73,7 +76,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
       language: filters.language || undefined,
       contentIntent: filters.contentIntent || undefined,
     }).then((result) => {
-      if (active) setDiscovery(result);
+      if (active && discoverySeq.current === seq) setDiscovery(result);
     });
     return () => {
       active = false;
@@ -88,6 +91,8 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
       else next.delete(key);
     });
     setParams(next);
+    const seq = discoverySeq.current + 1;
+    discoverySeq.current = seq;
     getUgcGenreDiscovery({
       platform: nextFilters.platform || undefined,
       dominantGenre: nextFilters.dominantGenre || undefined,
@@ -102,12 +107,15 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
       contentFormat: nextFilters.contentFormat || undefined,
       language: nextFilters.language || undefined,
       contentIntent: nextFilters.contentIntent || undefined,
-    }).then(setDiscovery);
+    }).then((result) => {
+      if (discoverySeq.current === seq) setDiscovery(result);
+    });
   }
 
   function resetFilters() {
     const next = new URLSearchParams(params);
     Object.keys(EMPTY_FILTERS).forEach((key) => next.delete(key));
+    discoverySeq.current += 1;
     setParams(next);
     setDiscovery(null);
   }

@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react';
-import { contentIdentity, formatGlyph, queueSubtitle, stateLabel } from './constants';
+import { LuClapperboard, LuImage, LuImages, LuYoutube } from 'react-icons/lu';
+import { contentIdentity, queueSubtitle, stateLabel } from './constants';
+
+function FormatMark({ item }) {
+  const format = item?.contentType || item?.contentFormat || '';
+  const Icon = format === 'carousel' ? LuImages : format === 'image' ? LuImage : item?.platform === 'youtube' ? LuYoutube : LuClapperboard;
+  return <Icon size={16} aria-hidden="true" />;
+}
 
 function pillTone(state) {
   const value = String(state || '');
@@ -69,8 +76,8 @@ export default function ReviewQueue({ items, selectedId, onSelect, loading }) {
                     data-selected={active ? 'true' : 'false'}
                     onClick={() => onSelect(id)}
                   >
-                    <span className="ugc-genre-thumb" aria-hidden="true" title="Format artwork. Preview unavailable.">
-                      {formatGlyph(item)}
+                    <span className="ugc-genre-thumb" aria-hidden="true" title="Format icon. Stored preview is in the inspector.">
+                      <FormatMark item={item} />
                     </span>
                     <span className="ugc-genre-queue-copy">
                       <strong>{contentIdentity(item)}</strong>
