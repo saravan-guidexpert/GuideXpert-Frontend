@@ -8,7 +8,9 @@ import {
   registerUgcInfluencer,
   requestUgcInfluencerCollection,
   requestUgcInfluencerVerification,
+  setUgcInfluencerCollectionMode,
 } from '../../utils/adminApi';
+import HistoricalCollection from './HistoricalCollection';
 
 const STORAGE_KEY = 'ugc-onboarding-account';
 
@@ -28,6 +30,12 @@ const STAGE_TITLES = [
   'Initial collection',
   'Monitoring preference',
   'Onboarding summary',
+];
+
+const COLLECTION_OPTIONS = [
+  ['latest_five', 'Fetch latest 5 posts', 'The default. One small public collection of the five newest posts, after authorization.'],
+  ['historical', 'Fetch all historical posts', 'Collects the account’s full public post history in bounded batches. It needs a verified profile, an estimate and your explicit confirmation of a maximum amount.'],
+  ['register_only', 'Register account only', 'Keeps the account registered and verified without collecting any content now.'],
 ];
 
 const CADENCES = [
@@ -136,6 +144,10 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   const [error, setError] = useState('');
   const [registration, setRegistration] = useState(null);
   const [status, setStatus] = useState(null);
+  const [collectionMode, setCollectionMode] = useState('latest_five');
+  const [savedMode, setSavedMode] = useState(null);
+  const [historicalState, setHistoricalState] = useState({ authorized: false });
+  const modeSeeded = useRef(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const parsed = normalizeIdentity(identity);
@@ -164,6 +176,13 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
     if (response?.success) setStatus(response.data);
     return response;
   }
+
+  useEffect(() => {
+    if (modeSeeded.current || !status?.initialCollectionMode) return;
+    modeSeeded.current = true;
+    setCollectionMode(status.initialCollectionMode);
+    if (status.initialCollectionMode === 'register_only') setSavedMode('register_only');
+  }, [status?.initialCollectionMode]);
 
   useEffect(() => {
     const saved = sessionStorage.getItem(STORAGE_KEY);
@@ -286,13 +305,36 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
 
   const verified = Boolean(status?.identity?.verified);
   const collected = status?.account?.onboardingStage === 'active' && Boolean(status?.baselineAvailable);
+  const registerOnlyDone = collectionMode === 'register_only' && savedMode === 'register_only';
+  const historicalDone = collectionMode === 'historical' && (historicalState.authorized || Boolean(status?.historical?.authorization));
+  const collectionDone = (collectionMode === 'latest_five' && collected) || registerOnlyDone || historicalDone;
+
+  async function saveRegisterOnly() {
+    const response = await guard(async () => {
+      const result = await setUgcInfluencerCollectionMode(registration.id, 'register_only');
+      await refreshStatus(registration.id);
+      return result;
+    });
+    if (!response) return;
+    if (!response.success) {
+      setError(response.message || 'The choice was not saved.');
+      return;
+    }
+    setSavedMode('register_only');
+  }
+
+  function chooseCollectionMode(mode) {
+    setError('');
+    setCollectionMode(mode);
+    if (mode !== 'register_only') setSavedMode(null);
+  }
 
   function stepVisual(index) {
     if (platform === 'youtube' && index > 0 && step === 0) return 'blocked';
     if (index === step) return 'current';
     if (index > step) return 'upcoming';
     if (index === 2 && !verified) return 'pending';
-    if (index === 3 && !collected) return 'pending';
+    if (index === 3 && !collectionDone) return 'pending';
     return 'done';
   }
   const recurring = status?.recurringAuthorization?.status === 'active';
@@ -417,7 +459,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                     <h3>Authorization</h3>
                     <dl>
                       <div><dt>Verification</dt><dd>Pending. A valid username is not a verified identity.</dd></div>
-                      <div><dt>Collection scope</dt><dd>Public profile and the latest five content items, after authorization.</dd></div>
+                      <div><dt>Collection scope</dt><dd>Public profile and the latest five content items by default, after authorization. Collecting all historical posts, or registering only, is chosen after verification.</dd></div>
                       <div><dt>Recurring collection</dt><dd>Selecting a frequency does not authorize recurring collection.</dd></div>
                     </dl>
                   </section>
@@ -445,21 +487,42 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
 
               {step === 3 ? (
                 <div className="ugc-inf-stage-stack">
-                  <div className={`ugc-inf-statusblock${collected ? ' is-ok' : ' is-wait'}`}>
-                    <strong>{collected ? 'Collection completed' : (admission?.eligible === false ? 'Collection queued' : 'Collection unavailable')}</strong>
-                    <p>{collected ? 'The baseline observation is stored.' : 'Initial collection is not complete. Eligibility alone is not a stored baseline.'}</p>
+                  <div className={`ugc-inf-statusblock${collectionDone ? ' is-ok' : ' is-wait'}`}>
+                    <strong>{collectionDone ? (collectionMode === 'latest_five' ? 'Collection completed' : 'Collection choice saved') : (admission?.eligible === false && collectionMode === 'latest_five' ? 'Collection queued' : 'Collection unavailable')}</strong>
+                    <p>{collectionDone
+                      ? (collectionMode === 'latest_five' ? 'The baseline observation is stored.' : (collectionMode === 'register_only' ? 'The account stays registered without collecting content.' : 'The historical collection is authorized and runs in bounded batches.'))
+                      : 'Initial collection is not complete. Eligibility alone is not a stored baseline.'}</p>
                   </div>
-                  <dl className="ugc-inf-facts">
-                    <div><dt>Collection authorization</dt><dd>{status?.collectionAuthorization?.persisted ? status.collectionAuthorization.status : 'Not issued.'}</dd></div>
-                    <div><dt>Operation</dt><dd>{operation}</dd></div>
-                    <div><dt>Status</dt><dd>{collected ? 'Baseline stored' : 'Not collected.'}</dd></div>
-                    <div><dt>Baseline</dt><dd>{collected ? 'Available' : 'No observation is shown as growth.'}</dd></div>
-                  </dl>
-                  {admission?.eligible === false ? (
-                    <p className="ugc-inf-callout" role="status">
-                      {admission.message}
-                      {admission.nextEligibleAt ? ` Next eligible time: ${whenStamp(admission.nextEligibleAt)}` : ''}
-                    </p>
+                  <fieldset className="ugc-hist-options" disabled={saving || !verified}>
+                    <legend>Initial content collection</legend>
+                    {COLLECTION_OPTIONS.map(([value, label, detail]) => (
+                      <label key={value} className={`ugc-hist-option${collectionMode === value ? ' is-selected' : ''}`}>
+                        <input type="radio" name="ugc-initial-collection" value={value} checked={collectionMode === value} onChange={() => chooseCollectionMode(value)} />
+                        <span><strong>{label}</strong><span>{detail}</span></span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  {collectionMode === 'latest_five' ? (
+                    <>
+                      <dl className="ugc-inf-facts">
+                        <div><dt>Collection authorization</dt><dd>{status?.collectionAuthorization?.persisted ? status.collectionAuthorization.status : 'Not issued.'}</dd></div>
+                        <div><dt>Operation</dt><dd>{operation}</dd></div>
+                        <div><dt>Status</dt><dd>{collected ? 'Baseline stored' : 'Not collected.'}</dd></div>
+                        <div><dt>Baseline</dt><dd>{collected ? 'Available' : 'No observation is shown as growth.'}</dd></div>
+                      </dl>
+                      {admission?.eligible === false ? (
+                        <p className="ugc-inf-callout" role="status">
+                          {admission.message}
+                          {admission.nextEligibleAt ? ` Next eligible time: ${whenStamp(admission.nextEligibleAt)}` : ''}
+                        </p>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {collectionMode === 'register_only' ? (
+                    <p className="ugc-inf-hint">No content is collected and no provider request is made. You can collect the latest posts or the full history later from the influencer page.</p>
+                  ) : null}
+                  {collectionMode === 'historical' && registration?.id && verified ? (
+                    <HistoricalCollection accountId={registration.id} variant="wizard" onStateChange={setHistoricalState} />
                   ) : null}
                   {!verified ? <p className="ugc-inf-hint">Verification has to be stored before collection can be requested.</p> : null}
                 </div>
@@ -486,11 +549,15 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
 
               {step === 5 ? (
                 <div className="ugc-inf-stage-stack">
-                  <p>{verified && collected ? 'The influencer is verified and a baseline is stored. Recurring collection is still unauthorized unless an authorization is already active.' : 'The influencer remains pending verification and collection.'}</p>
+                  <p>{verified && collectionDone ? 'The influencer is verified and the collection choice is recorded. Recurring collection is still unauthorized unless an authorization is already active.' : 'The influencer remains pending verification and collection.'}</p>
                   <ul className="ugc-inf-outcomes">
                     <li className={registration ? 'is-done' : 'is-pending'}>Account registration {registration ? 'completed' : 'was not stored'}.</li>
                     <li className={verified ? 'is-done' : 'is-pending'}>Identity verification {verified ? 'completed' : 'is pending'}.</li>
-                    <li className={collected ? 'is-done' : 'is-pending'}>Initial collection {collected ? 'completed' : 'is not stored'}.</li>
+                    <li className={collectionDone ? 'is-done' : 'is-pending'}>{collectionMode === 'register_only'
+                      ? `Account registered without collecting content${registerOnlyDone ? ', as chosen' : ''}.`
+                      : (collectionMode === 'historical'
+                        ? `Historical collection ${historicalDone ? 'is authorized. Progress is shown on the influencer page.' : 'is not authorized'}.`
+                        : `Initial collection ${collected ? 'completed' : 'is not stored'}.`)}</li>
                     <li className="is-done">Schedule preference was submitted. Recurring collection stays unauthorized unless its own authorization is active.</li>
                     <li className={recurring ? 'is-done' : 'is-pending'}>Recurring authorization {recurring ? 'is active' : 'is not granted'}.</li>
                   </ul>
@@ -517,13 +584,18 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
             {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={submitRegistration} disabled={saving}>{saving ? 'Checking…' : 'Register influencer'}</button> : null}
             {step === 2 ? <button type="button" className="ugc-btn" onClick={requestVerification} disabled={saving || verified}>{saving ? 'Checking…' : 'Request verification'}</button> : null}
             {step === 2 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(3); }} disabled={!verified}>Continue</button> : null}
-            {step === 3 ? (
+            {step === 3 && collectionMode === 'latest_five' ? (
               <button type="button" className="ugc-btn" onClick={requestCollection} disabled={saving || !verified || collected}>
                 {admission?.eligible === false ? 'Collection waiting' : (saving ? 'Checking…' : 'Request initial collection')}
               </button>
             ) : null}
-            {step === 3 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(4); }} disabled={!collected}>Continue</button> : null}
-            {step === 4 ? <button type="submit" form="ugc-onboard-schedule" className="ugc-btn is-primary" disabled={saving || !verified || !collected}>{saving ? 'Saving…' : 'Finish'}</button> : null}
+            {step === 3 && collectionMode === 'register_only' ? (
+              <button type="button" className="ugc-btn" onClick={saveRegisterOnly} disabled={saving || !verified || registerOnlyDone}>
+                {saving ? 'Saving…' : (registerOnlyDone ? 'Register only saved' : 'Register account only')}
+              </button>
+            ) : null}
+            {step === 3 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(4); }} disabled={!collectionDone}>Continue</button> : null}
+            {step === 4 ? <button type="submit" form="ugc-onboard-schedule" className="ugc-btn is-primary" disabled={saving || !verified || !collectionDone}>{saving ? 'Saving…' : 'Finish'}</button> : null}
             {step === 5 && registration?.creatorId ? <Link className="ugc-btn is-primary" to={`/ugc/admin/creators/${registration.creatorId}`}>Open influencer</Link> : null}
             {step === 5 ? <Link className="ugc-btn" to="/ugc/admin/sync">Collection history</Link> : null}
             {step === 5 ? <button type="button" className="ugc-btn" onClick={() => onClose(Boolean(registration))}>Return to directory</button> : null}

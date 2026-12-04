@@ -152,7 +152,9 @@ export default function UgcContentAnalyticsPage() {
             <p>{classification.explanation}</p>
           </>
         ) : (
-          <p>Genre classification is not available for this content ({classification?.reason || 'not_classified'}). No genre was assigned.</p>
+          <p>{classification?.reason === 'awaiting_historical_classification'
+            ? 'This post was collected as part of a historical import and is awaiting historical classification. No genre was assigned, and classifying it needs its own approval.'
+            : `Genre classification is not available for this content (${classification?.reason || 'not_classified'}). No genre was assigned.`}</p>
         )}
       </Section>
 

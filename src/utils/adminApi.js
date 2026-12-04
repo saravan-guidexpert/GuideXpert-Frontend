@@ -331,6 +331,26 @@ export const archiveUgcInfluencer = async (accountId, token = getStoredToken()) 
   return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/archive`, { method: 'POST', body: '{}' }, token);
 };
 
+export const getUgcHistoricalCollection = async (accountId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/historical`, { method: 'GET' }, token);
+};
+
+export const prepareUgcHistoricalCollection = async (accountId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/historical`, { method: 'POST', body: '{}' }, token);
+};
+
+export const approveUgcHistoricalCollection = async (accountId, payload, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/historical/approve`, { method: 'POST', body: JSON.stringify(payload) }, token);
+};
+
+export const cancelUgcHistoricalCollection = async (accountId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/historical/cancel`, { method: 'POST', body: '{}' }, token);
+};
+
+export const setUgcInfluencerCollectionMode = async (accountId, mode, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/collection-mode`, { method: 'POST', body: JSON.stringify({ mode }) }, token);
+};
+
 export const restoreUgcCreatorAccount = async (creatorId, accountId, token = getStoredToken()) => {
   return adminRequest(`/ugc/creators/${encodeURIComponent(creatorId)}/accounts/${encodeURIComponent(accountId)}/restore`, {
     method: 'POST',
