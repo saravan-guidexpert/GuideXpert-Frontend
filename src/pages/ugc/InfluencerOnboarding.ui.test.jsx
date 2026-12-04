@@ -8,6 +8,11 @@ const getUgcInfluencerStatus = vi.fn()
 const requestUgcInfluencerVerification = vi.fn()
 const requestUgcInfluencerCollection = vi.fn()
 const configureUgcInfluencerSchedule = vi.fn(async () => ({ success: true, data: {} }))
+const setUgcInfluencerCollectionMode = vi.fn()
+const getUgcHistoricalCollection = vi.fn()
+const prepareUgcHistoricalCollection = vi.fn()
+const approveUgcHistoricalCollection = vi.fn()
+const cancelUgcHistoricalCollection = vi.fn()
 
 vi.mock('../../utils/adminApi', () => ({
   registerUgcInfluencer: (...args) => registerUgcInfluencer(...args),
@@ -15,6 +20,11 @@ vi.mock('../../utils/adminApi', () => ({
   requestUgcInfluencerVerification: (...args) => requestUgcInfluencerVerification(...args),
   requestUgcInfluencerCollection: (...args) => requestUgcInfluencerCollection(...args),
   configureUgcInfluencerSchedule: (...args) => configureUgcInfluencerSchedule(...args),
+  setUgcInfluencerCollectionMode: (...args) => setUgcInfluencerCollectionMode(...args),
+  getUgcHistoricalCollection: (...args) => getUgcHistoricalCollection(...args),
+  prepareUgcHistoricalCollection: (...args) => prepareUgcHistoricalCollection(...args),
+  approveUgcHistoricalCollection: (...args) => approveUgcHistoricalCollection(...args),
+  cancelUgcHistoricalCollection: (...args) => cancelUgcHistoricalCollection(...args),
 }))
 
 const pendingStatus = {
@@ -47,6 +57,11 @@ describe('influencer onboarding wizard', () => {
     requestUgcInfluencerVerification.mockReset()
     requestUgcInfluencerCollection.mockReset()
     configureUgcInfluencerSchedule.mockReset()
+    setUgcInfluencerCollectionMode.mockReset()
+    getUgcHistoricalCollection.mockReset()
+    prepareUgcHistoricalCollection.mockReset()
+    approveUgcHistoricalCollection.mockReset()
+    cancelUgcHistoricalCollection.mockReset()
     configureUgcInfluencerSchedule.mockResolvedValue({ success: true, data: {} })
     sessionStorage.clear()
     getUgcInfluencerStatus.mockResolvedValue(pendingStatus)
@@ -144,5 +159,61 @@ describe('influencer onboarding wizard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/not saved/)
     expect(screen.queryByText(/Schedule preference was submitted/)).not.toBeInTheDocument()
     expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('a1', { cadence: 'twice_daily_ist', enabled: false })
+  })
+
+  async function reachCollectionStep() {
+    registerUgcInfluencer.mockResolvedValue({
+      success: true,
+      data: { account: { id: 'a1', creatorId: 'c1', onboardingStage: 'pending_verification' } },
+    })
+    requestUgcInfluencerVerification.mockResolvedValue({ success: true, data: {} })
+    renderWizard()
+    fireEvent.change(screen.getByLabelText(/Instagram username/), { target: { value: '@New.Creator' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Review account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
+    await screen.findByText(/Verification has not started/)
+    getUgcInfluencerStatus.mockResolvedValue({
+      success: true,
+      data: {
+        ...pendingStatus.data,
+        account: { onboardingStage: 'verified', creatorId: 'c1' },
+        identity: { verified: true, platformAccountId: '80382460953', username: 'new.creator' },
+        initialCollectionMode: 'latest_five',
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Request verification' }))
+    await screen.findByText('Verification complete')
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByRole('heading', { name: 'Initial collection' })
+  }
+
+  it('defaults to the latest five posts and choosing another option sends nothing to the provider', async () => {
+    getUgcHistoricalCollection.mockResolvedValue({ success: true, data: { activated: true, verified: true, collection: null } })
+    await reachCollectionStep()
+    expect(screen.getByRole('radio', { name: /Fetch latest 5 posts/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /Fetch all historical posts/ })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: /Register account only/ })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: /Fetch all historical posts/ }))
+    expect(await screen.findByRole('button', { name: 'Prepare estimate' })).toBeInTheDocument()
+    expect(screen.getByText(/Opening this panel sends nothing to the provider/)).toBeInTheDocument()
+    expect(getUgcHistoricalCollection).toHaveBeenCalledWith('a1')
+    expect(prepareUgcHistoricalCollection).not.toHaveBeenCalled()
+    expect(approveUgcHistoricalCollection).not.toHaveBeenCalled()
+    expect(requestUgcInfluencerCollection).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  })
+
+  it('registers the account only when asked, which unblocks the next step without a provider request', async () => {
+    await reachCollectionStep()
+    setUgcInfluencerCollectionMode.mockResolvedValue({ success: true, data: { initialCollectionMode: 'register_only' } })
+    fireEvent.click(screen.getByRole('radio', { name: /Register account only/ }))
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Register account only' }))
+    expect(await screen.findByText('Collection choice saved')).toBeInTheDocument()
+    expect(setUgcInfluencerCollectionMode).toHaveBeenCalledWith('a1', 'register_only')
+    expect(requestUgcInfluencerCollection).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled()
   })
 })

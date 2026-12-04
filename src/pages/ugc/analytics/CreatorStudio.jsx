@@ -13,6 +13,7 @@ import {
 import { availableCount, coverageCount, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
 import GenreCoverage from './GenreCoverage';
 import OriginalLinkActions from '../OriginalLink.jsx';
+import HistoricalCollection from '../HistoricalCollection.jsx';
 
 const SECTIONS = [
   ['overview', 'Overview'],
@@ -21,6 +22,7 @@ const SECTIONS = [
   ['engagement', 'Engagement'],
   ['posting', 'Posting Activity'],
   ['formats', 'Content Formats'],
+  ['collection', 'Collection'],
 ];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const FORMATS = ['image', 'carousel', 'video', 'reel'];
@@ -656,7 +658,10 @@ export default function CreatorStudio({
   onChange,
   onReset,
 }) {
-  const section = filters.section || 'overview';
+  const requested = filters.section || 'overview';
+  const instagram = selected?.accountOverview?.account?.platform === 'instagram';
+  const section = requested === 'collection' && !instagram ? 'overview' : requested;
+  const sections = SECTIONS.filter(([id]) => id !== 'collection' || instagram);
   return (
     <div className="ugc-studio">
       {loading ? <div className="ugc-studio-skel" role="status" aria-label="Loading creator analytics" /> : null}
@@ -673,13 +678,20 @@ export default function CreatorStudio({
         <>
           <Profile creatorName={creatorName} selected={selected} accounts={accounts} search={search} onChange={onChange} />
           <nav className="ugc-studio-tabs" aria-label="Creator analytics sections">
-            {SECTIONS.map(([id, label]) => (
+            {sections.map(([id, label]) => (
               <button key={id} type="button" className={section === id ? 'is-active' : ''} aria-current={section === id ? 'page' : undefined} onClick={() => onChange({ section: id })}>
                 {label}
               </button>
             ))}
           </nav>
-          <Filters filters={filters} section={section} onChange={onChange} onReset={onReset} />
+          {section !== 'collection' ? <Filters filters={filters} section={section} onChange={onChange} onReset={onReset} /> : null}
+          {section === 'collection' ? (
+            <section className="ugc-studio-card" aria-label="Content collection">
+              <h2>Content collection</h2>
+              <p>Optional full history of this account’s public posts. It is separate from the scheduled five-post synchronization and never changes it.</p>
+              <HistoricalCollection key={selected.accountOverview.account.id} accountId={selected.accountOverview.account.id} variant="detail" />
+            </section>
+          ) : null}
           {section === 'overview' ? <Overview report={selected} timezone={filters.timezone} onChange={onChange} /> : null}
           {section === 'content' ? (
             contentError ? <p className="ugc-studio-warn" role="alert">{contentError}</p> : <ContentList content={content} timezone={filters.timezone} search={search} onChange={onChange} />

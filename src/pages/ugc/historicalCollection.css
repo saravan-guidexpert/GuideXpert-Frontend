@@ -1,0 +1,16 @@
+.ugc-hist { display: grid; gap: 12px; }
+.ugc-hist-notes { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted, #52525b); font-size: 13px; line-height: 1.5; }
+.ugc-hist-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ugc-hist-approval { display: grid; gap: 12px; }
+.ugc-hist-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5; cursor: pointer; }
+.ugc-hist-check input { margin-top: 3px; }
+.ugc-hist-muted { color: var(--faint, #71717a); font-size: 12px; }
+.ugc-hist-progress { display: grid; gap: 10px; }
+.ugc-hist-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line, #e4e4e7); border-radius: 10px; cursor: pointer; background: #fff; }
+.ugc-hist-option:hover { border-color: #d4d4d8; }
+.ugc-hist-option.is-selected { border-color: #18181b; }
+.ugc-hist-option input { margin-top: 3px; }
+.ugc-hist-option strong { display: block; font-size: 14px; }
+.ugc-hist-option span { display: block; color: var(--muted, #52525b); font-size: 12.5px; line-height: 1.5; margin-top: 2px; }
+.ugc-hist-options { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ugc-hist-options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
