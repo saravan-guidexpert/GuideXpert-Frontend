@@ -113,6 +113,9 @@ export function shortDate(value, timezone = 'Asia/Kolkata') {
 export function stateLabel(value) {
   const raw = String(value || 'unknown');
   const map = {
+    queued: 'Queued',
+    processing: 'Classifying',
+    budget_blocked: 'Waiting for spend cap',
     metadata_only: 'Metadata only',
     insufficient_evidence: 'Insufficient evidence',
     human_unclassified: 'Human unclassified',

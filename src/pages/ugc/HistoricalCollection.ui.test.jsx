@@ -38,7 +38,7 @@ const base = {
   progress: { retrieved: 0, stored: 0, newlyStored: 0, previouslyExisting: 0, duplicates: 0, failed: 0, collaboratorContent: 0, estimatedRemaining: 250 },
   coverage: { state: 'in_progress', message: '0 public posts stored so far. The provider\'s feed has not ended.' },
   checkpoint: null,
-  classification: { message: 'Historical posts are stored without AI classification. Classifying them needs its own bounded approval.' },
+  classification: { message: 'Historical posts are stored first, then queued for video genre classification. The genre screen shows the status. Classification runs under the existing spend caps.' },
 }
 
 function serve(collection, extra = {}) {
@@ -117,15 +117,18 @@ describe('historical collection panel', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<HistoricalCollection accountId="a1" variant="detail" />)
     expect(await screen.findByText('Collecting')).toBeInTheDocument()
-    expect(screen.getByText('Provider-reported total').nextSibling).toHaveTextContent('250')
-    expect(screen.getByText('Newly stored').nextSibling).toHaveTextContent('98')
+    expect(screen.getByText('Live')).toBeInTheDocument()
+    expect(screen.getByText(/checks again every 10 seconds/)).toBeInTheDocument()
+    expect(screen.getByText('Requested').nextElementSibling).toHaveTextContent('250')
+    expect(screen.getByText('Stored').nextElementSibling).toHaveTextContent('100')
+    expect(screen.getByText('Newly stored').nextElementSibling).toHaveTextContent('98')
+    expect(screen.getByText('Remaining').nextElementSibling).toHaveTextContent('150')
     expect(screen.getByText('Previously existing').nextSibling).toHaveTextContent('2')
-    expect(screen.getByText('Estimated remaining').nextSibling).toHaveTextContent('150')
     expect(screen.getByText('Current spend').nextSibling).toHaveTextContent('$0.0313')
     expect(screen.getByText('Remaining authorized budget').nextSibling).toHaveTextContent('$0.0587 of $0.1300')
     expect(screen.getByText(/feed has not ended/)).toBeInTheDocument()
     expect(screen.queryByText('100%')).not.toBeInTheDocument()
-    expect(screen.getByText(/stored without AI classification/)).toBeInTheDocument()
+    expect(screen.getByText(/queued for video genre classification/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel collection' }))
     await waitFor(() => expect(cancelUgcHistoricalCollection).toHaveBeenCalledWith('a1'))
   })
@@ -143,6 +146,37 @@ describe('historical collection panel', () => {
     render(<HistoricalCollection accountId="a1" variant="detail" />)
     expect(await screen.findByText(/20 fewer than the reported 250/)).toBeInTheDocument()
     expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(screen.getByText('Idle')).toBeInTheDocument()
+    expect(screen.queryByText('The background is idle.')).not.toBeInTheDocument()
+    expect(screen.getByText(/end of the feed/)).toBeInTheDocument()
+    expect(screen.getByText('Remaining').nextElementSibling).toHaveTextContent('—')
+  })
+
+  it('shows a stored collection when a new request cannot be started', async () => {
+    getUgcHistoricalCollection.mockResolvedValue({
+      success: true,
+      data: {
+        activated: false,
+        activation: { message: 'Nothing was requested or authorized.' },
+        verified: true,
+        collection: {
+          ...base,
+          status: 'completed',
+          providerReportedPosts: 34,
+          exhausted: true,
+          stopReason: 'feed_exhausted',
+          progress: { ...base.progress, stored: 33, newlyStored: 33 },
+          coverage: { message: 'The provider\'s feed ended after 33 public posts.' },
+        },
+      },
+    })
+    render(<HistoricalCollection accountId="a1" variant="detail" />)
+    expect(await screen.findByText('A new collection cannot be requested on this server.')).toBeInTheDocument()
+    expect(screen.getByText('Completed')).toBeInTheDocument()
+    expect(screen.getByText('Requested').nextElementSibling).toHaveTextContent('34')
+    expect(screen.getByText('Stored').nextElementSibling).toHaveTextContent('33')
+    expect(screen.queryByText(/Nothing was requested or authorized/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Prepare estimate' })).not.toBeInTheDocument()
   })
 
   it('says so when the server has not activated the feature', async () => {

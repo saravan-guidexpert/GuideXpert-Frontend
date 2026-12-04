@@ -5,7 +5,20 @@
 .ugc-hist-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.5; cursor: pointer; }
 .ugc-hist-check input { margin-top: 3px; }
 .ugc-hist-muted { color: var(--faint, #71717a); font-size: 12px; }
-.ugc-hist-progress { display: grid; gap: 10px; }
+.ugc-hist-progress, .ugc-hist-board { display: grid; gap: 14px; }
+.ugc-hist-status { display: grid; gap: 4px; }
+.ugc-hist-kicker { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.ugc-hist-kicker.is-live { color: #166534; }
+.ugc-hist-kicker.is-idle { color: #71717a; }
+.ugc-hist-status h3 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.ugc-hist-status p { margin: 0; color: var(--muted, #52525b); font-size: 13px; line-height: 1.5; }
+.ugc-hist-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ugc-hist-counts li { display: grid; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line, #e4e4e7); border-radius: 10px; background: #fff; }
+.ugc-hist-counts span { color: #71717a; font-size: 12px; }
+.ugc-hist-counts strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .ugc-hist-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .ugc-hist-option { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line, #e4e4e7); border-radius: 10px; cursor: pointer; background: #fff; }
 .ugc-hist-option:hover { border-color: #d4d4d8; }
 .ugc-hist-option.is-selected { border-color: #18181b; }

@@ -68,28 +68,54 @@ function Fact({ label, children }) {
   return <div><dt>{label}</dt><dd>{children}</dd></div>;
 }
 
+function backgroundLine(collection) {
+  const live = RUNNING.includes(collection.status);
+  if (live && collection.inFlight) {
+    return `The current batch is with the provider, up to ${count(collection.inFlight.items)} posts.`;
+  }
+  if (live && collection.error?.message) return collection.error.message;
+  if (collection.stopReason) return STOP_REASONS[collection.stopReason] || collection.stopReason;
+  if (live && collection.cancelRequested) return 'Cancelling after the current batch. Stored posts are kept.';
+  if (live) return 'The collection is waiting for the next background check.';
+  return 'The background is idle.';
+}
+
 function Progress({ collection }) {
   const { progress, spend, coverage, checkpoint } = collection;
-  const reason = collection.stopReason ? (STOP_REASONS[collection.stopReason] || collection.stopReason) : '';
+  const live = RUNNING.includes(collection.status);
+  const finished = TERMINAL.includes(collection.status);
+  const background = backgroundLine(collection);
+  const providerNote = live && collection.inFlight && collection.error?.message && collection.error.message !== background
+    ? collection.error.message
+    : '';
   return (
-    <div className="ugc-hist-progress">
+    <div className="ugc-hist-board" data-historical-live={live ? 'true' : 'false'}>
+      <header className="ugc-hist-status">
+        <p className={live ? 'ugc-hist-kicker is-live' : 'ugc-hist-kicker is-idle'}>{live ? 'Live' : 'Idle'}</p>
+        <h3>{HISTORICAL_STATUS_LABELS[collection.status] || collection.status}</h3>
+        <p>{background}</p>
+        <p>
+          Last update {stamp(collection.updatedAt)}.
+          {live ? ' This page checks again every 10 seconds.' : ''}
+        </p>
+      </header>
+      <ul className="ugc-hist-counts" aria-label="Collection counts">
+        <li><span>Requested</span><strong>{count(collection.providerReportedPosts)}</strong></li>
+        <li><span>Stored</span><strong>{count(progress.stored)}</strong></li>
+        <li><span>Newly stored</span><strong>{count(progress.newlyStored)}</strong></li>
+        <li><span>Remaining</span><strong>{finished ? '—' : count(progress.estimatedRemaining)}</strong></li>
+      </ul>
       <dl className="ugc-inf-facts">
-        <Fact label="Status">{HISTORICAL_STATUS_LABELS[collection.status] || collection.status}{collection.cancelRequested && !TERMINAL.includes(collection.status) ? ' — cancelling after the current batch' : ''}</Fact>
-        <Fact label="Provider-reported total">{count(collection.providerReportedPosts)}</Fact>
-        <Fact label="Retrieved and stored">{count(progress.stored)}</Fact>
-        <Fact label="Newly stored">{count(progress.newlyStored)}</Fact>
         <Fact label="Previously existing">{count(progress.previouslyExisting)}</Fact>
         <Fact label="Duplicates skipped">{count(progress.duplicates)}</Fact>
         <Fact label="Failed">{count(progress.failed)}</Fact>
         <Fact label="Collaborator posts">{count(progress.collaboratorContent)}</Fact>
-        <Fact label="Estimated remaining">{TERMINAL.includes(collection.status) ? '—' : count(progress.estimatedRemaining)}</Fact>
         <Fact label="Current spend">{usd(spend.currentUsd)}{spend.unresolvedUsd > 0 ? ` plus ${usd(spend.unresolvedUsd)} unresolved` : ''}</Fact>
         <Fact label="Remaining authorized budget">{usd(spend.remainingAuthorizedUsd)}{collection.authorization ? ` of ${usd(collection.authorization.maxAuthorizedUsd)}` : ''}</Fact>
         <Fact label="Last checkpoint">{checkpoint?.savedAt ? `${stamp(checkpoint.savedAt)}${checkpoint.oldestPublishedAt ? `, posts back to ${day(checkpoint.oldestPublishedAt)}` : ''}` : 'No batch stored yet'}</Fact>
       </dl>
-      <p className="ugc-inf-callout" role="status">{coverage?.message}</p>
-      {reason ? <p className="ugc-inf-hint">{reason}</p> : null}
-      {collection.error?.message && !TERMINAL.includes(collection.status) ? <p className="ugc-inf-hint">{collection.error.message}</p> : null}
+      {coverage?.message ? <p className="ugc-inf-callout" role="status">{coverage.message}</p> : null}
+      {providerNote ? <p className="ugc-inf-hint">{providerNote}</p> : null}
       <p className="ugc-inf-hint">{collection.classification?.message}</p>
       <p className="ugc-inf-hint">{spend.basis}</p>
     </div>
@@ -176,8 +202,12 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
 
   if (data.activated === false) {
     return (
-      <div className="ugc-hist">
-        <p className="ugc-inf-callout" role="status">Full historical collection is not activated on this server, so nothing can be requested. {data.activation?.message || ''}</p>
+      <div className="ugc-hist" data-historical-status={status || 'none'}>
+        <p className="ugc-inf-callout" role="status">
+          {collection
+            ? 'A new collection cannot be requested on this server.'
+            : `Full historical collection is not activated on this server, so nothing can be requested. ${data.activation?.message || ''}`}
+        </p>
         {collection ? <Progress collection={collection} /> : null}
       </div>
     );
@@ -217,7 +247,7 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
             <ul className="ugc-hist-notes">
               <li>This collects every public post the provider returns for the account, not only the latest five.</li>
               <li>It runs in small batches, only after you confirm a maximum amount of free provider credit.</li>
-              <li>Posts are stored without AI classification. Classifying them needs its own approval.</li>
+              <li>Posts are stored first, then queued for video genre classification. The genre screen shows the status as each video is classified under the spend cap.</li>
               <li>Opening this panel sends nothing to the provider. Preparing an estimate does not either.</li>
             </ul>
           ) : null}

@@ -55,6 +55,30 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     };
   }, []);
 
+  const queueItems = queue?.success ? (queue.data?.items || []) : [];
+  const workspaceData = workspace?.success ? workspace.data : null;
+  const classificationMoving = queueItems.some((item) => ['queued', 'processing', 'budget_blocked'].includes(item.state))
+    || Number(workspaceData?.pending) > 0
+    || Number(workspaceData?.sample?.pending) > 0;
+
+  useEffect(() => {
+    if (!classificationMoving) return undefined;
+    const timer = setInterval(() => {
+      const query = {
+        platform: filters.platform || undefined,
+        genre: filters.genre || undefined,
+        evidenceLevel: filters.evidenceLevel || undefined,
+      };
+      getUgcGenreQueue().then((result) => {
+        if (result) setQueue(result);
+      });
+      getUgcGenreWorkspace(query).then((result) => {
+        if (result) setWorkspace(result);
+      });
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [classificationMoving, filters.platform, filters.genre, filters.evidenceLevel]);
+
   useEffect(() => {
     if (!loadDiscovery) return undefined;
     const hasAny = Object.values(filters).some(Boolean);

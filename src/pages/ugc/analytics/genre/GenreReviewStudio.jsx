@@ -246,7 +246,7 @@ export default function GenreReviewStudio() {
             <li>Missing numeric confidence is reported as not reported. Zero is never invented.</li>
             <li>Human review can approve, correct, or mark unclassified. Those actions persist audited decisions and do not start a model request.</li>
             <li>Original content opens the stored permalink in a new tab. That does not download media, start a provider run, or create a classification attempt.</li>
-            <li>Queue search, status, platform, and sort apply only to currently loaded records. The queue read returns at most 50 stored attempts and has no server pagination.</li>
+            <li>Queue search, status, platform, and sort apply only to currently loaded records. The queue read returns at most 200 stored attempts and has no server pagination.</li>
             <li>The server does not return a revision token. A later review can overwrite an earlier one. This page does not claim concurrent-edit protection.</li>
           </ul>
         </div>

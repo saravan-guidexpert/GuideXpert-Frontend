@@ -152,8 +152,14 @@ export default function UgcContentAnalyticsPage() {
             <p>{classification.explanation}</p>
           </>
         ) : (
-          <p>{classification?.reason === 'awaiting_historical_classification'
-            ? 'This post was collected as part of a historical import and is awaiting historical classification. No genre was assigned, and classifying it needs its own approval.'
+          <p>{classification?.reason === 'queued'
+            ? 'This post is queued for video genre classification. The genre screen shows the live status. No genre is assigned until that classification finishes.'
+            : classification?.reason === 'classifying'
+            ? 'Video genre classification is in progress. The genre screen shows the live status.'
+            : classification?.reason === 'budget_blocked'
+            ? 'This post is waiting for the classification spend cap. It stays on the genre queue.'
+            : classification?.reason === 'awaiting_historical_classification'
+            ? 'This post was collected as part of a historical import and is waiting to join the video genre queue. No genre was assigned yet.'
             : `Genre classification is not available for this content (${classification?.reason || 'not_classified'}). No genre was assigned.`}</p>
         )}
       </Section>
