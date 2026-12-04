@@ -2979,7 +2979,8 @@
 
 .ugc-ops-status > button,
 .ugc-ops-pager button,
-.ugc-ops-filter button {
+.ugc-ops-filter button,
+.ugc-ops-stage button {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--review-border);
@@ -3016,7 +3017,7 @@
 
 .ugc-ops-ring strong {
   display: block;
-  font-size: 28px;
+  font-size: 30px;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
 }
@@ -3028,19 +3029,27 @@
   font-size: 12px;
 }
 
+.ugc-ops-ring-svg {
+  width: 80px;
+  height: 80px;
+  flex: 0 0 80px;
+}
+
 .ugc-ops-ring-track {
   fill: none;
   stroke: var(--review-divider);
-  stroke-width: 5;
 }
 
 .ugc-ops-ring-value {
   fill: none;
   stroke: var(--review-selection);
-  stroke-width: 5;
   stroke-linecap: round;
-  transform: rotate(-90deg);
-  transform-origin: 32px 32px;
+}
+
+.ugc-ops-ring-pct {
+  fill: var(--review-text-primary);
+  font-size: 20px;
+  font-weight: 600;
 }
 
 .ugc-ops-metrics {
@@ -3068,9 +3077,13 @@
   letter-spacing: -0.03em;
 }
 
+.ugc-ops-metrics button + button {
+  border-left: 1px solid var(--review-divider);
+}
+
 .ugc-ops-metrics button.is-selected {
   border-bottom-color: var(--review-selection);
-  background: var(--review-selection-bg);
+  background: transparent;
 }
 
 .ugc-ops-split {
@@ -3089,17 +3102,39 @@
   background: var(--review-surface);
 }
 
-.ugc-ops-explorer {
+.ugc-ops-explorer,
+.ugc-ops-inspector {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  height: clamp(440px, 58dvh, 560px);
+  height: clamp(400px, 48dvh, 460px);
   min-height: 0;
   overflow: hidden;
 }
 
-.ugc-ops-explorer-head,
+.ugc-ops-explorer {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
 .ugc-ops-inspector {
-  padding: 16px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  padding: 0;
+}
+
+.ugc-ops-panel {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 16px 16px;
+}
+
+.ugc-ops-explorer-head,
+.ugc-ops-identity,
+.ugc-ops-inspector > .ugc-ops-tabs {
+  padding-right: 16px;
+  padding-left: 16px;
+}
+
+.ugc-ops-identity,
+.ugc-ops-explorer-head {
+  padding-top: 16px;
 }
 
 .ugc-ops-explorer-head {
@@ -3195,6 +3230,7 @@
 
 .ugc-ops-list button.is-selected {
   background: var(--review-selection-bg);
+  box-shadow: inset 3px 0 0 var(--review-selection);
 }
 
 .ugc-ops-list strong,
@@ -3262,48 +3298,67 @@
 }
 
 .ugc-ops-canvas {
-  display: grid;
-  gap: 14px;
-  margin-top: 12px;
-  padding: 16px;
-  border-radius: 12px;
+  min-height: 200px;
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 10px;
   background-color: var(--review-queue-surface);
   background-image: radial-gradient(var(--review-border) 1px, transparent 1px);
   background-size: 14px 14px;
+  overflow: auto;
 }
 
-.ugc-ops-flow,
-.ugc-ops-branches,
-.ugc-ops-events {
+.ugc-ops-flow {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.ugc-ops-flow li {
+.ugc-ops-flow > li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
 }
 
-.ugc-ops-join {
-  width: 28px;
-  height: 1px;
-  background: var(--review-border);
+.ugc-ops-column,
+.ugc-ops-restriction {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 
-.ugc-ops-canvas.is-live .ugc-ops-join.is-live {
-  background: linear-gradient(90deg, var(--review-border), var(--review-selection));
+.ugc-ops-arrow {
+  flex: 0 0 auto;
+  margin-top: 22px;
+  color: var(--review-text-muted);
+}
+
+.ugc-ops-arrow.is-down {
+  margin-top: 0;
+}
+
+.ugc-ops-arrow line,
+.ugc-ops-arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ugc-ops-arrow line {
+  stroke-dasharray: 4 3;
 }
 
 .ugc-ops-node {
   display: grid;
   gap: 2px;
-  width: 148px;
-  min-height: 72px;
+  width: 124px;
+  min-height: 56px;
   padding: 8px 10px;
   border: 1px solid var(--review-border);
   border-radius: 10px;
@@ -3341,6 +3396,12 @@
   color: var(--review-success);
 }
 
+.ugc-ops-node.is-recorded {
+  border-style: solid;
+  border-color: var(--review-text-primary);
+  color: var(--review-text-primary);
+}
+
 .ugc-ops-node.is-failed {
   border-color: var(--review-error);
   background: color-mix(in srgb, var(--review-error) 8%, var(--review-surface));
@@ -3361,15 +3422,17 @@
 
 .ugc-ops-branches {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin-left: 18px;
-  padding-left: 12px;
-  border-left: 1px dashed var(--review-border);
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .ugc-ops-branches .ugc-ops-node {
-  width: auto;
+  width: 100%;
+  min-height: 48px;
 }
 
 .ugc-ops-mark,
@@ -3400,6 +3463,18 @@
 .ugc-ops-facts,
 .ugc-ops-events {
   margin-top: 12px;
+}
+
+.ugc-ops-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.ugc-ops-stage p,
+.ugc-ops-stage strong {
+  margin: 0;
 }
 
 .ugc-ops-stage dl,
@@ -3474,19 +3549,49 @@
     display: grid;
   }
 
+  .ugc-ops-explorer,
+  .ugc-ops-inspector {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ugc-ops-explorer {
+    height: min(420px, 52dvh);
+    overflow: hidden;
+  }
+
   .ugc-ops-flow {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .ugc-ops-join {
-    width: 1px;
-    height: 16px;
-    margin-left: 18px;
+  .ugc-ops-flow > li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ugc-ops-flow > li:first-child .ugc-ops-column,
+  .ugc-ops-flow > li:first-child .ugc-ops-restriction {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .ugc-ops-flow > li:first-child .ugc-ops-node {
+    width: 86px;
+  }
+
+  .ugc-ops-flow > li:first-child .ugc-ops-arrow.is-down {
+    margin-top: 22px;
+    transform: rotate(-90deg);
+  }
+
+  .ugc-ops-arrow:not(.is-down) {
+    margin: 4px 0 4px 54px;
+    transform: rotate(90deg);
   }
 
   .ugc-ops-branches {
-    margin-left: 8px;
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -3506,8 +3611,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ugc-ops-spin,
-  .ugc-ops-canvas.is-live .ugc-ops-join.is-live {
+  .ugc-ops-spin {
     animation: none;
   }
 }

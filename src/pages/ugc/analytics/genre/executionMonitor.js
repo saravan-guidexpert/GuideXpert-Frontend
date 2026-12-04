@@ -80,7 +80,10 @@ function node(key, name, currentKey, outcomeName) {
 
 export function executionGraph(item) {
   const state = item?.state || 'not_classified';
-  const currentKey = state === 'queued' ? 'queued' : state === 'processing' ? 'processing' : 'outcome';
+  const currentKey = state === 'queued' ? 'queued'
+    : state === 'processing' ? 'processing'
+      : state === 'budget_blocked' ? 'restriction'
+        : 'outcome';
   const outcomeName = OUTCOME_LABEL[state] || 'Outcome';
   return {
     currentKey,

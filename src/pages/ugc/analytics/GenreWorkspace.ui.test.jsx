@@ -608,7 +608,7 @@ describe('genre workspace', () => {
     const monitor = screen.getByRole('region', { name: 'Processing control center' })
     expect(queue.compareDocumentPosition(monitor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await within(monitor).findByText('Execution idle')).toBeInTheDocument()
-    expect(within(monitor).getAllByText(/Not stored/).length).toBeGreaterThan(0)
+    expect(within(monitor).getByText('Internal processing history is unavailable.')).toBeInTheDocument()
     fireEvent.click(within(monitor).getByRole('button', { name: 'Filter by Failed' }))
     expect(within(monitor).getAllByText('Failed reel').length).toBeGreaterThan(0)
     fireEvent.click(within(monitor).getByRole('tab', { name: 'Diagnostics' }))

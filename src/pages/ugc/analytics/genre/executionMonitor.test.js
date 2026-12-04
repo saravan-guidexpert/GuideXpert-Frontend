@@ -36,6 +36,9 @@ describe('classification execution monitor', () => {
     const retried = executionGraph(items[4]);
     assert.equal(retried.history.length, 1);
     assert.equal(retried.nodes.find((node) => node.key === 'outcome').name, 'Classified');
+    const blocked = executionGraph({ state: 'budget_blocked' });
+    assert.equal(blocked.nodes.every((node) => node.status === 'not_recorded'), true);
+    assert.equal(branchKey({ state: 'budget_blocked' }), 'waiting');
   });
 
   it('filters the loaded attempts without treating the filter as account-wide', () => {
