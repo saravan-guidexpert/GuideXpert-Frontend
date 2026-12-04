@@ -48,7 +48,7 @@ export default function GenreReviewStudio() {
   const selectedId = selected || current?.classificationId || '';
   const selectedIndex = visible.findIndex((item) => recordId(item) === selectedId);
   const positionLabel = selectedIndex >= 0
-    ? `Reviewing loaded record ${selectedIndex + 1} of ${visible.length}`
+    ? `Record ${String(selectedIndex + 1).padStart(2, '0')} / ${String(visible.length).padStart(2, '0')}`
     : 'Selected record is outside the current loaded filter';
   const unreviewedPool = useMemo(
     () => filterQueue(items, { query, status, platform, tab: 'needs', reviewedIds: reviewed, sort }),
@@ -149,28 +149,27 @@ export default function GenreReviewStudio() {
 
   return (
     <div className="ugc-genre ugc-genre-review-shell" aria-label="Review mode">
-      <GenreHeader mode="review" recordCount={loadingQueue ? null : items.length} />
+      <GenreHeader mode="review" />
       <section className="ugc-review-metrics" aria-label="Loaded review counts">
-        <p>Loaded records</p>
         <dl>
           <div>
-            <dt>Needs review</dt>
             <dd>{counts.needsReview}</dd>
+            <dt>Needs review</dt>
           </div>
           <div>
-            <dt>Insufficient evidence</dt>
             <dd>{counts.insufficient}</dd>
+            <dt>Insufficient evidence</dt>
           </div>
           <div>
-            <dt>Reviewed</dt>
             <dd>{counts.reviewed}</dd>
+            <dt>Reviewed</dt>
           </div>
           <div>
-            <dt>Pending classification</dt>
             <dd>{counts.pending}</dd>
+            <dt>Pending classification</dt>
           </div>
         </dl>
-        <p className="ugc-genre-meta">Counts are from the loaded records. Statuses can overlap. This is not an organization-wide total.</p>
+        <p>Loaded records. Statuses can overlap.</p>
       </section>
       <div className="ugc-genre-review classification-workspace classification-studio review-workspace">
         <ReviewQueue

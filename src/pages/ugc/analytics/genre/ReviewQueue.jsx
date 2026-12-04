@@ -62,7 +62,7 @@ export default function ReviewQueue({
       <div className="ugc-genre-pane-head">
         <div>
           <h2>Content queue</h2>
-          <p className="ugc-genre-meta">Search and filters apply to loaded records only</p>
+          <p className="ugc-genre-meta">Loaded records only</p>
         </div>
         <span className="ugc-genre-meta">{loading && loaded.length === 0 ? '…' : loaded.length}</span>
       </div>
@@ -77,49 +77,65 @@ export default function ReviewQueue({
             <span>{reviewedCount}</span>
           </button>
         </div>
-        <label className="ugc-genre-field ugc-genre-queue-filter">
-          <span className="ugc-sr">Search loaded posts</span>
-          <input
-            id="review-queue-search"
-            aria-label="Search loaded posts"
-            placeholder="Search loaded posts or creators"
-            value={query}
-            onChange={(event) => onQuery(event.target.value)}
-          />
-        </label>
-        <div className="ugc-review-queue-tools">
-          <select aria-label="Status filter" value={status} onChange={(event) => onStatus(event.target.value)}>
-            <option value="">All statuses</option>
-            {statuses.map((value) => (
-              <option key={value} value={value}>{stateLabel(value)}</option>
-            ))}
-          </select>
-          <select aria-label="Platform filter" value={platform} onChange={(event) => onPlatform(event.target.value)}>
-            <option value="">All platforms</option>
-            {platforms.map((value) => (
-              <option key={value} value={value}>{value === 'youtube' ? 'YouTube' : 'Instagram'}</option>
-            ))}
-          </select>
-          <select aria-label="Sort loaded records" value={sort} onChange={(event) => onSort(event.target.value)}>
-            <option value="">Loaded order</option>
-            <option value="oldest">Oldest published</option>
-            <option value="newest">Newest published</option>
-          </select>
+        <div className="ugc-review-queue-bar">
+          <label className="ugc-genre-field ugc-genre-queue-filter">
+            <span className="ugc-sr">Search loaded posts</span>
+            <input
+              id="review-queue-search"
+              aria-label="Search loaded posts"
+              placeholder="Search loaded content"
+              value={query}
+              onChange={(event) => onQuery(event.target.value)}
+            />
+          </label>
+          <details className="ugc-review-filter">
+            <summary>Filters{filtersActive ? ' · on' : ''}</summary>
+            <div className="ugc-review-queue-tools">
+              <label>
+                Status
+                <select aria-label="Status filter" value={status} onChange={(event) => onStatus(event.target.value)}>
+                  <option value="">All statuses</option>
+                  {statuses.map((value) => (
+                    <option key={value} value={value}>{stateLabel(value)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Platform
+                <select aria-label="Platform filter" value={platform} onChange={(event) => onPlatform(event.target.value)}>
+                  <option value="">All platforms</option>
+                  {platforms.map((value) => (
+                    <option key={value} value={value}>{value === 'youtube' ? 'YouTube' : 'Instagram'}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Order
+                <select aria-label="Sort loaded records" value={sort} onChange={(event) => onSort(event.target.value)}>
+                  <option value="">Loaded order</option>
+                  <option value="oldest">Oldest published</option>
+                  <option value="newest">Newest published</option>
+                </select>
+              </label>
+              {filtersActive ? (
+                <button
+                  type="button"
+                  className="ugc-review-clear"
+                  onClick={() => {
+                    onQuery('');
+                    onStatus('');
+                    onPlatform('');
+                    onSort('');
+                  }}
+                >
+                  Clear loaded filters
+                </button>
+              ) : (
+                <p className="ugc-genre-meta">These filters search the loaded records only.</p>
+              )}
+            </div>
+          </details>
         </div>
-        {filtersActive ? (
-          <button
-            type="button"
-            className="ugc-review-clear"
-            onClick={() => {
-              onQuery('');
-              onStatus('');
-              onPlatform('');
-              onSort('');
-            }}
-          >
-            Clear loaded filters
-          </button>
-        ) : null}
 
         {loading && loaded.length === 0 ? (
           <p className="ugc-genre-empty">Loading stored review records.</p>

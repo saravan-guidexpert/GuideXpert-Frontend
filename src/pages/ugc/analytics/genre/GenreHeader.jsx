@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { LuArrowUpRight } from 'react-icons/lu';
 
-export default function GenreHeader({ mode = 'analytics', recordCount = null }) {
+export default function GenreHeader({ mode = 'analytics' }) {
   if (mode === 'review') {
     return (
       <>
@@ -9,21 +9,12 @@ export default function GenreHeader({ mode = 'analytics', recordCount = null }) 
           <div>
             <p className="ugc-genre-eyebrow">Content intelligence</p>
             <h1>Review inbox<span className="ugc-genre-period">.</span></h1>
-            <p>Review, resolve and move through your content queue.</p>
+            <p>Inspect evidence and resolve content classifications. Stored evidence only. Human review does not initiate a live AI request.</p>
           </div>
           <Link className="ugc-genre-btn" to="/ugc/admin/genres">
             Genre analytics <LuArrowUpRight size={14} aria-hidden="true" />
           </Link>
         </header>
-        <div className="ugc-genre-review-strip" role="status">
-          <p>
-            <strong>Stored evidence only</strong>
-            <span>Human review does not initiate a live AI request.</span>
-          </p>
-          {typeof recordCount === 'number' ? (
-            <span className="ugc-genre-meta">{recordCount} review record{recordCount === 1 ? '' : 's'}</span>
-          ) : null}
-        </div>
       </>
     );
   }

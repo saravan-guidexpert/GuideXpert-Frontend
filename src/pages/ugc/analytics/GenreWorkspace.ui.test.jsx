@@ -308,6 +308,7 @@ describe('genre workspace', () => {
     expect(original).toHaveAttribute('href', 'https://www.instagram.com/reel/example/')
     expect(original).toHaveAttribute('target', '_blank')
     expect(original).toHaveAttribute('rel', 'noopener noreferrer')
+    fireEvent.click(screen.getByRole('button', { name: '+ Reviewer notes' }))
     fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Check the spoken intro' } })
     fireEvent.click(original)
     expect(screen.getByLabelText('Review note')).toHaveValue('Check the spoken intro')
@@ -458,6 +459,7 @@ describe('genre workspace', () => {
     expect(screen.getByText('15')).toBeInTheDocument()
     expect(screen.getByText('14,893')).toBeInTheDocument()
     expect(screen.getByText('0:42')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '+ Reviewer notes' }))
     fireEvent.change(screen.getByLabelText('Review note'), { target: { value: 'Keep this note' } })
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
     expect(await screen.findByRole('button', { name: 'Link copied' })).toBeInTheDocument()
@@ -470,6 +472,7 @@ describe('genre workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: /Still frame/ }))
     expect(screen.getByRole('link', { name: 'View original post' })).toHaveAttribute('href', 'https://www.instagram.com/p/STILL1/')
     expect(view.container.querySelector('.ugc-genre-play')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '+ Reviewer notes' }))
     expect(screen.getByLabelText('Review note')).toHaveValue('')
 
     fireEvent.click(screen.getByRole('button', { name: /Lecture clip/ }))
@@ -520,7 +523,7 @@ describe('genre workspace', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Reviewed/ }))
     fireEvent.click(screen.getByRole('button', { name: /First post/ }))
-    fireEvent.click(screen.getByLabelText('Automatically open next post after successful review'))
+    fireEvent.click(screen.getByLabelText('Auto-advance after successful review'))
     postUgcGenreReview.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     expect(await screen.findByText(/Gemini was not called/)).toBeInTheDocument()
