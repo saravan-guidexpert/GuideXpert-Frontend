@@ -736,9 +736,7 @@ export default function CreatorStudio({
           </nav>
           {section !== 'collection' ? <Filters filters={filters} onChange={onChange} onReset={onReset} /> : null}
           {section === 'collection' ? (
-            <section className="ugc-studio-card" aria-label="Content collection">
-              <h2>Content collection</h2>
-              <p>Optional full history of this account’s public posts. It is separate from the scheduled five-post synchronization and never changes it.</p>
+            <section aria-label="Content collection">
               <HistoricalCollection key={selected.accountOverview.account.id} accountId={selected.accountOverview.account.id} variant="detail" />
             </section>
           ) : null}

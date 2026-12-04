@@ -27,3 +27,44 @@
 .ugc-hist-option span { display: block; color: var(--muted, #52525b); font-size: 12.5px; line-height: 1.5; margin-top: 2px; }
 .ugc-hist-options { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .ugc-hist-options legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+
+.ugc-mon { display: grid; gap: 16px; color: var(--st-ink, #18181b); }
+.ugc-mon-head, .ugc-mon-fresh { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.ugc-mon-head h3 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+.ugc-mon-head p, .ugc-mon-panel p { margin: 4px 0 0; color: var(--st-muted, #71717a); font-size: 13px; line-height: 1.45; }
+.ugc-mon-fresh { align-items: center; }
+.ugc-mon-fresh span { color: var(--st-muted, #71717a); font-size: 12px; }
+.ugc-mon-fresh span.is-live { color: #23845d; }
+.ugc-mon-fresh button, .ugc-mon-panel button { height: 36px; padding: 0 12px; border: 1px solid var(--st-line, #e4e4e7); border-radius: 8px; background: var(--surface, #fff); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.ugc-mon-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr); gap: 16px; align-items: start; }
+.ugc-mon-panel { min-width: 0; padding: 18px; border: 1px solid var(--st-line, #e4e4e7); border-radius: 12px; background: var(--surface, #fff); }
+.ugc-mon-panel h4 { margin: 0; font-size: 18px; }
+.ugc-mon-kicker { margin: 0 0 8px; color: var(--st-muted, #71717a); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.ugc-mon-progress { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 12px; align-items: center; }
+.ugc-mon-ratio strong { font-size: 32px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ugc-mon-bar { height: 8px; margin: 10px 0; border-radius: 99px; background: var(--st-soft, #f4f4f5); overflow: hidden; }
+.ugc-mon-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: #7456b8; transition: width 300ms ease; }
+.ugc-mon-bar.is-busy i { width: 35%; animation: ugc-mon-slide 1.2s ease-in-out infinite; }
+.ugc-mon-ring { width: 72px; height: 72px; transform: rotate(-90deg); }
+.ugc-mon-ring circle { fill: none; stroke: var(--st-soft, #f4f4f5); stroke-width: 6; }
+.ugc-mon-ring circle:last-child { stroke: #7456b8; stroke-linecap: round; transition: stroke-dashoffset 300ms ease; }
+.ugc-mon-ring.is-busy { animation: ugc-mon-spin 1.1s linear infinite; }
+.ugc-mon-activity { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ugc-mon-activity li { display: grid; gap: 2px; }
+.ugc-mon-activity time, .ugc-mon-activity em { color: var(--st-muted, #71717a); font-size: 12px; font-style: normal; }
+.ugc-mon .ugc-hist-counts li { background: transparent; }
+.ugc-mon-posts { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ugc-mon-posts li { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; font-size: 13px; }
+.ugc-mon-posts em { color: var(--st-muted, #71717a); font-style: normal; }
+.ugc-mon-skel { height: 280px; border: 1px solid var(--st-line, #e4e4e7); border-radius: 12px; background: linear-gradient(90deg, var(--st-soft, #f4f4f5) 25%, #fff 37%, var(--st-soft, #f4f4f5) 63%); background-size: 400% 100%; animation: ugc-mon-shimmer 1.4s ease infinite; }
+.ugc-shell[data-theme="dark"] .ugc-mon-panel,
+.ugc-shell[data-theme="dark"] .ugc-mon-fresh button { background: var(--surface); color: var(--st-ink, #f3f4f6); }
+@media (max-width: 900px) {
+  .ugc-mon-grid, .ugc-mon-head { grid-template-columns: 1fr; display: grid; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ugc-mon-bar i, .ugc-mon-ring circle:last-child, .ugc-mon-skel { transition: none; animation: none; }
+}
+@keyframes ugc-mon-spin { to { transform: rotate(270deg); } }
+@keyframes ugc-mon-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+@keyframes ugc-mon-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
