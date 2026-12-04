@@ -102,7 +102,7 @@
 
 .ugc-genre-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
@@ -177,14 +177,15 @@
 .ugc-genre-notice {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  padding: 10px 14px;
-  border: 1px solid var(--genre-border);
-  border-radius: var(--genre-surface-radius);
-  background: var(--genre-surface-muted);
-  color: var(--genre-text-secondary);
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--genre-text-muted);
   font-size: 12px;
+  line-height: 1.45;
 }
 
 .ugc-genre-notice strong {
@@ -206,17 +207,21 @@
 .ugc-genre-metrics {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1px;
+  gap: 0;
   overflow: hidden;
   border: 1px solid var(--genre-border);
   border-radius: var(--genre-surface-radius);
-  background: var(--genre-border);
+  background: var(--genre-surface);
 }
 
 .ugc-genre-metrics article {
   min-width: 0;
-  padding: 14px 16px;
-  background: var(--genre-surface);
+  padding: 12px 16px 14px;
+  background: transparent;
+}
+
+.ugc-genre-metrics article + article {
+  box-shadow: inset 1px 0 0 var(--genre-divider);
 }
 
 .ugc-genre-metrics span {
@@ -229,11 +234,12 @@
 
 .ugc-genre-metrics strong {
   display: block;
-  margin-top: 8px;
+  margin-top: 4px;
   color: var(--genre-text-primary);
-  font-size: 30px;
+  font-size: 26px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
@@ -253,11 +259,22 @@
 
 .ugc-genre-analysis > section,
 .ugc-genre-analysis-pane {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: var(--genre-panel-padding);
+  padding: 16px 18px 18px;
   border: 0;
   border-radius: 0;
   background: transparent;
+}
+
+.ugc-genre-analysis .ugc-genre-panel-head {
+  margin-bottom: 14px;
+}
+
+.ugc-genre-analysis .ugc-genre-panel-head h2 {
+  font-size: 15px;
+  letter-spacing: -0.01em;
 }
 
 .ugc-genre-analysis > section + section {
@@ -298,10 +315,16 @@
 }
 
 .ugc-genre-bar {
-  height: 8px;
+  height: 6px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--genre-surface-muted);
+}
+
+.ugc-genre-bar.is-empty {
+  height: 2px;
+  margin-top: 4px;
+  background: var(--genre-divider);
 }
 
 .ugc-genre-bar > i {
@@ -316,6 +339,10 @@
 .ugc-genre-bar.is-review > i { background: var(--genre-review-required); }
 .ugc-genre-bar.is-pending > i { background: #d4d4d8; }
 .ugc-genre-bar.is-unclassified > i { background: var(--genre-unclassified); }
+
+.ugc-genre-coverage-note {
+  margin-top: 14px;
+}
 
 .ugc-genre-eligible {
   margin-top: 14px;
@@ -1015,8 +1042,51 @@
   }
 }
 
-.ugc-genre-composition-single h3 {
-  font-size: 16px;
+.ugc-genre-composition-single {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ugc-genre .ugc-genre-composition-single h3 {
+  color: var(--genre-text-primary);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.ugc-genre-composition-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--genre-divider);
+}
+
+.ugc-genre .ugc-genre-composition-stats p {
+  color: var(--genre-text-muted);
+  font-size: 12px;
+}
+
+.ugc-genre .ugc-genre-composition-stats strong,
+.ugc-genre .ugc-genre-composition-stats p:last-child {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--genre-text-primary);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.ugc-genre-composition-single > .ugc-genre-meta {
+  margin-top: auto;
+  padding-top: 16px;
+  max-width: 36ch;
 }
 
 .ugc-genre-composition-single strong,

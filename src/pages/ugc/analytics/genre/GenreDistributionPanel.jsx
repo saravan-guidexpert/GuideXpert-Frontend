@@ -10,10 +10,7 @@ export default function GenreDistributionPanel({ data, loading, unavailable }) {
   return (
     <section className="ugc-genre-analysis-pane" aria-label="Genre distribution">
       <div className="ugc-genre-panel-head">
-        <div>
-          <h2>Genre composition</h2>
-          <p>Shares use the classified sample only, not every eligible post.</p>
-        </div>
+        <h2>Genre composition</h2>
       </div>
 
       {loading ? (
@@ -30,14 +27,14 @@ export default function GenreDistributionPanel({ data, loading, unavailable }) {
         <div className="ugc-genre-composition-single">
           <p className="ugc-genre-eyebrow">Classified sample</p>
           <h3>{rows[0].name || rows[0].genre}</h3>
-          <p>
-            <strong>{formatNumber(rows[0].count)}</strong>
-            {' '}
-            classified item{rows[0].count === 1 ? '' : 's'}
-          </p>
-          <p>
-            {classified > 0 ? `${Math.round((rows[0].count / classified) * 100)}% of the classified sample` : 'Share unavailable'}
-          </p>
+          <div className="ugc-genre-composition-stats">
+            <p>
+              <strong>{formatNumber(rows[0].count)}</strong>
+              {' '}
+              classified item{rows[0].count === 1 ? '' : 's'}
+            </p>
+            <p>{classified > 0 ? `${Math.round((rows[0].count / classified) * 100)}% of the classified sample` : 'Share unavailable'}</p>
+          </div>
           <p className="ugc-genre-meta">One stored classification does not describe a creator&apos;s whole profile.</p>
         </div>
       ) : (

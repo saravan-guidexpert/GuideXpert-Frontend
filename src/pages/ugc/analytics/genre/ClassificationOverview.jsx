@@ -10,7 +10,7 @@ function StatusBar({ label, count, total, tone }) {
         <span>{label}</span>
         <strong>{formatNumber(safeCount)}</strong>
       </div>
-      <div className={`ugc-genre-bar is-${tone}`} aria-hidden="true">
+      <div className={`ugc-genre-bar is-${tone}${safeCount === 0 ? ' is-empty' : ''}`} aria-hidden="true">
         <i style={{ width: `${width}%` }} />
       </div>
     </li>
@@ -54,10 +54,7 @@ export default function ClassificationOverview({ data, loading, unavailable }) {
   return (
     <section className="ugc-genre-analysis-pane" aria-label="Classification overview">
       <div className="ugc-genre-panel-head">
-        <div>
-          <h2>Classification overview</h2>
-          <p>Independent status counts from stored classifications. These categories are not mutually exclusive.</p>
-        </div>
+        <h2>Classification coverage</h2>
       </div>
       <ul className="ugc-genre-status-list">
         <StatusBar label="Classified" count={classified} total={eligible} tone="classified" />
@@ -65,9 +62,7 @@ export default function ClassificationOverview({ data, loading, unavailable }) {
         <StatusBar label="Unclassified" count={unclassified} total={eligible} tone="unclassified" />
         <StatusBar label="Pending" count={pending} total={eligible} tone="pending" />
       </ul>
-      <p className="ugc-genre-eligible">
-        Eligible population <strong>{formatNumber(eligible)}</strong>
-      </p>
+      <p className="ugc-genre-meta ugc-genre-coverage-note">Statuses can overlap. They are not shares of the {formatNumber(eligible)} eligible items.</p>
     </section>
   );
 }
