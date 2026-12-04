@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { LuClapperboard, LuImage, LuImages, LuYoutube } from 'react-icons/lu';
 import { contentIdentity, queueSubtitle, stateLabel } from './constants';
 import { creatorLine, previewFrames } from './originalContent';
@@ -56,17 +57,28 @@ export default function ReviewQueue({
   const statuses = [...new Set(loaded.map((item) => item?.state).filter(Boolean))].sort();
   const platforms = [...new Set(loaded.map((item) => item?.platform).filter(Boolean))].sort();
   const filtersActive = Boolean(query || status || platform || sort);
+  const listRef = useRef(null);
+
+  useEffect(() => {
+    const list = listRef.current;
+    const node = list?.querySelector('[data-selected="true"]');
+    if (!list || !node) return;
+    const listRect = list.getBoundingClientRect();
+    const nodeRect = node.getBoundingClientRect();
+    if (nodeRect.top < listRect.top) list.scrollTop -= listRect.top - nodeRect.top;
+    else if (nodeRect.bottom > listRect.bottom) list.scrollTop += nodeRect.bottom - listRect.bottom;
+  }, [selectedId, items]);
 
   return (
     <section className="ugc-genre-queue" aria-label="Content queue">
+      <div className="ugc-genre-queue-head">
       <div className="ugc-genre-pane-head">
         <div>
           <h2>Content queue</h2>
-          <p className="ugc-genre-meta">Loaded records only</p>
+          <p className="ugc-genre-meta">Human review records</p>
         </div>
-        <span className="ugc-genre-meta">{loading && loaded.length === 0 ? '…' : loaded.length}</span>
+        <span className="ugc-genre-meta">{loading && loaded.length === 0 ? '…' : items.length}</span>
       </div>
-      <div className="ugc-genre-pane-body">
         <div className="ugc-review-tabs" role="tablist" aria-label="Queue status">
           <button type="button" role="tab" aria-selected={tab === 'needs'} className={tab === 'needs' ? 'is-selected' : ''} onClick={() => onTab('needs')}>
             Needs review
@@ -136,16 +148,17 @@ export default function ReviewQueue({
             </div>
           </details>
         </div>
+      </div>
 
-        {loading && loaded.length === 0 ? (
-          <p className="ugc-genre-empty">Loading stored review records.</p>
-        ) : loaded.length === 0 ? (
-          <p className="ugc-genre-empty">The classification queue is empty. No live classification was requested.</p>
-        ) : items.length === 0 ? (
-          <p className="ugc-genre-empty">No loaded records match this filter.</p>
-        ) : (
-          <ul className="ugc-genre-queue-list">
-            {items.map((item) => {
+      {loading && loaded.length === 0 ? (
+        <p className="ugc-genre-empty ugc-genre-queue-list">Loading stored review records.</p>
+      ) : loaded.length === 0 ? (
+        <p className="ugc-genre-empty ugc-genre-queue-list">No stored classifications are waiting for a person. Queued attempts stay in the monitor below.</p>
+      ) : items.length === 0 ? (
+        <p className="ugc-genre-empty ugc-genre-queue-list">No loaded records match this filter.</p>
+      ) : (
+        <ul className="ugc-genre-queue-list" ref={listRef}>
+          {items.map((item) => {
               const id = item.classificationId || item.attemptId;
               const active = (selectedId || '') === id;
               const creator = creatorLine(item);
@@ -170,14 +183,13 @@ export default function ReviewQueue({
                 </li>
               );
             })}
-          </ul>
-        )}
-        <p className="ugc-genre-meta ugc-review-queue-foot">
-          {loaded.length === 0
-            ? 'No records are loaded.'
-            : `Showing ${items.length} of ${loaded.length} loaded records. This request returns at most 200 stored attempts.`}
-        </p>
-      </div>
+        </ul>
+      )}
+      <p className="ugc-genre-meta ugc-review-queue-foot">
+        {loaded.length === 0
+          ? 'No attempts are loaded.'
+          : `Showing ${items.length} of ${loaded.length} loaded attempts. This read returns at most 200.`}
+      </p>
     </section>
   );
 }

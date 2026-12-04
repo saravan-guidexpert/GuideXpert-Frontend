@@ -31,6 +31,19 @@ describe('review session navigation', () => {
     assert.equal(counts.insufficient, 1);
   });
 
+  it('keeps queued attempts out of human review', () => {
+    const mixed = [
+      ...items,
+      { attemptId: 'q1', state: 'queued', contentTitle: 'Waiting reel' },
+      { attemptId: 'p1', state: 'processing', contentTitle: 'Running reel' },
+    ];
+    const pool = filterQueue(mixed, { tab: 'needs', reviewedIds: new Set() });
+    assert.deepEqual(pool.map((item) => item.classificationId), ['a', 'b']);
+    const counts = loadedCounts(mixed, new Set());
+    assert.equal(counts.queued, 1);
+    assert.equal(counts.needsReview, 2);
+  });
+
   it('does not invent a next record after the last eligible id', () => {
     const pool = filterQueue(items, { tab: 'needs', reviewedIds: new Set(['a']) });
     assert.equal(nextEligibleId(pool, 'b', { reviewedIds: new Set(['a', 'b']) }), null);

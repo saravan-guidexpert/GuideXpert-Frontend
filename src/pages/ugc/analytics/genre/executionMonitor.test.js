@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { executionGraph, filterExecutions, progressOf, summarizeLoadedAttempts } from './executionMonitor.js';
+
+const items = [
+  { attemptId: 'q', state: 'queued', contentTitle: 'Waiting', createdAt: '2026-12-04T14:00:00.000Z', updatedAt: '2026-12-04T14:00:00.000Z' },
+  { attemptId: 'run', state: 'processing', contentTitle: 'Running', attemptCount: 2 },
+  { attemptId: 'ok', classificationId: 'c1', state: 'classified', contentTitle: 'Done' },
+  { attemptId: 'bad', state: 'provider_failed', contentTitle: 'Broken', error: { code: 'provider_timeout', message: 'The status request timed out.', retryable: false }, failureReason: 'provider_timeout' },
+  { attemptId: 'again', classificationId: 'c2', state: 'classified', contentTitle: 'Retried', attemptHistory: [{ status: 'failed', at: '2026-12-04T13:00:00.000Z' }] },
+];
+
+describe('classification execution monitor', () => {
+  it('counts a later classification instead of the earlier failed snapshot', () => {
+    const summary = summarizeLoadedAttempts(items);
+    assert.equal(summary.loaded, 5);
+    assert.equal(summary.queued, 1);
+    assert.equal(summary.processing, 1);
+    assert.equal(summary.classified, 2);
+    assert.equal(summary.failed, 1);
+    assert.equal(summary.terminal, 3);
+    const progress = progressOf(summary);
+    assert.equal(progress.known, true);
+    assert.match(progress.label, /3 \/ 5 loaded attempts/);
+  });
+
+  it('marks only the current stored status and keeps missing stages unrecorded', () => {
+    const queued = executionGraph(items[0]);
+    assert.equal(queued.nodes.find((node) => node.key === 'queued').status, 'current');
+    assert.equal(queued.nodes.find((node) => node.key === 'processing').status, 'not_recorded');
+    assert.equal(queued.nodes.find((node) => node.key === 'outcome').status, 'not_recorded');
+    assert.ok(queued.unavailable.includes('Model response'));
+    const failed = executionGraph(items[3]);
+    assert.equal(failed.nodes.find((node) => node.key === 'outcome').name, 'Failed');
+    assert.equal(failed.nodes.find((node) => node.key === 'queued').status, 'not_recorded');
+    const retried = executionGraph(items[4]);
+    assert.equal(retried.history.length, 1);
+    assert.equal(retried.nodes.find((node) => node.key === 'outcome').name, 'Classified');
+  });
+
+  it('filters the loaded attempts without treating the filter as account-wide', () => {
+    assert.deepEqual(filterExecutions(items, { bucket: 'failed' }).map((item) => item.attemptId), ['bad']);
+    assert.deepEqual(filterExecutions(items, { query: 'running' }).map((item) => item.attemptId), ['run']);
+  });
+});

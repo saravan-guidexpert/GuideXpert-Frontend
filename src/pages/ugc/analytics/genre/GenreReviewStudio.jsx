@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ClassificationMonitor from './ClassificationMonitor';
 import EvidenceInspector from './EvidenceInspector';
 import GenreHeader from './GenreHeader';
 import HumanDecisionPanel from './HumanDecisionPanel';
@@ -18,6 +19,8 @@ export default function GenreReviewStudio() {
     saving,
     notice,
     saveReview,
+    monitor,
+    data,
   } = useGenreWorkspaceData();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -145,7 +148,8 @@ export default function GenreReviewStudio() {
 
   const previousId = neighborId(visible, selectedId, -1);
   const nextId = neighborId(visible, selectedId, 1);
-  const finished = !loadingQueue && items.length > 0 && counts.needsReview === 0;
+  const humanRecords = items.filter((item) => item.classificationId);
+  const finished = !loadingQueue && humanRecords.length > 0 && counts.needsReview === 0;
 
   return (
     <div className="ugc-genre ugc-genre-review-shell" aria-label="Review mode">
@@ -165,11 +169,11 @@ export default function GenreReviewStudio() {
             <dt>Reviewed</dt>
           </div>
           <div>
-            <dd>{counts.pending}</dd>
-            <dt>Pending classification</dt>
+            <dd>{counts.queued}</dd>
+            <dt>Queued</dt>
           </div>
         </dl>
-        <p>Loaded records. Statuses can overlap.</p>
+        <p>Loaded attempts, at most 200. A queued attempt is not human review.</p>
       </section>
       <div className="ugc-genre-review classification-workspace classification-studio review-workspace">
         <ReviewQueue
@@ -208,7 +212,7 @@ export default function GenreReviewStudio() {
           {finished ? (
             <div className="ugc-review-complete" role="status">
               <strong>Loaded queue reviewed</strong>
-              <p>{reviewed.size} records reviewed during this session. No remaining eligible records are in this loaded set. The queue request is capped at 50 records, so this is not a database-wide completion.</p>
+              <p>{reviewed.size} records reviewed during this session. No remaining human-review records are in this loaded set. The queue read returns at most 200 attempts, so this is not a database-wide completion.</p>
               <button type="button" className="ugc-genre-btn" onClick={() => setTab('reviewed')}>Review completed records</button>
               <button type="button" className="ugc-genre-btn" onClick={() => { setQuery(''); setStatus(''); setPlatform(''); setSort(''); setTab('needs'); }}>Change filters</button>
             </div>
@@ -233,6 +237,7 @@ export default function GenreReviewStudio() {
           />
         </section>
       </div>
+      <ClassificationMonitor items={items} monitor={monitor} sample={data?.sample || null} />
       <details className="ugc-genre-methodology">
         <summary>
           Classification methodology and evidence limitations

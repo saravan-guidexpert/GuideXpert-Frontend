@@ -14,8 +14,12 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
   const [saving, setSaving] = useState(false);
   const [loadingWorkspace, setLoadingWorkspace] = useState(true);
   const [loadingQueue, setLoadingQueue] = useState(true);
+  const [monitor, setMonitor] = useState({ phase: 'loading', refreshing: false, updatedAt: null, message: '' });
   const discoverySeq = useRef(0);
   const saveLock = useRef(false);
+  const pollSeq = useRef(0);
+  const pollBusy = useRef(false);
+  const authStopped = useRef(false);
 
   const refreshQueue = useCallback(() => {
     setLoadingQueue(true);
@@ -43,11 +47,72 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     };
   }, [filters.platform, filters.genre, filters.evidenceLevel]);
 
+  function applyQueueResult(result, seq) {
+    if (pollSeq.current !== seq) return;
+    if (result?.status === 401) {
+      authStopped.current = true;
+      setMonitor((current) => ({
+        ...current,
+        phase: 'unavailable',
+        refreshing: false,
+        message: 'Authentication expired. Status refresh stopped.',
+      }));
+      return;
+    }
+    if (!result || result.success === false) {
+      setMonitor((current) => ({
+        ...current,
+        phase: current.updatedAt ? 'reconnecting' : 'unavailable',
+        refreshing: false,
+        message: result?.message || 'The classification status could not be read.',
+      }));
+      return;
+    }
+    const rows = result.data?.items || [];
+    const processing = rows.some((item) => item.state === 'processing');
+    setQueue(result);
+    setMonitor({
+      phase: processing ? 'live' : 'idle',
+      refreshing: false,
+      updatedAt: new Date().toISOString(),
+      message: '',
+    });
+  }
+
+  const quietRefresh = useCallback((filtersForRead) => {
+    if (authStopped.current || pollBusy.current) return Promise.resolve(null);
+    pollBusy.current = true;
+    const seq = pollSeq.current + 1;
+    pollSeq.current = seq;
+    setMonitor((current) => ({ ...current, refreshing: current.phase !== 'loading' }));
+    const query = {
+      platform: filtersForRead.platform || undefined,
+      genre: filtersForRead.genre || undefined,
+      evidenceLevel: filtersForRead.evidenceLevel || undefined,
+    };
+    return Promise.all([
+      getUgcGenreQueue(),
+      getUgcGenreWorkspace(query),
+    ]).then(([queueResult, workspaceResult]) => {
+      if (pollSeq.current !== seq) return null;
+      if (workspaceResult && workspaceResult.success !== false) setWorkspace(workspaceResult);
+      applyQueueResult(queueResult, seq);
+      return queueResult;
+    }).catch(() => {
+      applyQueueResult(null, seq);
+      return null;
+    }).finally(() => {
+      pollBusy.current = false;
+    });
+  }, []);
+
   useEffect(() => {
     let active = true;
+    const seq = pollSeq.current + 1;
+    pollSeq.current = seq;
     getUgcGenreQueue().then((result) => {
       if (!active) return;
-      setQueue(result);
+      applyQueueResult(result, seq);
       setLoadingQueue(false);
     });
     return () => {
@@ -62,22 +127,26 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     || Number(workspaceData?.sample?.pending) > 0;
 
   useEffect(() => {
-    if (!classificationMoving) return undefined;
-    const timer = setInterval(() => {
-      const query = {
-        platform: filters.platform || undefined,
-        genre: filters.genre || undefined,
-        evidenceLevel: filters.evidenceLevel || undefined,
-      };
-      getUgcGenreQueue().then((result) => {
-        if (result) setQueue(result);
-      });
-      getUgcGenreWorkspace(query).then((result) => {
-        if (result) setWorkspace(result);
-      });
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [classificationMoving, filters.platform, filters.genre, filters.evidenceLevel]);
+    if (!classificationMoving || authStopped.current) return undefined;
+    let timer;
+    let stopped = false;
+    const wait = monitor.phase === 'reconnecting' || monitor.phase === 'unavailable' ? 16000 : 4000;
+    const tick = () => {
+      if (stopped || authStopped.current) return;
+      if (!document.hidden) quietRefresh(filters);
+      timer = setTimeout(tick, wait);
+    };
+    timer = setTimeout(tick, wait);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && !authStopped.current) quietRefresh(filters);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [classificationMoving, filters, monitor.phase, quietRefresh]);
 
   useEffect(() => {
     if (!loadDiscovery) return undefined;
@@ -203,6 +272,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     saving,
     loadingWorkspace,
     loadingQueue,
+    monitor,
     data,
     unavailable,
     items,

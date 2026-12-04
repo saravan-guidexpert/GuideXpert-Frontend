@@ -582,4 +582,38 @@ describe('genre workspace', () => {
     expect(screen.queryByLabelText('Content title')).not.toBeInTheDocument()
     confirm.mockRestore()
   })
+
+  it('keeps a long review queue bounded and shows stored execution status without a provider call', async () => {
+    const posts = Array.from({ length: 41 }, (_, index) => ({
+      attemptId: `review-${index}`,
+      classificationId: `class-${index}`,
+      state: 'classified',
+      contentTitle: `Review post ${index}`,
+      contentType: 'image',
+      platform: 'instagram',
+    }))
+    posts.push(
+      { attemptId: 'queued-1', state: 'queued', contentTitle: 'Still queued', contentType: 'reel', platform: 'instagram', createdAt: '2026-12-04T14:00:00.000Z', updatedAt: '2026-12-04T14:00:00.000Z' },
+      { attemptId: 'failed-1', state: 'provider_failed', contentTitle: 'Failed reel', contentType: 'reel', platform: 'instagram', attemptCount: 1, updatedAt: '2026-12-04T14:10:00.000Z', error: { code: 'provider_timeout', message: 'The status request timed out.', retryable: false } },
+    )
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({ success: true, data: { geminiEnabled: false, liveInference: 'disabled', limit: 200, items: posts } })
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    const queue = await screen.findByRole('region', { name: 'Content queue' })
+    expect(await within(queue).findByText('Review post 40')).toBeInTheDocument()
+    expect(queue.querySelector('ul.ugc-genre-queue-list')).toBeTruthy()
+    expect(within(queue).queryByText('Still queued')).not.toBeInTheDocument()
+    const monitor = screen.getByRole('region', { name: 'Live classification monitor' })
+    expect(queue.compareDocumentPosition(monitor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(await within(monitor).findByText('Execution idle')).toBeInTheDocument()
+    expect(within(monitor).getAllByText(/Not stored/).length).toBeGreaterThan(0)
+    fireEvent.click(within(monitor).getByRole('button', { name: /Failed/ }))
+    expect(within(monitor).getByText('Failed reel')).toBeInTheDocument()
+    fireEvent.click(within(monitor).getByRole('button', { name: 'Inspect' }))
+    expect(within(monitor).getByRole('dialog', { name: 'Execution details' })).toHaveTextContent('provider_timeout')
+    expect(fetchSpy).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
 })

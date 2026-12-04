@@ -15,10 +15,18 @@ export function isStoredReviewed(item) {
     || item?.reviewStatus === 'corrected';
 }
 
+const OPEN_REVIEW_STATES = new Set(['classified', 'review_required', 'insufficient_evidence']);
+
+export function isHumanReviewable(item) {
+  if (!item?.classificationId) return false;
+  if (isStoredReviewed(item)) return false;
+  if (item.state === 'human_unclassified' || item.reviewStatus === 'insufficient') return false;
+  return OPEN_REVIEW_STATES.has(item.state);
+}
+
 export function needsReview(item, reviewedIds) {
   if (isSessionReviewed(item, reviewedIds)) return false;
-  if (isStoredReviewed(item)) return false;
-  return true;
+  return isHumanReviewable(item);
 }
 
 export function orderedItems(items, sort) {
@@ -90,6 +98,7 @@ export function loadedCounts(items, reviewedIds) {
     needsReview: list.filter((item) => needsReview(item, reviewedIds)).length,
     insufficient: list.filter((item) => hasInsufficientEvidence(item)).length,
     reviewed: list.filter((item) => isStoredReviewed(item) || isSessionReviewed(item, reviewedIds)).length,
+    queued: list.filter((item) => item?.state === 'queued' || item?.state === 'budget_blocked').length,
     pending: list.filter((item) => item?.state === 'not_classified' || item?.state === 'pending').length,
   };
 }
