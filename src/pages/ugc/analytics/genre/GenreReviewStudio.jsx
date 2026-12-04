@@ -31,6 +31,7 @@ export default function GenreReviewStudio() {
   const [reviewed, setReviewed] = useState(() => new Set());
   const [skipped, setSkipped] = useState(() => new Set());
   const [correctToken, setCorrectToken] = useState(0);
+  const [mobileView, setMobileView] = useState('queue');
   const draftRef = useRef(false);
   const onDraftChange = useCallback((value) => {
     draftRef.current = value;
@@ -70,9 +71,14 @@ export default function GenreReviewStudio() {
   }
 
   function selectRecord(id) {
-    if (!id || id === selectedId) return;
+    if (!id) return;
+    if (id === selectedId) {
+      setMobileView('detail');
+      return;
+    }
     if (!confirmLeave()) return;
     setSelected(id);
+    setMobileView('detail');
   }
 
   async function handleSave(form) {
@@ -176,7 +182,7 @@ export default function GenreReviewStudio() {
         </dl>
         <p>Loaded attempts, at most 200. A queued attempt is not human review.</p>
       </section>
-      <div className="ugc-genre-review classification-workspace classification-studio review-workspace">
+      <div className="ugc-review-workspace" data-view={mobileView}>
         <ReviewQueue
           items={visible}
           source={items}
@@ -199,8 +205,8 @@ export default function GenreReviewStudio() {
         <section className="ugc-review-main" aria-label="Reviewing content">
           <header className="ugc-review-nav">
             <div>
-              <button type="button" className="ugc-review-back" onClick={() => document.querySelector('.ugc-genre-queue')?.scrollIntoView()}>
-                Content queue
+              <button type="button" className="ugc-review-back" onClick={() => setMobileView('queue')}>
+                Back to queue
               </button>
               <h2>Reviewing content</h2>
               <p className="ugc-review-position" aria-live="polite">{displayed ? positionLabel : 'No record in this filter'}</p>

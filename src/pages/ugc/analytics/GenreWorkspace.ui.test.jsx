@@ -454,7 +454,7 @@ describe('genre workspace', () => {
     expect(await screen.findByRole('link', { name: 'Watch original reel' })).toHaveAttribute('href', 'https://www.instagram.com/reel/DaK8b0FOpqF/')
     expect(view.container.querySelector('img')).toHaveAttribute('src', reelThumb)
     expect(view.container.querySelector('.ugc-genre-play')).not.toBeNull()
-    expect(screen.getByText('Ada · @ada')).toBeInTheDocument()
+    expect(screen.getAllByText('Ada · @ada').length).toBeGreaterThan(0)
     expect(screen.getByText('#Campus')).toBeInTheDocument()
     expect(screen.getByText('15')).toBeInTheDocument()
     expect(screen.getByText('14,893')).toBeInTheDocument()

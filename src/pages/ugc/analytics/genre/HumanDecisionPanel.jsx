@@ -198,26 +198,42 @@ function DecisionForm({
         </div>
       ) : null}
 
-      <div className="ugc-review-dock-row">
-        <label className="ugc-review-switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={autoAdvance}
-            onChange={(event) => onAutoAdvance(event.target.checked)}
-          />
-          <span className="ugc-review-switch-track" aria-hidden="true" />
-          <span>Auto-advance after successful review</span>
-        </label>
-        <button type="button" className="ugc-review-notes-toggle" aria-expanded={notesOpen} onClick={() => setNotesOpen((open) => !open)}>
-          {notesOpen ? 'Hide reviewer notes' : '+ Reviewer notes'}
-        </button>
+      <div className="ugc-review-dock-main">
+        <div className="ugc-review-dock-left">
+          <label className="ugc-review-switch">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={autoAdvance}
+              onChange={(event) => onAutoAdvance(event.target.checked)}
+            />
+            <span className="ugc-review-switch-track" aria-hidden="true" />
+            <span>Auto-advance after successful review</span>
+          </label>
+          <p className="ugc-genre-meta ugc-review-session">
+            {sessionCount} reviewed this session
+            <span>{remaining} remaining in the loaded queue</span>
+          </p>
+          <div className="ugc-review-dock-aux">
+            <button type="button" className="ugc-review-notes-toggle" aria-expanded={notesOpen} onClick={() => setNotesOpen((open) => !open)}>
+              {notesOpen ? 'Hide reviewer notes' : '+ Reviewer notes'}
+            </button>
+            <details className="ugc-review-keys">
+              <summary>Keyboard shortcuts</summary>
+              <p>J next, K previous, E correct, S skip, / search. Shortcuts do not approve a record.</p>
+            </details>
+          </div>
+        </div>
+        <div className="ugc-review-actions">
+          <button type="button" className="ugc-genre-btn is-quiet" onClick={onSkip} disabled={saving}>Skip</button>
+          <button type="button" className="ugc-genre-btn" disabled={saving || !id || item.locked} onClick={() => saveAction('unclassified')}>Mark unclassified</button>
+          <button type="button" className="ugc-genre-btn is-accent" onClick={() => { setCorrectError(''); setCorrectOpen(true); }} disabled={saving || !id || item.locked}>Correct genre</button>
+          <button type="button" className="ugc-genre-btn is-primary" disabled={saving || !id || item.locked} onClick={() => saveAction('approve')}>
+            {saving ? 'Saving…' : (autoAdvance ? 'Approve & next' : 'Approve')}
+          </button>
+        </div>
       </div>
-      <p className="ugc-genre-meta ugc-review-session">
-        {sessionCount} reviewed this session
-        <span>{remaining} remaining in the loaded queue</span>
-      </p>
-      <label className="ugc-genre-field ugc-genre-notes" hidden={!notesOpen}>
+      <label className="ugc-review-notes" hidden={!notesOpen}>
         <span>Reviewer notes</span>
         <textarea
           name="note"
@@ -235,18 +251,6 @@ function DecisionForm({
           <button type="button" className="ugc-review-clear" onClick={onRevisitSkipped}>Revisit skipped records</button>
         </p>
       ) : null}
-      <div className="ugc-review-actions">
-        <button type="button" className="ugc-genre-btn is-quiet" onClick={onSkip} disabled={saving}>Skip</button>
-        <button type="button" className="ugc-genre-btn" disabled={saving || !id || item.locked} onClick={() => saveAction('unclassified')}>Mark unclassified</button>
-        <button type="button" className="ugc-genre-btn is-accent" onClick={() => { setCorrectError(''); setCorrectOpen(true); }} disabled={saving || !id || item.locked}>Correct genre</button>
-        <button type="button" className="ugc-genre-btn is-primary" disabled={saving || !id || item.locked} onClick={() => saveAction('approve')}>
-          {saving ? 'Saving…' : (autoAdvance ? 'Approve & next' : 'Approve')}
-        </button>
-      </div>
-      <details className="ugc-review-keys">
-        <summary>Keyboard shortcuts</summary>
-        <p>J next, K previous, E correct, S skip, / search. Shortcuts do not approve a record.</p>
-      </details>
     </form>
   );
 }

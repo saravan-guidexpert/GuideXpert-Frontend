@@ -4,12 +4,14 @@ import {
   creatorLine,
   formatDuration,
   formatStoredCount,
-  hashtagsFromCaption,
   originalContentLabel,
   permittedOriginalUrl,
   previewFrames,
   showsPlayOverlay,
 } from './originalContent';
+
+const MIN_RATIO = 0.66;
+const MAX_RATIO = 1.78;
 
 function PlayIcon() {
   return (
@@ -21,22 +23,39 @@ function PlayIcon() {
   );
 }
 
-export default function OriginalContentPreview({ item }) {
+function platformName(platform) {
+  if (platform === 'youtube') return 'YouTube';
+  if (platform === 'instagram') return 'Instagram';
+  return 'Platform unknown';
+}
+
+/**
+ * The selected post as a social-style preview: the stored thumbnail keeps its
+ * natural aspect ratio on the left, identity, stored counts and the original
+ * link sit on the right. `children` renders inside the right column so the
+ * stored classification summary can sit under the identity without a second
+ * nested card.
+ */
+export default function OriginalContentPreview({ item, children }) {
   const href = permittedOriginalUrl(item?.permalink);
   const label = href ? originalContentLabel(item?.platform, item?.contentType || item?.contentFormat) : '';
   const frames = previewFrames(item);
   const play = showsPlayOverlay(item?.platform, item?.contentType || item?.contentFormat);
-  const wide = item?.platform === 'youtube';
   const [index, setIndex] = useState(0);
   const [broken, setBroken] = useState({});
+  const [ratios, setRatios] = useState({});
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   const frame = frames[index] || '';
   const frameBroken = Boolean(frame && broken[frame]);
   const expired = item?.thumbnail?.availability === 'expired';
-  const hashtags = (item?.hashtags || []).length ? item.hashtags : hashtagsFromCaption(item?.caption);
   const duration = formatDuration(item?.durationSeconds);
   const posted = shortDate(item?.publishedAt);
+  const measured = frame ? ratios[frame] : null;
+  const fallbackRatio = item?.platform === 'youtube' ? 16 / 9 : 4 / 5;
+  const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, measured || fallbackRatio));
+  const wide = ratio > 1.15;
+  const format = item?.contentType || item?.contentFormat;
 
   useEffect(() => {
     if (!copied) return undefined;
@@ -58,18 +77,21 @@ export default function OriginalContentPreview({ item }) {
 
   function showFrame(next) {
     if (!frames.length) return;
-    const bounded = (next + frames.length) % frames.length;
-    setIndex(bounded);
+    setIndex((next + frames.length) % frames.length);
   }
 
-  const fallbackCopy = expired
-    ? 'Stored thumbnail expired'
-    : 'No thumbnail is stored';
+  const fallbackCopy = expired ? 'Stored thumbnail expired' : 'No thumbnail is stored';
 
   const media = frame && !frameBroken ? (
     <img
       src={frame}
       alt=""
+      onLoad={(event) => {
+        const { naturalWidth, naturalHeight } = event.currentTarget;
+        if (naturalWidth && naturalHeight) {
+          setRatios((current) => (current[frame] ? current : { ...current, [frame]: naturalWidth / naturalHeight }));
+        }
+      }}
       onError={() => setBroken((current) => ({ ...current, [frame]: true }))}
     />
   ) : (
@@ -80,11 +102,12 @@ export default function OriginalContentPreview({ item }) {
   );
 
   return (
-    <section className="ugc-genre-original" aria-label="Original content">
-      <div className={`ugc-genre-original-stage${wide ? ' is-wide' : ''}`}>
+    <section className={`ugc-review-case${wide ? ' is-wide' : ''}`} aria-label="Original content">
+      <div className="ugc-review-media">
         {href ? (
           <a
-            className="ugc-genre-original-frame"
+            className="ugc-review-frame"
+            style={{ '--ratio': ratio }}
             href={href}
             target="_blank"
             rel="noopener noreferrer"
@@ -94,7 +117,7 @@ export default function OriginalContentPreview({ item }) {
             {play && frame && !frameBroken ? <PlayIcon /> : null}
           </a>
         ) : (
-          <div className="ugc-genre-original-frame" aria-hidden={frame && !frameBroken ? undefined : 'true'}>
+          <div className="ugc-review-frame" style={{ '--ratio': ratio }} aria-hidden={frame && !frameBroken ? undefined : 'true'}>
             {media}
           </div>
         )}
@@ -111,59 +134,37 @@ export default function OriginalContentPreview({ item }) {
         ) : null}
       </div>
 
-      <div className="ugc-genre-original-copy">
-        <p className="ugc-genre-eyebrow">Original content</p>
-        <h3 className="ugc-genre-content-title">{contentIdentity(item)}</h3>
-        <p>{creatorLine(item) || 'Creator not stored'}</p>
-        <dl className="ugc-genre-original-facts">
-          <div>
-            <dt>Platform</dt>
-            <dd>{item?.platform === 'youtube' ? 'YouTube' : item?.platform === 'instagram' ? 'Instagram' : 'Platform unknown'}</dd>
-          </div>
-          <div>
-            <dt>Type</dt>
-            <dd>{formatLabel(item?.contentType || item?.contentFormat)}</dd>
-          </div>
-          <div>
-            <dt>Posted</dt>
-            <dd>{posted || 'Not stored'}</dd>
-          </div>
-          <div>
-            <dt>Duration</dt>
-            <dd>{duration || 'Not stored'}</dd>
-          </div>
+      <div className="ugc-review-facts">
+        <p className="ugc-review-kicker">{platformName(item?.platform)} · {formatLabel(format)}</p>
+        <h3 className="ugc-review-title">{contentIdentity(item)}</h3>
+        <p className="ugc-review-creator">{creatorLine(item) || 'Creator not stored'}</p>
+        <p className="ugc-review-posted">
+          <span>Posted {posted || 'date not stored'}</span>
+          {duration ? <span>{duration}</span> : null}
+        </p>
+
+        <dl className="ugc-review-stats" aria-label="Stored observations">
+          <div><dt>Likes</dt><dd>{formatStoredCount(item?.likes)}</dd></div>
+          <div><dt>Comments</dt><dd>{formatStoredCount(item?.comments)}</dd></div>
+          <div><dt>Views</dt><dd>{formatStoredCount(item?.views)}</dd></div>
         </dl>
-        <ul className="ugc-genre-original-metrics">
-          <li><strong>{formatStoredCount(item?.likes)}</strong><span>Likes</span></li>
-          <li><strong>{formatStoredCount(item?.comments)}</strong><span>Comments</span></li>
-          <li><strong>{formatStoredCount(item?.views)}</strong><span>Views</span></li>
-        </ul>
-        <div className="ugc-genre-original-actions">
+        <p className="ugc-review-hint">Counts are stored observations, not live platform numbers.</p>
+
+        <div className="ugc-review-links">
           {href ? (
             <a className="ugc-genre-btn is-primary" href={href} target="_blank" rel="noopener noreferrer">
               {label}
             </a>
           ) : (
-            <p>No permitted original-post link is stored.</p>
+            <p className="ugc-review-hint">No permitted original-post link is stored.</p>
           )}
           <button type="button" className="ugc-genre-btn" onClick={copyLink} disabled={!href}>
             {copied ? 'Link copied' : 'Copy link'}
           </button>
         </div>
         {copyFailed ? <p className="ugc-genre-feedback is-error" role="status">Could not copy the link.</p> : null}
-      </div>
 
-      <div className="ugc-genre-original-text">
-        <h3>Original caption</h3>
-        {item?.caption ? <p>{item.caption}</p> : <p className="ugc-genre-meta">No caption is stored.</p>}
-        <h3>Original hashtags</h3>
-        {hashtags.length ? (
-          <ul className="ugc-genre-original-tags">
-            {hashtags.map((tag) => <li key={tag}>{tag}</li>)}
-          </ul>
-        ) : (
-          <p className="ugc-genre-meta">No hashtags are stored.</p>
-        )}
+        {children}
       </div>
     </section>
   );

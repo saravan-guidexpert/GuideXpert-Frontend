@@ -1,0 +1,1116 @@
+/*
+ * Processing control center.
+ *
+ * Scroll ownership: the page scrolls. The only scrolling region is the
+ * execution list, which is pinned to the inspector's natural height with an
+ * absolutely positioned inner box so a long list cannot stretch the workspace.
+ * The workflow graph is laid out from fixed coordinates (see
+ * ClassificationMonitor.jsx) and is never scaled or clipped; below the
+ * inspector container breakpoint it switches to a stacked timeline.
+ */
+
+.ugc-ops {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: var(--review-text-primary);
+}
+
+.ugc-ops p {
+  margin: 0;
+}
+
+/* ---- Heading and live state ---------------------------------------------- */
+
+.ugc-ops-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.ugc-ops-kicker {
+  margin: 0 0 4px;
+  color: var(--review-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ugc-ops h2 {
+  margin: 0;
+  color: var(--review-text-primary);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.ugc-ops-head > div:first-child p:not(.ugc-ops-kicker) {
+  margin-top: 4px;
+  color: var(--review-text-secondary);
+  font-size: 14px;
+}
+
+.ugc-ops-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
+
+.ugc-ops-phase {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  color: var(--review-text-secondary);
+  font-size: 13px;
+}
+
+.ugc-ops-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--review-text-muted);
+}
+
+.ugc-ops-phase.is-live .ugc-ops-pulse {
+  background: var(--review-selection);
+  animation: ugc-ops-pulse 1.6s ease-out infinite;
+}
+
+.ugc-ops-phase.is-live {
+  color: var(--review-text-primary);
+}
+
+.ugc-ops-phase.is-reconnecting .ugc-ops-pulse,
+.ugc-ops-phase.is-unavailable .ugc-ops-pulse {
+  background: var(--review-error);
+}
+
+.ugc-ops-phase.is-reconnecting,
+.ugc-ops-phase.is-unavailable {
+  color: var(--review-error);
+}
+
+.ugc-ops-refresh {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--review-border);
+  border-radius: 8px;
+  background: var(--review-surface);
+  color: var(--review-text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ugc-ops-refresh:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ugc-ops-note {
+  color: var(--review-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---- Graphite operational summary ---------------------------------------- */
+
+.ugc-ops-summary {
+  --operations-surface: #18181b;
+  --operations-text: #fafafa;
+  --operations-muted: #a1a1aa;
+  --operations-divider: #3f3f46;
+  --operations-progress: #a78bfa;
+  display: grid;
+  grid-template-columns: minmax(250px, 0.85fr) minmax(0, 3fr);
+  min-width: 0;
+  border: 1px solid var(--operations-divider);
+  border-radius: 12px;
+  background: var(--operations-surface);
+  color: var(--operations-text);
+}
+
+.ugc-shell[data-theme="dark"] .ugc-ops-summary {
+  --operations-surface: #0f1013;
+  --operations-divider: #2e333c;
+}
+
+.ugc-ops-progress {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 20px 24px;
+  border-right: 1px solid var(--operations-divider);
+}
+
+.ugc-ops-progress-label {
+  color: var(--operations-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ugc-ops-progress-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.ugc-ops-progress-main strong {
+  color: var(--operations-text);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.ugc-ops-progress-main span {
+  color: var(--operations-muted);
+  font-size: 14px;
+}
+
+.ugc-ops-progress-main b {
+  margin-left: auto;
+  color: var(--operations-progress);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ugc-ops-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--operations-divider);
+}
+
+.ugc-ops-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--operations-progress);
+  transition: width 300ms ease;
+}
+
+.ugc-ops-progress-note {
+  color: var(--operations-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ugc-ops-metrics {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  min-width: 0;
+  border-radius: 0 11px 11px 0;
+  background: var(--operations-divider);
+}
+
+.ugc-ops-metrics button {
+  display: grid;
+  gap: 6px;
+  align-content: center;
+  align-self: stretch;
+  min-width: 0;
+  height: 100%;
+  padding: 18px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: var(--operations-surface);
+  color: var(--operations-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ugc-ops-metrics button:first-child {
+  border-top-left-radius: 0;
+}
+
+.ugc-ops-metrics button:hover {
+  background: #202024;
+}
+
+.ugc-shell[data-theme="dark"] .ugc-ops-metrics button:hover {
+  background: #17191e;
+}
+
+.ugc-ops-metrics button.is-selected {
+  border-bottom-color: var(--operations-progress);
+  background: #221f2e;
+}
+
+.ugc-ops-metrics button:focus-visible {
+  outline: 2px solid var(--operations-progress);
+  outline-offset: -2px;
+}
+
+.ugc-ops-metrics strong {
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.ugc-ops-metrics span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--operations-muted);
+  font-size: 12px;
+}
+
+.ugc-ops-metrics i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: #71717a;
+}
+
+.ugc-ops-metrics i.is-success { background: #4ade80; }
+.ugc-ops-metrics i.is-active { background: #a78bfa; }
+.ugc-ops-metrics i.is-warning { background: #fbbf24; }
+.ugc-ops-metrics i.is-failure { background: #f87171; }
+
+.ugc-ops-skeleton {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ugc-ops-skeleton span {
+  height: 84px;
+  border-radius: 12px;
+  background: var(--review-hover);
+}
+
+/* ---- Unified execution workspace ----------------------------------------- */
+
+.ugc-ops-workspace {
+  display: grid;
+  grid-template-columns: clamp(280px, 32%, 360px) minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--review-border);
+  border-radius: 12px;
+  background: var(--review-surface);
+}
+
+.ugc-ops-explorer {
+  position: relative;
+  min-width: 0;
+  min-height: 500px;
+  border-right: 1px solid var(--review-divider);
+  border-radius: 12px 0 0 12px;
+  background: var(--review-queue-surface);
+}
+
+.ugc-ops-explorer-inner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.ugc-ops-explorer-head {
+  display: grid;
+  gap: 12px;
+  padding: 16px 16px 0;
+  border-bottom: 1px solid var(--review-divider);
+}
+
+.ugc-ops-explorer-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ugc-ops-explorer-title h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ugc-ops-explorer-title span {
+  color: var(--review-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ugc-ops-explorer-head input,
+.ugc-ops-filter select,
+.ugc-ops-active-pick select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--review-border);
+  border-radius: 8px;
+  background: var(--review-surface);
+  color: var(--review-text-primary);
+  font: inherit;
+  font-size: 14px;
+}
+
+.ugc-ops-tabs {
+  display: flex;
+  gap: 16px;
+}
+
+.ugc-ops-tabs button {
+  min-height: 34px;
+  padding: 0 0 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--review-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ugc-ops-tabs button.is-selected {
+  border-bottom-color: var(--review-selection);
+  color: var(--review-text-primary);
+}
+
+.ugc-ops-filter {
+  margin-bottom: 10px;
+}
+
+.ugc-ops-filter summary {
+  color: var(--review-selection);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ugc-ops-filter-body {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--review-text-muted);
+  font-size: 12px;
+}
+
+.ugc-ops-filter-body label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.ugc-ops-filter-body button {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--review-selection);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ugc-ops-list {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 8px 8px 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+  scrollbar-color: var(--review-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.ugc-ops-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ugc-ops-list::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: var(--review-scrollbar);
+}
+
+.ugc-ops-empty {
+  margin: 0;
+  padding: 20px 16px;
+  color: var(--review-text-muted);
+  font-size: 13px;
+}
+
+.ugc-ops-list button {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ugc-ops-list button:hover {
+  background: var(--review-hover);
+}
+
+.ugc-ops-list button.is-selected {
+  background: var(--review-selection-bg);
+  box-shadow: inset 3px 0 0 0 var(--review-selection);
+}
+
+.ugc-ops-list button:focus-visible {
+  outline: 2px solid var(--review-selection);
+  outline-offset: -2px;
+}
+
+.ugc-ops-thumb {
+  display: block;
+  flex: none;
+  width: 44px;
+  height: 48px;
+  border-radius: 8px;
+  background-color: var(--review-thumb-bg);
+}
+
+.ugc-ops-thumb.has-preview {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.ugc-ops-row-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ugc-ops-row-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--review-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ugc-ops-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ugc-ops-row-meta em {
+  overflow: hidden;
+  color: var(--review-text-muted);
+  font-size: 12px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ugc-ops-row-status {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--review-hover);
+  color: var(--review-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ugc-ops-row-status.is-success {
+  background: color-mix(in srgb, var(--review-success) 14%, transparent);
+  color: var(--review-success);
+}
+
+.ugc-ops-row-status.is-active {
+  background: var(--review-selection-bg);
+  color: var(--review-selection);
+}
+
+.ugc-ops-row-status.is-warning {
+  background: var(--review-warning-bg);
+  color: var(--review-warning);
+}
+
+.ugc-ops-row-status.is-failure {
+  background: color-mix(in srgb, var(--review-error) 12%, transparent);
+  color: var(--review-error);
+}
+
+.ugc-ops-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--review-divider);
+  color: var(--review-text-muted);
+  font-size: 12px;
+}
+
+.ugc-ops-pager > div {
+  display: flex;
+  gap: 6px;
+}
+
+.ugc-ops-pager button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--review-border);
+  border-radius: 7px;
+  background: var(--review-surface);
+  color: var(--review-text-primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ugc-ops-pager button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---- Inspector ------------------------------------------------------------ */
+
+.ugc-ops-inspector {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  container-name: ugc-ops-inspector;
+  container-type: inline-size;
+}
+
+.ugc-ops-inspector > .ugc-ops-empty {
+  padding: 24px;
+}
+
+.ugc-ops-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px 14px;
+}
+
+.ugc-ops-identity-copy {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ugc-ops-identity-copy strong {
+  color: var(--review-text-primary);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.ugc-ops-identity-copy span {
+  color: var(--review-text-muted);
+  font-size: 13px;
+}
+
+.ugc-ops-active-pick {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 4px;
+  color: var(--review-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ugc-ops-detail-tabs {
+  padding: 0 20px;
+  border-bottom: 1px solid var(--review-divider);
+}
+
+.ugc-ops-panel {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+/* ---- Workflow graph ------------------------------------------------------- */
+
+.ugc-ops-canvas {
+  --node-dash: #a1a1aa;
+  padding: 20px;
+  border-radius: 10px;
+  background-color: var(--review-queue-surface);
+  background-image: radial-gradient(var(--review-border) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.ugc-shell[data-theme="dark"] .ugc-ops-canvas {
+  --node-dash: #666d79;
+}
+
+.ugc-ops-graph {
+  position: relative;
+  width: var(--gw);
+  height: var(--gh);
+  margin: 0 auto;
+}
+
+.ugc-ops-links {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.ugc-ops-links.is-stacked {
+  display: none;
+}
+
+.ugc-ops-link {
+  fill: none;
+  stroke: var(--review-text-muted);
+  stroke-dasharray: 5 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+
+.ugc-ops-link.is-done,
+.ugc-ops-link.is-review,
+.ugc-ops-link.is-failed,
+.ugc-ops-link.is-recorded { stroke-dasharray: none; }
+
+.ugc-ops-link.is-active { stroke: var(--review-selection); }
+.ugc-ops-link.is-done { stroke: var(--review-success); }
+.ugc-ops-link.is-review,
+.ugc-ops-link.is-blocked { stroke: var(--review-warning); }
+.ugc-ops-link.is-failed { stroke: var(--review-error); }
+.ugc-ops-link.is-recorded { stroke: var(--review-text-primary); }
+
+.ugc-ops-arrow {
+  fill: none;
+  stroke: var(--review-text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+
+.ugc-ops-arrow.is-active { stroke: var(--review-selection); }
+.ugc-ops-arrow.is-done { stroke: var(--review-success); }
+.ugc-ops-arrow.is-review,
+.ugc-ops-arrow.is-blocked { stroke: var(--review-warning); }
+.ugc-ops-arrow.is-failed { stroke: var(--review-error); }
+.ugc-ops-arrow.is-recorded { stroke: var(--review-text-primary); }
+
+.ugc-ops-nodes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ugc-ops-slot {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  height: 54px;
+}
+
+.ugc-ops-node {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  column-gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  border: 1.5px dashed var(--node-dash);
+  border-radius: 10px;
+  background: var(--review-surface);
+  color: var(--review-text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ugc-ops-node > :first-child {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.ugc-ops-node strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ugc-ops-node em {
+  overflow: hidden;
+  color: var(--review-text-muted);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ugc-ops-node:focus-visible,
+.ugc-ops-node.is-picked {
+  outline: 2px solid var(--review-selection);
+  outline-offset: 2px;
+}
+
+.ugc-ops-mark {
+  width: 16px;
+  height: 16px;
+}
+
+.ugc-ops-dot {
+  width: 12px;
+  height: 12px;
+  border: 1.5px dashed var(--node-dash);
+  border-radius: 99px;
+}
+
+.ugc-ops-dot.is-queued {
+  border-style: solid;
+  border-color: var(--review-text-primary);
+  background: var(--review-text-primary);
+}
+
+.ugc-ops-spin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, var(--review-selection) 25%, transparent);
+  border-top-color: var(--review-selection);
+  border-radius: 99px;
+  animation: ugc-ops-spin 800ms linear infinite;
+}
+
+.ugc-ops-node.is-queued {
+  border-style: solid;
+  border-color: var(--review-text-primary);
+  color: var(--review-text-primary);
+}
+
+.ugc-ops-node.is-recorded {
+  border-style: solid;
+  border-color: var(--review-text-primary);
+  color: var(--review-text-primary);
+}
+
+.ugc-ops-node.is-active {
+  border-style: solid;
+  border-color: var(--review-selection);
+  background: var(--review-selection-bg);
+  color: var(--review-text-primary);
+}
+
+.ugc-ops-node.is-done {
+  border-style: solid;
+  border-color: var(--review-success);
+  color: var(--review-success);
+}
+
+.ugc-ops-node.is-review,
+.ugc-ops-node.is-blocked {
+  border-style: solid;
+  border-color: var(--review-warning);
+  background: var(--review-warning-bg);
+  color: var(--review-warning);
+}
+
+.ugc-ops-node.is-failed {
+  border-style: solid;
+  border-color: var(--review-error);
+  background: color-mix(in srgb, var(--review-error) 8%, var(--review-surface));
+  color: var(--review-error);
+}
+
+.ugc-ops-node.is-done em,
+.ugc-ops-node.is-review em,
+.ugc-ops-node.is-blocked em,
+.ugc-ops-node.is-failed em,
+.ugc-ops-node.is-queued em,
+.ugc-ops-node.is-active em,
+.ugc-ops-node.is-recorded em {
+  color: var(--review-text-secondary);
+}
+
+.ugc-ops-node.is-possible,
+.ugc-ops-node.is-not-recorded {
+  color: var(--review-text-secondary);
+}
+
+/* ---- Contextual detail under the graph ----------------------------------- */
+
+.ugc-ops-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.ugc-ops-stage > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ugc-ops-stage strong {
+  color: var(--review-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ugc-ops-stage p {
+  color: var(--review-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ugc-ops-stage .ugc-ops-node-note {
+  color: var(--review-text-primary);
+}
+
+.ugc-ops-stage button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--review-border);
+  border-radius: 8px;
+  background: var(--review-surface);
+  color: var(--review-text-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ---- History and diagnostics --------------------------------------------- */
+
+.ugc-ops-events {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ugc-ops-events li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--review-divider);
+  font-size: 13px;
+}
+
+.ugc-ops-events time {
+  color: var(--review-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ugc-ops-diag {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+}
+
+.ugc-ops-diag h4 {
+  margin: 0 0 8px;
+  color: var(--review-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ugc-ops-diag dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.ugc-ops-diag dl > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.4fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ugc-ops-diag dt {
+  color: var(--review-text-muted);
+  font-size: 13px;
+}
+
+.ugc-ops-diag dd {
+  margin: 0;
+  color: var(--review-text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Motion --------------------------------------------------------------- */
+
+@keyframes ugc-ops-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ugc-ops-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--review-selection) 50%, transparent); }
+  100% { box-shadow: 0 0 0 8px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ugc-ops-spin,
+  .ugc-ops-phase.is-live .ugc-ops-pulse {
+    animation: none;
+  }
+
+  .ugc-ops-bar i {
+    transition: none;
+  }
+}
+
+/* ---- Responsive ----------------------------------------------------------- */
+
+/* Narrow inspector: the wide graph would not fit, so use the stacked timeline. */
+@container ugc-ops-inspector (max-width: 640px) {
+  .ugc-ops-graph {
+    width: var(--sgw);
+    height: var(--sgh);
+  }
+
+  .ugc-ops-links.is-wide {
+    display: none;
+  }
+
+  .ugc-ops-links.is-stacked {
+    display: block;
+  }
+
+  .ugc-ops-slot {
+    top: var(--sy);
+    left: var(--sx);
+    width: var(--sw);
+  }
+
+  .ugc-ops-diag {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ugc-ops-events li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .ugc-ops-diag dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+@media (max-width: 1280px) {
+  .ugc-ops-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ugc-ops-progress {
+    border-right: 0;
+    border-bottom: 1px solid var(--operations-divider);
+  }
+
+  .ugc-ops-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-radius: 0 0 11px 11px;
+  }
+
+  .ugc-ops-metrics button:last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 1024px) {
+  .ugc-ops-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ugc-ops-explorer {
+    min-height: 500px;
+    border-right: 0;
+    border-bottom: 1px solid var(--review-divider);
+    border-radius: 12px 12px 0 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .ugc-ops-status {
+    justify-content: flex-start;
+  }
+
+  .ugc-ops-progress {
+    padding: 16px;
+  }
+
+  .ugc-ops-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ugc-ops-metrics button {
+    padding: 14px 16px;
+  }
+
+  .ugc-ops-metrics button:last-child {
+    grid-column: span 2;
+  }
+
+  .ugc-ops-identity,
+  .ugc-ops-panel {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .ugc-ops-detail-tabs {
+    padding: 0 16px;
+    overflow-x: auto;
+  }
+
+  .ugc-ops-canvas {
+    padding: 16px 8px;
+  }
+}

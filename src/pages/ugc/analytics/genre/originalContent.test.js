@@ -49,9 +49,14 @@ describe('original content links', () => {
   })
 
   it('keeps a dark, stacked review layout in the stylesheet', () => {
-    const css = readFileSync(new URL('./genreStudio.css', import.meta.url), 'utf8')
-    assert.match(css, /\.ugc-shell\[data-theme="dark"\] \.ugc-genre-review-shell/)
-    assert.match(css, /@media \(max-width: 768px\)[\s\S]*\.ugc-genre-original/)
-    assert.match(css, /@media \(max-width: 1280px\)[\s\S]*\.ugc-genre-review\.classification-workspace/)
+    const base = readFileSync(new URL('./genreStudio.css', import.meta.url), 'utf8')
+    const review = readFileSync(new URL('./reviewWorkspace.css', import.meta.url), 'utf8')
+    const ops = readFileSync(new URL('./operationsConsole.css', import.meta.url), 'utf8')
+    assert.match(base, /\.ugc-shell\[data-theme="dark"\] \.ugc-genre-review-shell/)
+    assert.match(review, /grid-template-columns: 290px minmax\(0, 1fr\)/)
+    assert.match(review, /@media \(max-width: 768px\)[\s\S]*\.ugc-review-workspace\[data-view="queue"\]/)
+    assert.match(ops, /@container ugc-ops-inspector \(max-width: 640px\)/)
+    assert.match(ops, /grid-template-columns: clamp\(280px, 32%, 360px\) minmax\(0, 1fr\)/)
+    assert.doesNotMatch(review + ops, /transform:\s*scale\(/)
   })
 })
