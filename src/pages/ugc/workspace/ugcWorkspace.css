@@ -4947,6 +4947,8 @@ img.ugc-x-thumb { display: block; object-fit: cover; }
 .ugc-inf-monitor span { display: block; line-height: 1.35; }
 .ugc-inf-monitor strong { color: var(--ink); font-size: 13px; font-weight: 600; }
 .ugc-inf-monitor span { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.ugc-inf-hist { margin-top: 8px; }
+.ugc-inf-hist a { display: inline-block; margin-top: 4px; color: var(--accent, #1d4ed8); font-size: 12px; font-weight: 600; }
 
 .ugc-inf-icon-btn {
   display: inline-grid;

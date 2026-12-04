@@ -39,6 +39,23 @@ const TRACKING_LABELS = {
   disabled: 'Awaiting recurring authorization',
 };
 
+const HISTORICAL_LABELS = {
+  requested: 'Historical collection requested',
+  awaiting_verification: 'Historical collection waiting for verification',
+  awaiting_cost_approval: 'Historical collection waiting for approval',
+  authorized: 'Historical collection authorized',
+  queued: 'Historical collection queued',
+  collecting: 'Collecting historical posts',
+  ingesting: 'Storing historical posts',
+  completed: 'Historical collection complete',
+  partially_completed: 'Historical collection incomplete',
+  budget_exhausted: 'Historical collection stopped at its budget',
+  failed: 'Historical collection failed',
+  cancelled: 'Historical collection cancelled',
+};
+
+const HISTORICAL_RUNNING = new Set(['authorized', 'queued', 'collecting', 'ingesting']);
+
 function metricNumber(metric) {
   if (!metric || (metric.availability !== 'present' && metric.availability !== 'zero')) return null;
   return Number.isFinite(metric.value) ? metric.value : null;
@@ -90,6 +107,13 @@ function monitoringLine(row) {
     return 'Not scheduled';
   }
   return `Next eligible: ${shortWhen(row.nextEligibleSynchronization)}`;
+}
+
+function historicalProgressLine(job) {
+  const stored = formatNumber(Number.isInteger(job.stored) ? job.stored : 0);
+  const reported = Number.isInteger(job.reported) ? ` of ${formatNumber(job.reported)} reported` : '';
+  const detail = job.message ? `. ${job.message}` : '';
+  return `${stored} stored${reported}${detail}`;
 }
 
 function Portrait({ row }) {
@@ -332,6 +356,7 @@ export default function InfluencerManagement() {
       page: Number.isInteger(pageNumber) && pageNumber > 0 ? pageNumber : 1,
       limit: 10,
     };
+    let timer = 0;
     Promise.all([
       listUgcInfluencers(query),
       listUgcAnalyticsCreators({ page: 1, pageSize: '50' }),
@@ -350,8 +375,13 @@ export default function InfluencerManagement() {
         influencers: (response.data.influencers || []).map((row) => mergeAnalytics(row, creators)),
       });
       setLoadedKey(requestKey);
+      const running = (response.data.influencers || []).some((row) => HISTORICAL_RUNNING.has(row.historicalCollection?.status));
+      if (running) timer = window.setTimeout(() => { if (active) setRefreshKey((value) => value + 1); }, 10000);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [params, refreshKey, requestKey]);
 
   async function runAction(row, action) {
@@ -561,6 +591,13 @@ export default function InfluencerManagement() {
                         <div className="ugc-inf-monitor">
                           <strong>{COLLECTION_LABELS[row.latestCollectionStatus] || row.latestCollectionStatus || 'Not started'}</strong>
                           <span>{monitoringLine(row)}</span>
+                          {row.historicalCollection ? (
+                            <div className="ugc-inf-hist" data-historical-status={row.historicalCollection.status}>
+                              <strong>{HISTORICAL_LABELS[row.historicalCollection.status] || 'Historical collection'}</strong>
+                              <span>{historicalProgressLine(row.historicalCollection)}</span>
+                              <Link to={`/ugc/admin/creators/${row.creatorId}?section=collection`}>View collection progress</Link>
+                            </div>
+                          ) : null}
                         </div>
                       </td>
                       <td data-label="Actions">

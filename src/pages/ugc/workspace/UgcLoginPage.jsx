@@ -6,6 +6,7 @@ import { canAccessUgc } from '../../../utils/ugcAccess';
 import { sendOtp, verifyOtp } from '../../../utils/api';
 import { safeUgcNext } from './paths';
 import CrmAuthFrame, { CrmAuthAlert } from '../../crm-app/CrmAuthFrame';
+import UgcBarLoader from './UgcBarLoader';
 
 function normalizePhone10(raw) {
   const digits = String(raw ?? '').replace(/\D/g, '');
@@ -50,9 +51,12 @@ export default function UgcLoginPage() {
     setError('');
     setLoading(true);
     const result = await login(username, password);
+    if (result.success) {
+      navigate(next, { replace: true });
+      return;
+    }
     setLoading(false);
-    if (result.success) navigate(next, { replace: true });
-    else setError(result.message || 'Login failed');
+    setError(result.message || 'Login failed');
   }
 
   async function onSendOtp(event) {
@@ -90,9 +94,12 @@ export default function UgcLoginPage() {
       return;
     }
     const result = await loginWithPhone(p);
+    if (result.success) {
+      navigate(next, { replace: true });
+      return;
+    }
     setLoading(false);
-    if (result.success) navigate(next, { replace: true });
-    else setError(result.message || 'Admin login failed.');
+    setError(result.message || 'Admin login failed.');
   }
 
   function switchMode(nextMode) {
@@ -102,6 +109,7 @@ export default function UgcLoginPage() {
 
   return (
     <CrmAuthFrame title="Welcome back" lede="Sign in to continue to your UGC workspace." {...frameProps}>
+      {loading ? <UgcBarLoader label="Signing in" overlay /> : null}
       {mode === 'password' ? (
         <form onSubmit={onPassword} noValidate>
           {error ? <CrmAuthAlert>{error}</CrmAuthAlert> : null}
@@ -151,7 +159,6 @@ export default function UgcLoginPage() {
             <button type="button" className="gx-login-recover" onClick={() => switchMode('phone')}>Sign in with phone</button>
           </div>
           <button className="gx-login-submit" type="submit" disabled={loading} aria-busy={loading}>
-            {loading ? <span className="gx-login-spinner" aria-hidden="true" /> : null}
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
@@ -194,7 +201,6 @@ export default function UgcLoginPage() {
             <button type="button" className="gx-login-recover" onClick={() => switchMode('password')}>Use password instead</button>
           </div>
           <button className="gx-login-submit" type="submit" disabled={loading} aria-busy={loading}>
-            {loading ? <span className="gx-login-spinner" aria-hidden="true" /> : null}
             {phoneStep === 1 ? (loading ? 'Sending code…' : 'Send code') : (loading ? 'Signing in…' : 'Verify and sign in')}
           </button>
         </form>

@@ -38,6 +38,8 @@ import AssessmentForm5 from './pages/AssessmentForm5';
 import AssessmentFormCounsellorTest from './pages/AssessmentFormCounsellorTest';
 import AssessmentLayout from './components/Layout/AssessmentLayout';
 import AdminLayout from './components/Admin/AdminLayout';
+import UgcBarLoader from './pages/ugc/workspace/UgcBarLoader';
+
 const UgcLoginPage = lazy(() => import('./pages/ugc/workspace/UgcLoginPage'));
 const UgcWorkspaceLayout = lazy(() => import('./pages/ugc/workspace/UgcWorkspaceLayout'));
 const UgcLegacyRedirect = lazy(() => import('./pages/ugc/workspace/UgcLegacyRedirect'));
@@ -667,8 +669,8 @@ function App() {
             <Route path="intelligence" element={<CrmWorkspaceIntelligencePage />} />
           </Route>
           <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/ugc/admin/login" element={<Suspense fallback={null}><UgcLoginPage /></Suspense>} />
-          <Route path="/ugc/admin" element={<Suspense fallback={null}><UgcWorkspaceLayout /></Suspense>}>
+          <Route path="/ugc/admin/login" element={<Suspense fallback={<UgcBarLoader label="Loading UGC workspace" />}><UgcLoginPage /></Suspense>} />
+          <Route path="/ugc/admin" element={<Suspense fallback={<UgcBarLoader label="Loading UGC workspace" />}><UgcWorkspaceLayout /></Suspense>}>
             <Route index element={<Suspense fallback={null}><UgcOverviewPage /></Suspense>} />
             <Route path="influencers" element={<Suspense fallback={null}><UgcInfluencersPage /></Suspense>} />
             <Route path="creators" element={<Suspense fallback={null}><UgcCreatorsPage /></Suspense>} />

@@ -122,8 +122,35 @@ describe('influencer management', () => {
     expect(screen.getByText('Pending initial collection')).toBeInTheDocument()
     expect(screen.getByText(/earlier provider day/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText('Collecting historical posts')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Actions for sushma kaka' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'View analytics' }))
+    expect(await screen.findByRole('heading', { name: 'Creator analytics' })).toBeInTheDocument()
+  })
+
+  it('shows historical collection progress on the influencer row', async () => {
+    listUgcInfluencers.mockResolvedValue({
+      ...directory,
+      data: {
+        ...directory.data,
+        influencers: [{
+          ...directory.data.influencers[1],
+          displayName: 'GuideXpert',
+          username: 'guidexpert.co.in',
+          historicalCollection: {
+            status: 'collecting',
+            stored: 0,
+            reported: 34,
+            message: 'The provider batch is still running.',
+          },
+        }],
+      },
+    })
+    listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
+    renderPage()
+    expect(await screen.findByText('Collecting historical posts')).toBeInTheDocument()
+    expect(screen.getByText('0 stored of 34 reported. The provider batch is still running.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'View collection progress' }))
     expect(await screen.findByRole('heading', { name: 'Creator analytics' })).toBeInTheDocument()
   })
 

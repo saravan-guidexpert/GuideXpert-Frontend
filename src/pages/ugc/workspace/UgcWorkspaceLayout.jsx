@@ -29,6 +29,7 @@ import { formatTimestamp } from '../analytics/format';
 import { readCrmTheme, revealTheme, writeCrmTheme } from '../../crm-demo/crmTheme';
 import { safeUgcNext } from './paths';
 import { WorkspaceContext } from './ugcWorkspaceContext';
+import UgcBarLoader from './UgcBarLoader';
 import './ugcWorkspace.css';
 
 const COLLAPSE_KEY = 'ugc-workspace-sidebar';
@@ -293,7 +294,7 @@ export default function UgcWorkspaceLayout() {
     );
   }
   if (loading) {
-    return <StatusPanel title="UGC Analytics"><p role="status">Loading module status.</p></StatusPanel>;
+    return <UgcBarLoader label="Loading UGC workspace" />;
   }
   if (result?.status === 403) {
     return <StatusPanel title="UGC Analytics"><p>You do not have access to UGC Analytics.</p></StatusPanel>;
