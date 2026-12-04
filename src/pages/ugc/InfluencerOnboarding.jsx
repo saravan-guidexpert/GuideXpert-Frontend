@@ -185,16 +185,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   }, [status?.initialCollectionMode]);
 
   useEffect(() => {
-    const saved = sessionStorage.getItem(STORAGE_KEY);
-    if (!saved) return undefined;
-    let stop = false;
-    getUgcInfluencerStatus(saved).then((response) => {
-      if (stop || !response?.success) return;
-      setRegistration({ id: saved, creatorId: response.data.account?.creatorId });
-      setStatus(response.data);
-      setStep(2);
-    });
-    return () => { stop = true; };
+    sessionStorage.removeItem(STORAGE_KEY);
   }, []);
 
   useEffect(() => {
@@ -262,7 +253,6 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
       return;
     }
     setRegistration(response.data.account);
-    sessionStorage.setItem(STORAGE_KEY, response.data.account.id);
     await refreshStatus(response.data.account.id);
     setStep(2);
   }

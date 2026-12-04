@@ -67,6 +67,15 @@ describe('influencer onboarding wizard', () => {
     getUgcInfluencerStatus.mockResolvedValue(pendingStatus)
   })
 
+  it('starts a new influencer at account details when a previous registration is still stored', () => {
+    sessionStorage.setItem('ugc-onboarding-account', 'previous-account')
+    renderWizard()
+    expect(screen.getByRole('heading', { name: 'Account information' })).toBeInTheDocument()
+    expect(screen.queryByText('Verification complete')).not.toBeInTheDocument()
+    expect(getUgcInfluencerStatus).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('ugc-onboarding-account')).toBeNull()
+  })
+
   it('rejects an arbitrary URL before registration', () => {
     renderWizard()
     fireEvent.change(screen.getByLabelText(/Instagram username/), { target: { value: 'https://example.com/creator' } })
