@@ -40,6 +40,7 @@ const navItems = [
   { to: '/admin/demo-meet-schedule', label: 'Demo meet schedule', icon: FiClock, sectionKey: 'slots', sidebarPlacement: 'counsellors' },
   { to: '/admin/training-form-responses', label: 'Training Form', icon: FiClipboard, sectionKey: 'training-form-responses', sidebarPlacement: 'counsellors' },
   { to: '/admin/college-dost', label: 'CollegeDost', icon: FiClipboard, sectionKey: 'college-dost', sidebarPlacement: 'counsellors' },
+  { to: '/admin/fdp-teacher-attendance', label: 'FDP Teacher Attendance', icon: FiUsers, sectionKey: 'fdp-teacher-attendance', sidebarPlacement: 'counsellors' },
   { to: '/admin/training-feedback', label: 'Onboarded counsellors 25-26', icon: FiMessageSquare, sectionKey: 'training-feedback', sidebarPlacement: 'counsellors' },
   { to: '/admin/certified-counsellors-26-27', label: 'Certified counsellors 26-27', icon: FiMessageSquare, sectionKey: 'training-feedback', sidebarPlacement: 'counsellors' },
   { to: '/admin/counsellor-occupations', label: 'Counsellors occupations', icon: FiBriefcase, sectionKey: 'counsellor-occupations', sidebarPlacement: 'counsellors' },

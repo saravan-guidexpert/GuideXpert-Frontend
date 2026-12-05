@@ -688,6 +688,17 @@ export const submitCollegeDostForm = async (
 };
 
 /**
+ * FDP teacher attendance form (public, no OTP).
+ * @param {{ name: string, mobileNumber: string, teachingSubject: string, schoolOrCollege: string, city: string }} payload
+ */
+export const submitFdpTeacherAttendance = async (payload) => {
+  return apiRequest('/fdp-teacher-attendance/submit', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+};
+
+/**
  * NAT campaign form: after OTP, submit name, mobile, and college preferences.
  * @param {string} name
  * @param {string} mobileNumber - 10 digits
