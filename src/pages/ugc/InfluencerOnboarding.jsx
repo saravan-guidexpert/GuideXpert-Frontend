@@ -19,7 +19,7 @@ const STEPS = [
   ['Review', 'Check details before registration'],
   ['Verification', 'Stored provider identity'],
   ['Collection', 'Initial public collection'],
-  ['Schedule', 'Preference, not authorization'],
+  ['Automation', 'Automatic collection'],
   ['Finish', 'What is actually complete'],
 ];
 
@@ -28,23 +28,14 @@ const STAGE_TITLES = [
   'Review registration',
   'Identity verification',
   'Initial collection',
-  'Monitoring preference',
+  'Automatic collection',
   'Onboarding summary',
 ];
 
 const COLLECTION_OPTIONS = [
-  ['latest_five', 'Fetch latest 5 posts', 'The default. One small public collection of the five newest posts, after authorization.'],
-  ['historical', 'Fetch all historical posts', 'Collects the account’s full public post history in bounded batches. It needs a verified profile, an estimate and your explicit confirmation of a maximum amount.'],
+  ['latest_five', 'Fetch latest 5 posts', 'The default. One public collection of the five newest posts.'],
+  ['historical', 'Fetch all historical posts', 'Collects the account’s full public post history in batches with checkpoints. It needs a verified profile. You confirm the scope and choose whether the posts are classified.'],
   ['register_only', 'Register account only', 'Keeps the account registered and verified without collecting any content now.'],
-];
-
-const CADENCES = [
-  ['twice_daily_ist', 'Twice daily, 6:00 AM and 4:00 PM IST'],
-  ['once_daily', 'Once daily'],
-  ['every_48h', 'Every 48 hours'],
-  ['every_72h', 'Every 72 hours'],
-  ['weekly', 'Weekly'],
-  ['manual_only', 'Manual only'],
 ];
 
 function normalizeIdentity(value) {
@@ -71,15 +62,6 @@ function normalizeIdentity(value) {
   } catch {
     return null;
   }
-}
-
-function monthlyEstimate(cadence) {
-  const collections = { twice_daily_ist: 60, once_daily: 30, every_48h: 15, every_72h: 10, weekly: 4, manual_only: 0 }[cadence] || 0;
-  return { collections, usage: (collections * 0.003233).toFixed(4) };
-}
-
-function cadenceLabel(value) {
-  return CADENCES.find(([id]) => id === value)?.[1] || value;
 }
 
 function whenStamp(value) {
@@ -140,7 +122,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   const [tags, setTags] = useState('');
   const [priority, setPriority] = useState('normal');
   const [notes, setNotes] = useState('');
-  const [cadence, setCadence] = useState('twice_daily_ist');
+  const [autoSync, setAutoSync] = useState(true);
   const [error, setError] = useState('');
   const [registration, setRegistration] = useState(null);
   const [status, setStatus] = useState(null);
@@ -151,7 +133,6 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const parsed = normalizeIdentity(identity);
-  const estimate = monthlyEstimate(cadence);
 
   function requestClose() {
     const dirty = !registration && Boolean(
@@ -161,7 +142,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
       || notes.trim()
       || priority !== 'normal'
       || platform !== 'instagram'
-      || cadence !== 'twice_daily_ist'
+      || autoSync !== true
       || step > 0,
     );
     if (dirty && !window.confirm('Close onboarding? Unsaved account details will be discarded.')) return;
@@ -282,7 +263,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
 
   async function saveSchedule(event) {
     event.preventDefault();
-    const response = await guard(() => configureUgcInfluencerSchedule(registration.id, { cadence, enabled: false }));
+    const response = await guard(() => configureUgcInfluencerSchedule(registration.id, { cadence: autoSync ? 'twice_daily_ist' : 'manual_only', enabled: autoSync }));
     if (!response) return;
     await refreshStatus(registration.id);
     if (!response.success) {
@@ -316,6 +297,8 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   function chooseCollectionMode(mode) {
     setError('');
     setCollectionMode(mode);
+    // Registering only means nothing is collected now, so automatic collection starts switched off.
+    setAutoSync(mode !== 'register_only');
     if (mode !== 'register_only') setSavedMode(null);
   }
 
@@ -327,7 +310,6 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
     if (index === 3 && !collectionDone) return 'pending';
     return 'done';
   }
-  const recurring = status?.recurringAuthorization?.status === 'active';
   const operation = status?.operation?.status || 'not_started';
   const running = ['submitting', 'submitted', 'running', 'verifying'].includes(operation);
 
@@ -370,7 +352,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                 );
               })}
             </ol>
-            <p className="ugc-inf-step-foot" id="ugc-onboard-note">Registration, verification, collection, and recurring authorization stay separate. Moving to the next stage does not complete a provider operation.</p>
+            <p className="ugc-inf-step-foot" id="ugc-onboard-note">Registration, verification, collection and automatic collection are separate steps. Moving to the next stage does not complete a provider operation.</p>
           </aside>
 
           <div className="ugc-inf-stage">
@@ -402,12 +384,10 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                     </label>
                   </div>
                   <label className="ugc-field-block"><span>Tags</span><input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="launch, beauty" /></label>
-                  <label className="ugc-field-block"><span>Preferred synchronization frequency</span>
-                    <select aria-label="Preferred synchronization frequency" value={cadence} onChange={(event) => setCadence(event.target.value)}>
-                      {CADENCES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
+                  <label className="ugc-hist-check">
+                    <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} />
+                    <span>Collect the latest five posts automatically at 6:00 AM and 4:00 PM IST once the account is verified.</span>
                   </label>
-                  <p className="ugc-inf-hint">The default is 6:00 AM and 4:00 PM IST. Selecting a frequency does not authorize recurring collection.</p>
                   <details className="ugc-inf-notes">
                     <summary>Internal notes</summary>
                     <label className="ugc-field-block"><span>Internal notes</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
@@ -440,17 +420,17 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                     </dl>
                   </section>
                   <section className="ugc-inf-review">
-                    <h3>Monitoring preference</h3>
+                    <h3>Automatic collection</h3>
                     <dl>
-                      <div><dt>Preferred frequency</dt><dd>{cadenceLabel(cadence)}</dd></div>
+                      <div><dt>Latest five posts</dt><dd>{autoSync ? 'On, at 6:00 AM and 4:00 PM IST after verification.' : 'Off. You can turn it on later.'}</dd></div>
                     </dl>
                   </section>
                   <section className="ugc-inf-review">
-                    <h3>Authorization</h3>
+                    <h3>What happens next</h3>
                     <dl>
                       <div><dt>Verification</dt><dd>Pending. A valid username is not a verified identity.</dd></div>
-                      <div><dt>Collection scope</dt><dd>Public profile and the latest five content items by default, after authorization. Collecting all historical posts, or registering only, is chosen after verification.</dd></div>
-                      <div><dt>Recurring collection</dt><dd>Selecting a frequency does not authorize recurring collection.</dd></div>
+                      <div><dt>Collection scope</dt><dd>The five latest posts by default. Collecting all historical posts, or registering only, is chosen after verification.</dd></div>
+                      <div><dt>Genre classification</dt><dd>New posts are classified automatically. Historical posts are classified only if you choose it.</dd></div>
                     </dl>
                   </section>
                   <p className="ugc-inf-hint">Reviewing these details does not register the account.</p>
@@ -466,8 +446,6 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                   <dl className="ugc-inf-facts">
                     <div><dt>Registration</dt><dd>{status?.account?.onboardingStage || 'pending verification'}</dd></div>
                     <div><dt>Permission</dt><dd>verify_accounts is required. The current grant is not changed here.</dd></div>
-                    <div><dt>Estimated profile usage</dt><dd>$0.001193 observed. The reservation cap remains $0.10.</dd></div>
-                    <div><dt>Authorization</dt><dd>{status?.verificationAuthorization?.persisted ? status.verificationAuthorization.status : 'Not issued. This form does not submit a profile run.'}</dd></div>
                     <div><dt>Operation</dt><dd>{operation}</dd></div>
                     <div><dt>Verified identity</dt><dd>{verified ? `@${status.identity.username} · ${status.identity.platformAccountId}` : 'Not verified.'}</dd></div>
                   </dl>
@@ -480,7 +458,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                   <div className={`ugc-inf-statusblock${collectionDone ? ' is-ok' : ' is-wait'}`}>
                     <strong>{collectionDone ? (collectionMode === 'latest_five' ? 'Collection completed' : 'Collection choice saved') : (admission?.eligible === false && collectionMode === 'latest_five' ? 'Collection queued' : 'Collection unavailable')}</strong>
                     <p>{collectionDone
-                      ? (collectionMode === 'latest_five' ? 'The baseline observation is stored.' : (collectionMode === 'register_only' ? 'The account stays registered without collecting content.' : 'The historical collection is authorized and runs in bounded batches.'))
+                      ? (collectionMode === 'latest_five' ? 'The baseline observation is stored.' : (collectionMode === 'register_only' ? 'The account stays registered without collecting content.' : 'The historical collection is confirmed and runs in batches.'))
                       : 'Initial collection is not complete. Eligibility alone is not a stored baseline.'}</p>
                   </div>
                   <fieldset className="ugc-hist-options" disabled={saving || !verified}>
@@ -495,7 +473,6 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                   {collectionMode === 'latest_five' ? (
                     <>
                       <dl className="ugc-inf-facts">
-                        <div><dt>Collection authorization</dt><dd>{status?.collectionAuthorization?.persisted ? status.collectionAuthorization.status : 'Not issued.'}</dd></div>
                         <div><dt>Operation</dt><dd>{operation}</dd></div>
                         <div><dt>Status</dt><dd>{collected ? 'Baseline stored' : 'Not collected.'}</dd></div>
                         <div><dt>Baseline</dt><dd>{collected ? 'Available' : 'No observation is shown as growth.'}</dd></div>
@@ -520,36 +497,31 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
 
               {step === 4 ? (
                 <form id="ugc-onboard-schedule" className="ugc-inf-form" onSubmit={saveSchedule}>
-                  <p className="ugc-inf-callout">Selecting a frequency does not authorize recurring collection.</p>
-                  <label className="ugc-field-block"><span>Preferred frequency</span>
-                    <select aria-label="Preferred synchronization frequency" value={cadence} onChange={(event) => setCadence(event.target.value)}>
-                      {CADENCES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                    </select>
+                  <label className="ugc-hist-check">
+                    <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} aria-label="Collect automatically" />
+                    <span><strong>Collect automatically</strong> at 6:00 AM and 4:00 PM IST. The five latest posts are read and their metrics are updated.</span>
                   </label>
                   <dl className="ugc-inf-facts">
-                    <div><dt>Preferred schedule</dt><dd>{cadenceLabel(cadence)}</dd></div>
-                    <div><dt>Estimated monthly collections</dt><dd>{estimate.collections}</dd></div>
-                    <div><dt>Estimated monthly usage</dt><dd>${estimate.usage}, from the observed five-item figure. This is not an authorization and not the cost of a complete historical collection.</dd></div>
-                    <div><dt>Recurring authorization</dt><dd>{recurring ? 'Active' : 'Missing. Saving this preference does not authorize recurring collection.'}</dd></div>
-                    <div><dt>Authorized recurring schedule</dt><dd>{recurring ? 'The stored authorization remains in force.' : 'None. This selector does not create one.'}</dd></div>
-                    <div><dt>Next collection</dt><dd>{admission?.nextEligibleAt ? whenStamp(admission.nextEligibleAt) : 'Not scheduled from this form.'}</dd></div>
+                    <div><dt>Schedule</dt><dd>{autoSync ? '6:00 AM and 4:00 PM IST, every day.' : 'Off. Collect manually from the influencer page.'}</dd></div>
+                    <div><dt>Next collection</dt><dd>{autoSync ? (admission?.nextEligibleAt ? whenStamp(admission.nextEligibleAt) : 'The next 6:00 AM or 4:00 PM IST window.') : 'Not scheduled.'}</dd></div>
+                    <div><dt>Genre classification</dt><dd>New posts are queued for classification automatically.</dd></div>
                   </dl>
+                  <p className="ugc-inf-hint">Pause or stop all automation at any time from Automation settings.</p>
                 </form>
               ) : null}
 
               {step === 5 ? (
                 <div className="ugc-inf-stage-stack">
-                  <p>{verified && collectionDone ? 'The influencer is verified and the collection choice is recorded. Recurring collection is still unauthorized unless an authorization is already active.' : 'The influencer remains pending verification and collection.'}</p>
+                  <p>{verified && collectionDone ? 'The influencer is verified and the collection choice is recorded.' : 'The influencer remains pending verification and collection.'}</p>
                   <ul className="ugc-inf-outcomes">
                     <li className={registration ? 'is-done' : 'is-pending'}>Account registration {registration ? 'completed' : 'was not stored'}.</li>
                     <li className={verified ? 'is-done' : 'is-pending'}>Identity verification {verified ? 'completed' : 'is pending'}.</li>
                     <li className={collectionDone ? 'is-done' : 'is-pending'}>{collectionMode === 'register_only'
                       ? `Account registered without collecting content${registerOnlyDone ? ', as chosen' : ''}.`
                       : (collectionMode === 'historical'
-                        ? `Historical collection ${historicalDone ? 'is authorized. Progress is shown on the influencer page.' : 'is not authorized'}.`
+                        ? `Historical collection ${historicalDone ? 'is confirmed. Progress is shown on the influencer page.' : 'has not been confirmed'}.`
                         : `Initial collection ${collected ? 'completed' : 'is not stored'}.`)}</li>
-                    <li className="is-done">Schedule preference was submitted. Recurring collection stays unauthorized unless its own authorization is active.</li>
-                    <li className={recurring ? 'is-done' : 'is-pending'}>Recurring authorization {recurring ? 'is active' : 'is not granted'}.</li>
+                    <li className="is-done">Automatic collection was saved {autoSync ? 'on (6:00 AM and 4:00 PM IST)' : 'off'}.</li>
                   </ul>
                   {(status?.blockers || []).map((reason) => <p key={reason} className="ugc-inf-hint">{reason}</p>)}
                 </div>

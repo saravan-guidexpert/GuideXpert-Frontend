@@ -33,7 +33,7 @@ const METRICS = [
   ['classified', 'Classified', 'success'],
   ['processing', 'Processing', 'active'],
   ['queued', 'Queued', 'neutral'],
-  ['waiting', 'Waiting for cap', 'warning'],
+  ['waiting', 'Queued again', 'warning'],
   ['review', 'Needs review', 'warning'],
   ['failed', 'Failed', 'failure'],
   ['unclassified', 'Unclassified', 'neutral'],
@@ -263,7 +263,7 @@ function GraphLinks({ layout, className, state, outcomeTones }) {
 function nodeNote(key, state) {
   if (key === 'queued') return state === 'queued' ? 'This attempt is stored as queued.' : 'Queue admission time was not recorded for this attempt.';
   if (key === 'classification') return state === 'processing' ? 'This attempt is stored as processing.' : 'Model execution timing was not recorded for this attempt.';
-  if (key === 'waiting') return state === 'budget_blocked' ? 'A spend cap restriction is recorded for this attempt.' : 'A possible branch: admission can wait for a spend cap. It is not recorded for this attempt.';
+  if (key === 'waiting') return state === 'budget_blocked' ? 'This attempt was held by an earlier restriction and is queued to run automatically.' : 'A possible branch for attempts held by an earlier restriction. It is not recorded for this attempt.';
   const branch = RESULT_BRANCHES.find((entry) => entry.key === key);
   if (!branch) return '';
   return branchKey({ state }) === key ? `Stored outcome: ${branch.label}.` : 'A possible outcome. This attempt has not recorded it.';
@@ -272,7 +272,7 @@ function nodeNote(key, state) {
 function contextLine(state) {
   if (state === 'queued') return { title: 'Current state: Waiting in queue', note: 'No active model execution.' };
   if (state === 'processing') return { title: 'Current state: Classifying', note: 'The stored status shows a model execution in progress.' };
-  if (state === 'budget_blocked') return { title: 'Current state: Waiting for cap', note: 'Not classified yet. This is a recorded restriction, not an outcome.' };
+  if (state === 'budget_blocked') return { title: 'Current state: Queued', note: 'Not classified yet. The attempt runs automatically and is not an outcome.' };
   return { title: `Recorded outcome: ${executionLabel(state)}`, note: '' };
 }
 
@@ -514,7 +514,7 @@ export default function ClassificationMonitor({ items = [], monitor, sample, onR
                       <GraphLinks layout={STACKED} className="is-stacked" state={state} outcomeTones={outcomeTones} />
                       <ol className="ugc-ops-nodes" aria-label="Processing stage graph">
                         <WorkflowNode slot="queued" tone={mainTone('queued', state)} picked={stageKey === 'queued'} label="Queued" onSelect={() => setStageKey('queued')} />
-                        <WorkflowNode slot="waiting" tone={state === 'budget_blocked' ? 'blocked' : 'possible'} picked={stageKey === 'waiting'} label="Waiting for cap" onSelect={() => setStageKey('waiting')} />
+                        <WorkflowNode slot="waiting" tone={state === 'budget_blocked' ? 'blocked' : 'possible'} picked={stageKey === 'waiting'} label="Queued again" onSelect={() => setStageKey('waiting')} />
                         <WorkflowNode slot="classification" tone={mainTone('classification', state)} picked={stageKey === 'classification'} label="Classification" onSelect={() => setStageKey('classification')} />
                         {RESULT_BRANCHES.map((branch) => (
                           <WorkflowNode
@@ -601,7 +601,7 @@ export default function ClassificationMonitor({ items = [], monitor, sample, onR
                   </div>
                   {report?.insufficientEvidence ? <p className="ugc-ops-note">Insufficient evidence is a stored classification outcome. It is not an execution failure.</p> : null}
                   {report?.queued ? <p className="ugc-ops-note">This attempt is queued. It is not an active execution.</p> : null}
-                  {state === 'budget_blocked' ? <p className="ugc-ops-note">Waiting for cap is a recorded restriction. It is not a stored classification outcome.</p> : null}
+                  {state === 'budget_blocked' ? <p className="ugc-ops-note">This attempt is queued and runs automatically. Queued is not a stored classification outcome.</p> : null}
                   {priorFailure && !report?.failed ? (
                     <p className="ugc-ops-note">An earlier snapshot recorded a failure. The current stored outcome is {executionLabel(state)}.</p>
                   ) : null}

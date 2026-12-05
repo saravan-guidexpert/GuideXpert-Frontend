@@ -55,6 +55,7 @@ const UgcPendingPages = lazy(() => import('./pages/ugc/workspace/PendingPages'))
 const UgcGenreWorkspace = lazy(() => import('./pages/ugc/analytics/GenreWorkspace'));
 const UgcComparisonPage = lazy(() => import('./pages/ugc/analytics/ComparisonPage'));
 const UgcOperationsPages = lazy(() => import('./pages/ugc/workspace/OperationsPages'));
+const UgcAutomationSettingsPage = lazy(() => import('./pages/ugc/workspace/AutomationSettingsPage'));
 const UgcDeletionPage = lazy(() => import('./pages/ugc/workspace/DeletionPage'));
 const UgcReportsPage = lazy(() => import('./pages/ugc/workspace/ReportsPage'));
 import Overview from './pages/admin/Overview';
@@ -684,6 +685,7 @@ function App() {
             <Route path="genres/review" element={<Suspense fallback={null}><UgcGenreWorkspace /></Suspense>} />
             <Route path="comparisons" element={<Suspense fallback={null}><UgcComparisonPage /></Suspense>} />
             <Route path="sync" element={<Suspense fallback={null}><UgcOperationsPages /></Suspense>} />
+            <Route path="automation" element={<Suspense fallback={null}><UgcAutomationSettingsPage /></Suspense>} />
             <Route path="deletion" element={<Suspense fallback={null}><UgcDeletionPage /></Suspense>} />
             <Route path="reports" element={<Suspense fallback={null}><UgcReportsPage /></Suspense>} />
             <Route path="settings" element={<Suspense fallback={null}><UgcOperationsPages /></Suspense>} />

@@ -15,25 +15,27 @@ const RESUMABLE = ['partially_completed', 'budget_exhausted', 'failed', 'cancell
 const HISTORICAL_STATUS_LABELS = {
   requested: 'Requested',
   awaiting_verification: 'Awaiting verification',
-  awaiting_cost_approval: 'Awaiting cost approval',
-  authorized: 'Authorized',
+  awaiting_cost_approval: 'Awaiting confirmation',
+  authorized: 'Confirmed',
   queued: 'Queued',
   collecting: 'Collecting',
   ingesting: 'Ingesting',
   partially_completed: 'Partially completed',
   completed: 'Completed',
-  budget_exhausted: 'Budget exhausted',
+  budget_exhausted: 'Stopped (earlier limit)',
   failed: 'Failed',
   cancelled: 'Cancelled',
 };
 
 const STOP_REASONS = {
   feed_exhausted: 'The provider reported the end of the feed.',
-  budget_exhausted: 'The authorized amount was reached.',
-  free_credit_exhausted: 'Free credit no longer covers another batch plus the safety buffer.',
+  // Collections stopped by a spending limit that no longer exists. Preparing a new collection continues from the checkpoint.
+  budget_exhausted: 'This collection stopped at a spending limit that no longer applies. Prepare it again to continue from the checkpoint.',
+  free_credit_exhausted: 'This collection stopped at a credit limit that no longer applies. Prepare it again to continue from the checkpoint.',
   cancelled_by_operator: 'Stopped by an operator. Everything stored was kept.',
-  ambiguous_submission: 'A request was sent but its result is unknown. It was not resubmitted, so its maximum charge stays counted until it is reconciled.',
-  charge_unverified: 'The provider did not report a charge for the last batch, so the collection stopped to protect the budget.',
+  choice_changed: 'The request was closed when another collection option was chosen. Nothing was sent to the provider.',
+  ambiguous_submission: 'A request was sent but its result is unknown. It was not resubmitted. Its charge is shown as unresolved until it is reconciled.',
+  charge_unverified: 'The provider did not report a charge for the last batch. The charge is shown as unresolved.',
   checkpoint_stalled: 'The next position could not advance, so the collection stopped instead of repeating itself.',
   checkpoint_unavailable: 'The last batch had no usable publish dates, so there is no safe place to continue from.',
   batch_limit_reached: 'The batch limit for one collection was reached.',
@@ -145,9 +147,6 @@ function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
   const finished = TERMINAL.includes(collection.status);
   const background = backgroundLine(collection);
   const percent = coveragePercent(collection);
-  const authorized = Number(collection.authorization?.maxAuthorizedUsd);
-  const used = Number(spend.currentUsd || 0) + Number(spend.unresolvedUsd || 0) + Number(spend.reservedUsd || 0);
-  const budgetPercent = Number.isFinite(authorized) && authorized > 0 ? Math.min(100, Math.round((used / authorized) * 1000) / 10) : null;
   const events = (collection.stageHistory || []).slice(-5).reverse();
   const classification = monitor && monitor.available ? monitor : null;
   const providerNote = live && collection.inFlight && collection.error?.message && collection.error.message !== background
@@ -197,10 +196,8 @@ function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
           <p className="ugc-mon-kicker">Classification intelligence</p>
           {classification ? (
             <>
-              <h4>{classification.authorizationStatus === 'authorized' ? 'Classification authorized' : 'Classification approval required'}</h4>
-              <p>{classification.authorizationStatus === 'authorized'
-                ? 'Counts are distinct stored posts. Processing finished is not the same as successfully classified.'
-                : 'Historical content can be stored while classification stays unauthorized. Nothing here starts a classification.'}</p>
+              <h4>{collection.classifyAfterCollection ? 'Collected posts are classified automatically' : 'Collected posts are not classified automatically'}</h4>
+              <p>Counts are distinct stored posts. Processing finished is not the same as successfully classified.</p>
               <ul className="ugc-hist-counts" aria-label="Classification counts">
                 <li><span>Eligible</span><strong>{count(classification.eligible)}</strong></li>
                 <li><span>Classified</span><strong>{count(classification.classified)}</strong></li>
@@ -213,9 +210,9 @@ function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
                 <Fact label="Insufficient evidence">{count(classification.insufficientEvidence)}</Fact>
                 <Fact label="Failed">{count(classification.failed)}</Fact>
               </dl>
-              {classification.percent == null ? <p>No classification progress percentage. Authorization is separate from collection.</p> : <p>{classification.percent}% of stored posts have a terminal classification outcome.</p>}
+              {classification.percent == null ? <p>No classification progress percentage yet.</p> : <p>{classification.percent}% of stored posts have a terminal classification outcome.</p>}
             </>
-          ) : <p>Classification counts are not in this response. Stored posts are not treated as failed classifications.</p>}
+          ) : <p>{collection.classification?.message || 'Classification counts are not in this response. Stored posts are not treated as failed classifications.'}</p>}
         </section>
       </div>
       <div className="ugc-mon-grid">
@@ -233,19 +230,15 @@ function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
             </ol>
           ) : <p>No execution events are stored beyond the latest checkpoint.</p>}
         </section>
-        <section className="ugc-mon-panel" aria-label="Execution budget">
-          <h4>Execution budget</h4>
-          <p className="ugc-mon-ratio"><strong>{usd(spend.currentUsd)}</strong><span> settled</span></p>
-          <div className="ugc-mon-bar" role="img" aria-label={budgetPercent == null ? 'Authorized budget unavailable' : `${budgetPercent}% of the authorized collection budget is accounted`}>
-            <i style={{ width: budgetPercent == null ? '0%' : `${budgetPercent}%` }} />
-          </div>
+        <section className="ugc-mon-panel" aria-label="Provider cost">
+          <h4>Provider cost</h4>
+          <p className="ugc-mon-ratio"><strong>{usd(spend.currentUsd)}</strong><span> reported so far</span></p>
           <dl className="ugc-inf-facts">
-            <Fact label="Current spend">{usd(spend.currentUsd)}{spend.unresolvedUsd > 0 ? ` plus ${usd(spend.unresolvedUsd)} unresolved` : ''}</Fact>
-            <Fact label="Reserved">{usd(spend.reservedUsd)}</Fact>
-            <Fact label="Remaining authorized budget">{usd(spend.remainingAuthorizedUsd)}{collection.authorization ? ` of ${usd(collection.authorization.maxAuthorizedUsd)}` : ''}</Fact>
+            <Fact label="Reported charges">{usd(spend.currentUsd)}</Fact>
+            <Fact label="Unresolved">{spend.unresolvedUsd > 0 ? usd(spend.unresolvedUsd) : 'None'}</Fact>
             <Fact label="Last checkpoint">{checkpoint?.savedAt ? `${stamp(checkpoint.savedAt)}${checkpoint.oldestPublishedAt ? `, posts back to ${day(checkpoint.oldestPublishedAt)}` : ''}` : 'No batch stored yet'}</Fact>
           </dl>
-          <p className="ugc-inf-hint">{spend.basis} This is the authorized collection budget, not the provider account balance.</p>
+          <p className="ugc-inf-hint">{spend.basis || 'Informational. Provider-reported charges for finished batches.'} Cost never limits or stops a collection.</p>
         </section>
       </div>
       <ProcessingDetails accountId={collection.accountId} />
@@ -261,17 +254,16 @@ function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
 
 /**
  * Optional full historical collection. Opening this panel or choosing the option only reads stored state.
- * Nothing reaches the provider until an operator confirms a server-validated amount, and the dispatcher then
- * collects in small bounded batches.
+ * Nothing reaches the provider until an operator confirms the scope, and the dispatcher then collects in small
+ * batches with checkpoints. There is no amount to enter: cost is shown for information and never limits a collection.
  */
 export default function HistoricalCollection({ accountId, variant = 'detail', onStateChange }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [checkedAt, setCheckedAt] = useState(null);
-  const [edited, setEdited] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [partial, setPartial] = useState(false);
+  const [classify, setClassify] = useState(false);
   const busyRef = useRef(false);
   const stateRef = useRef(onStateChange);
   useEffect(() => {
@@ -307,13 +299,11 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
     error: Boolean(error),
     label: error && data ? 'Reconnecting' : error ? 'Status unavailable' : live ? 'Live monitoring' : `Last updated ${stamp(checkedAt || collection?.updatedAt)}`,
   };
-  const recommended = collection?.estimate?.recommendedAuthorizationUsd;
 
   useEffect(() => {
     if (status !== 'awaiting_cost_approval') {
-      setEdited(null);
       setConfirmed(false);
-      setPartial(false);
+      setClassify(false);
     }
   }, [status, collection?.id]);
 
@@ -366,21 +356,14 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
   }
 
   const estimate = collection?.estimate || null;
-  const credit = collection?.credit || null;
-  const amount = edited ?? (typeof recommended === 'number' ? String(recommended) : '');
-  const parsedAmount = Number(amount);
-  const amountValid = Number.isFinite(parsedAmount) && parsedAmount >= (estimate?.minAuthorizationUsd ?? 0.01) && parsedAmount <= (estimate?.maxAuthorizationUsd ?? 2);
-  const belowEstimate = amountValid && estimate && parsedAmount + 1e-9 < estimate.estimatedUsd;
-  const canApprove = Boolean(estimate) && amountValid && confirmed && (!belowEstimate || partial) && !busy;
+  const canApprove = Boolean(estimate) && confirmed && !busy;
   const idle = !collection || TERMINAL.includes(status);
 
   function approve() {
     return act(() => approveUgcHistoricalCollection(accountId, {
       confirmed: true,
-      maxAuthorizedUsd: parsedAmount,
-      estimateFingerprint: estimate.fingerprint,
-      acceptPartial: partial,
-    }), 'The collection was not authorized.');
+      classifyAfterCollection: classify,
+    }), 'The collection was not started.');
   }
 
   function cancel() {
@@ -398,59 +381,49 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
           {variant === 'wizard' || !collection ? (
             <ul className="ugc-hist-notes">
               <li>This collects every public post the provider returns for the account, not only the latest five.</li>
-              <li>It runs in small batches, only after you confirm a maximum amount of free provider credit.</li>
-              <li>Posts are stored first, then queued for video genre classification. The genre screen shows the status as each video is classified under the spend cap.</li>
-              <li>Opening this panel sends nothing to the provider. Preparing an estimate does not either.</li>
+              <li>It runs in small batches with checkpoints, so it can be cancelled and resumed without repeating posts.</li>
+              <li>You choose whether the collected posts are classified automatically. Classification never blocks collection.</li>
+              <li>Opening this panel sends nothing to the provider. Preparing the collection does not either.</li>
             </ul>
           ) : null}
-          {!data.verified ? <p className="ugc-inf-hint">Verify the profile first. The estimate needs the provider-reported post count.</p> : null}
+          {!data.verified ? <p className="ugc-inf-hint">Verify the profile first. The scope needs the provider-reported post count.</p> : null}
           {collection && TERMINAL.includes(status) ? <Monitor collection={collection} monitor={data.classificationMonitor} freshness={freshness} onRefresh={load} refreshing={busy} /> : null}
           <div className="ugc-hist-actions">
-            <button type="button" className="ugc-btn is-primary" onClick={() => act(() => prepareUgcHistoricalCollection(accountId), 'The estimate could not be prepared.')} disabled={busy || !data.verified}>
-              {busy ? 'Preparing…' : (collection && RESUMABLE.includes(status) && !collection.exhausted ? 'Prepare estimate to resume' : 'Prepare estimate')}
+            <button type="button" className="ugc-btn is-primary" onClick={() => act(() => prepareUgcHistoricalCollection(accountId), 'The collection could not be prepared.')} disabled={busy || !data.verified}>
+              {busy ? 'Preparing…' : (collection && RESUMABLE.includes(status) && !collection.exhausted ? 'Prepare collection to resume' : 'Prepare collection')}
             </button>
           </div>
         </>
       ) : null}
 
       {status === 'awaiting_verification' ? (
-        <p className="ugc-inf-callout" role="status">The profile has not been verified yet. The estimate appears once the provider-reported post count is stored.</p>
+        <p className="ugc-inf-callout" role="status">The profile has not been verified yet. The scope appears once the provider-reported post count is stored.</p>
       ) : null}
 
       {status === 'awaiting_cost_approval' && estimate ? (
         <div className="ugc-hist-approval">
           <dl className="ugc-inf-facts">
             <Fact label="Provider-reported total posts">{count(collection.providerReportedPosts)}</Fact>
-            <Fact label="Estimated collection scope">{count(estimate.scopeItems)} posts in up to {count(estimate.batches)} batches of {count(estimate.batchItems)}{estimate.alreadyCollected ? `, after ${count(estimate.alreadyCollected)} already collected` : ''}{estimate.scopeCappedByCeiling ? `. Limited to the newest ${count(estimate.maxPostsCeiling)} posts.` : ''}</Fact>
-            <Fact label="Estimated Apify cost">{usd(estimate.estimatedUsd)} <span className="ugc-hist-muted">An estimate from measured prices, not a quote or a charge.</span></Fact>
-            <Fact label="Free credit available">{credit?.remainingUsd == null ? 'Not read. Approval will read it again.' : `${usd(credit.availableForCollectionUsd)} usable of ${usd(credit.remainingUsd)} remaining (a ${usd(credit.bufferUsd)} safety buffer is kept)`}</Fact>
+            <Fact label="Collection scope">{count(estimate.scopeItems)} posts in up to {count(estimate.batches)} batches of {count(estimate.batchItems)}{estimate.alreadyCollected ? `, after ${count(estimate.alreadyCollected)} already collected` : ''}{estimate.scopeCappedByCeiling ? `. Limited to the newest ${count(estimate.maxPostsCeiling)} posts.` : ''}</Fact>
+            <Fact label="Estimated provider cost">{usd(estimate.estimatedUsd)} <span className="ugc-hist-muted">For information only. It is not a charge and it does not limit the collection.</span></Fact>
           </dl>
-          <label className="ugc-field-block"><span>Maximum authorized expenditure (USD)</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min={estimate.minAuthorizationUsd}
-              max={estimate.maxAuthorizationUsd}
-              value={amount}
-              onChange={(event) => setEdited(event.target.value)}
-              aria-label="Maximum authorized expenditure"
-            />
-          </label>
-          <p className="ugc-inf-hint">Recommended {usd(estimate.recommendedAuthorizationUsd)}. Allowed {usd(estimate.minAuthorizationUsd)} to {usd(estimate.maxAuthorizationUsd)}. The provider also enforces a charge limit on every batch, and the collection stops when this amount is reached.</p>
-          {amount && !amountValid ? <p className="ugc-onboard-error" role="alert">Enter an amount between {usd(estimate.minAuthorizationUsd)} and {usd(estimate.maxAuthorizationUsd)}.</p> : null}
-          {belowEstimate ? (
+          <fieldset className="ugc-field-block">
+            <legend>After the posts are stored</legend>
             <label className="ugc-hist-check">
-              <input type="checkbox" checked={partial} onChange={(event) => setPartial(event.target.checked)} />
-              <span>This amount is below the estimate. I understand the collection may stop before every post is collected.</span>
+              <input type="radio" name="classify-after" checked={classify} onChange={() => setClassify(true)} />
+              <span>Classify the collected posts automatically (genre, subgenre, summary and more).</span>
             </label>
-          ) : null}
+            <label className="ugc-hist-check">
+              <input type="radio" name="classify-after" checked={!classify} onChange={() => setClassify(false)} />
+              <span>Store the posts only. I will classify them later from the genre screen.</span>
+            </label>
+          </fieldset>
           <label className="ugc-hist-check">
             <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-            <span>I confirm this collection may use up to {amountValid ? usd(parsedAmount) : 'the amount above'} of free Apify credit. It uses no paid plan and stops when that amount is reached.</span>
+            <span>I confirm collecting up to {count(estimate.scopeItems)} public posts for this account.</span>
           </label>
           <div className="ugc-hist-actions">
-            <button type="button" className="ugc-btn is-primary" onClick={approve} disabled={!canApprove}>{busy ? 'Authorizing…' : 'Authorize collection'}</button>
+            <button type="button" className="ugc-btn is-primary" onClick={approve} disabled={!canApprove}>{busy ? 'Starting…' : 'Start collection'}</button>
             <button type="button" className="ugc-btn" onClick={cancel} disabled={busy}>Cancel request</button>
           </div>
         </div>

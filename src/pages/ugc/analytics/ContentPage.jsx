@@ -103,6 +103,7 @@ export default function UgcContentAnalyticsPage() {
         <div className="mt-3 flex flex-wrap gap-2">
           {classification?.primaryGenre ? <Chip>{classification.primaryGenre}</Chip> : <Chip>not classified</Chip>}
           {classification?.detailedGenre ? <Chip>{classification.detailedGenre}</Chip> : null}
+          {classification?.subgenre ? <Chip>{classification.subgenre}</Chip> : null}
           {classification?.status ? <Chip>{classification.status}</Chip> : null}
           {classification?.reviewStatus ? <Chip>review {classification.reviewStatus}</Chip> : null}
         </div>
@@ -139,6 +140,7 @@ export default function UgcContentAnalyticsPage() {
         {classification?.availability === 'present' ? (
           <>
             <p>Primary {classification.primaryGenre}. Secondary {(classification.secondaryGenres || []).join(', ') || 'none'}.</p>
+            <p>Subgenre {classification.subgenre || 'not stated'}.</p>
             <p>Detailed genre {classification.detailedGenre || 'not stated'}. Intent {classification.contentIntent || 'not stated'}. Format {classification.contentFormat || 'unknown'}.</p>
             <p>AI title: {classification.contentTitle || 'not stated'}.</p>
             <p>AI summary: {classification.contentSummary || 'not stated'}.</p>
@@ -157,7 +159,7 @@ export default function UgcContentAnalyticsPage() {
             : classification?.reason === 'classifying'
             ? 'Video genre classification is in progress. The genre screen shows the live status.'
             : classification?.reason === 'budget_blocked'
-            ? 'This post is waiting for the classification spend cap. It stays on the genre queue.'
+            ? 'This post is queued for genre classification and is processed automatically.'
             : classification?.reason === 'awaiting_historical_classification'
             ? 'This post was collected as part of a historical import and is waiting to join the video genre queue. No genre was assigned yet.'
             : `Genre classification is not available for this content (${classification?.reason || 'not_classified'}). No genre was assigned.`}</p>

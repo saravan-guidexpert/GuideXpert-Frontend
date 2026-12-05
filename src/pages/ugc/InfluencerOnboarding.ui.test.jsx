@@ -31,13 +31,13 @@ const pendingStatus = {
   success: true,
   data: {
     account: { onboardingStage: 'pending_verification', creatorId: 'c1' },
-    verificationAuthorization: { status: 'missing', persisted: false },
-    collectionAuthorization: { status: 'missing', persisted: false },
+    verificationAuthorization: { status: 'not_required', persisted: false },
+    collectionAuthorization: { status: 'not_required', persisted: false },
     operation: { status: 'not_started' },
     identity: { verified: false, platformAccountId: null, username: null },
     baselineAvailable: false,
-    recurringAuthorization: { status: 'missing' },
-    blockers: ['Identity is not verified.', 'Recurring collection is not authorized.'],
+    recurringAuthorization: { status: 'not_required' },
+    blockers: ['Identity is not verified.'],
   },
 }
 
@@ -166,8 +166,8 @@ describe('influencer onboarding wizard', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/not saved/)
-    expect(screen.queryByText(/Schedule preference was submitted/)).not.toBeInTheDocument()
-    expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('a1', { cadence: 'twice_daily_ist', enabled: false })
+    expect(screen.queryByText(/Automatic collection was saved/)).not.toBeInTheDocument()
+    expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('a1', { cadence: 'twice_daily_ist', enabled: true })
   })
 
   async function reachCollectionStep() {
@@ -203,7 +203,7 @@ describe('influencer onboarding wizard', () => {
     expect(screen.getByRole('radio', { name: /Fetch all historical posts/ })).not.toBeChecked()
     expect(screen.getByRole('radio', { name: /Register account only/ })).not.toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: /Fetch all historical posts/ }))
-    expect(await screen.findByRole('button', { name: 'Prepare estimate' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Prepare collection' })).toBeInTheDocument()
     expect(screen.getByText(/Opening this panel sends nothing to the provider/)).toBeInTheDocument()
     expect(getUgcHistoricalCollection).toHaveBeenCalledWith('a1')
     expect(prepareUgcHistoricalCollection).not.toHaveBeenCalled()
@@ -224,5 +224,26 @@ describe('influencer onboarding wizard', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: 'Collect automatically' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    await screen.findByText(/Automatic collection was saved off/)
+    expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('a1', { cadence: 'manual_only', enabled: false })
+  })
+
+  it('offers automatic collection on by default and never mentions authorization or cost', async () => {
+    registerUgcInfluencer.mockResolvedValue({
+      success: true,
+      data: { account: { id: 'a1', creatorId: 'c1', onboardingStage: 'pending_verification' } },
+    })
+    renderWizard()
+    expect(screen.getByRole('checkbox', { name: /Collect the latest five posts automatically/ })).toBeChecked()
+    expect(screen.queryByText(/authoriz|\$0\.|reservation cap|recurring/i)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/Instagram username/), { target: { value: '@New.Creator' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Review account' }))
+    expect(screen.getByText(/On, at 6:00 AM and 4:00 PM IST/)).toBeInTheDocument()
+    expect(screen.queryByText(/authoriz|\$0\.|recurring/i)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
+    await screen.findByText(/Verification has not started/)
+    expect(screen.queryByText(/authoriz|\$0\.|reservation cap|recurring/i)).not.toBeInTheDocument()
   })
 })

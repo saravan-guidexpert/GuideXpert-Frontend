@@ -15,6 +15,7 @@ import {
   LuRefreshCw,
   LuSearch,
   LuSettings,
+  LuZap,
   LuSparkles,
   LuTags,
   LuUsers,
@@ -63,6 +64,7 @@ const GROUPS = [
     label: 'Operations',
     items: [
       { to: '/ugc/admin/sync', label: 'Synchronization', icon: LuRefreshCw },
+      { to: '/ugc/admin/automation', label: 'Automation', icon: LuZap },
       { to: '/ugc/admin/deletion', label: 'Data deletion', icon: LuTrash2 },
       { to: '/ugc/admin/reports', label: 'Reports', icon: LuFileText },
       { to: '/ugc/admin/settings', label: 'Settings', icon: LuSettings },
@@ -85,6 +87,7 @@ const TITLES = [
   [/\/ugc\/admin\/sync$/, 'Synchronization'],
   [/\/ugc\/admin\/deletion$/, 'Data deletion'],
   [/\/ugc\/admin\/reports$/, 'Reports'],
+  [/\/ugc\/admin\/automation$/, 'Automation settings'],
   [/\/ugc\/admin\/settings$/, 'Settings'],
   [/\/ugc\/admin$/, 'Overview'],
 ];
@@ -223,8 +226,6 @@ function ugcAccessLabel(user, access) {
   if (!access) return 'UGC section granted';
   if (access.code === 'local_execution_inactive' || access.localExecution === 'inactive') return 'Local execution inactive';
   if (access.code === 'synchronization_permission_missing' || access.synchronizationPermission === 'missing') return 'Synchronization permission missing';
-  if (access.accountCode === 'authorization_expired' || access.accountCode === 'manual_authorization_expired') return 'Manual execution authorization expired';
-  if (access.accountCode === 'authorization_missing' || access.accountCode === 'manual_authorization_missing') return 'Manual execution authorization missing';
   if (access.accountCode === 'youtube_restricted') return 'YouTube execution restricted';
   if (access.synchronizationPermission === 'granted' && access.accountCode === 'available') return 'Synchronization permission granted';
   if (access.accountReason) return access.accountReason;

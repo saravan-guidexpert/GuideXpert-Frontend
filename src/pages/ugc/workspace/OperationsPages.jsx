@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { LuInstagram, LuYoutube } from 'react-icons/lu';
-import { getUgcAnalyticsAccount, getUgcOperationsHistory, getUgcOperationsOverview, getUgcOperationProgress, getUgcProviderReadiness, postUgcOperation, postUgcSchedule } from '../../../utils/adminApi';
+import { getUgcAnalyticsAccount, getUgcOperationsHistory, getUgcOperationsOverview, getUgcOperationProgress, getUgcProviderReadiness, postUgcOperation, putUgcAutomationAccount } from '../../../utils/adminApi';
 import { formatNumber, formatTimestamp } from '../analytics/format';
 import { ErrorState } from '../analytics/ui';
 import { useUgcWorkspace } from './ugcWorkspaceContext';
@@ -45,8 +45,8 @@ function actionState(account, key, active) {
   if (action && action.available === true) return action;
   const reason = (action && action.reason)
     || account?.manualSynchronization?.reason
-    || account?.authorization?.reason
-    || 'The operations response did not authorize this action.';
+    || (account?.authorization?.code && account.authorization.code !== 'not_required' ? account.authorization.reason : '')
+    || 'This action is not available right now.';
   return { available: false, reason };
 }
 
@@ -110,51 +110,37 @@ function latestAttempt(account, history) {
   return account?.synchronization || null;
 }
 
-function intervalLabel(value) {
-  if (!Number.isFinite(value)) return 'Not set';
-  if (value === 86400000) return '24 hours';
-  if (value % 86400000 === 0) return `${value / 86400000} days`;
-  return `${Math.round(value / 3600000)} hours`;
-}
-
 function scheduleView(account) {
   const schedule = account && account.schedule;
   if (!schedule) {
     return {
-      state: 'Inactive',
-      detail: 'No recurring authorization is approved. Automatic synchronization is not activated.',
-      profile: 'Not set',
-      content: 'Not set',
-      items: 'Not set',
+      state: 'Off',
+      detail: 'Automatic collection is off for this account.',
+      items: '5',
       next: 'Not scheduled',
       attempted: 'No attempt',
       success: 'No scheduled success recorded',
-      remaining: 'None',
-      expiry: 'No authorization',
-      reason: 'A saved policy does not authorize expenditure.',
-      pauseLabel: 'Pause automatic synchronization',
+      reason: '',
+      pauseLabel: 'Turn on automatic collection',
       pauseDisabled: true,
     };
   }
-  const state = schedule.automatic === 'enabled' ? 'Enabled' : schedule.automatic === 'paused' ? 'Paused' : 'Inactive';
+  const automatic = schedule.automatic;
+  const state = automatic === 'enabled' ? 'On' : automatic === 'paused' ? 'Paused' : 'Off';
   return {
     state,
-    detail: schedule.automatic === 'enabled'
-      ? 'The policy is enabled. Provider execution still requires the scheduler and an exclusive occurrence.'
-      : 'Automatic synchronization is not running. This display is not a live production execution.',
-    profile: intervalLabel(schedule.profileIntervalMs),
-    content: intervalLabel(schedule.contentIntervalMs),
-    items: Number.isFinite(schedule.maxContentItems) ? String(schedule.maxContentItems) : 'Not set',
+    detail: automatic === 'enabled'
+      ? 'The five latest posts are collected at 6:00 AM and 4:00 PM IST and their metrics are updated.'
+      : (automatic === 'paused' ? 'Automatic collection is paused for this account.' : 'Automatic collection is off for this account.'),
+    items: Number.isFinite(schedule.maxContentItems) ? String(schedule.maxContentItems) : '5',
     next: schedule.nextEligibleAt ? formatTimestamp(schedule.nextEligibleAt) : 'Not scheduled',
     attempted: schedule.lastAttemptedAt ? formatTimestamp(schedule.lastAttemptedAt) : 'No attempt',
     success: schedule.lastSucceededAt ? formatTimestamp(schedule.lastSucceededAt) : 'No scheduled success recorded',
-    remaining: schedule.authorizationStatus === 'active' ? String(schedule.remainingOccurrences) : 'None',
-    expiry: schedule.authorizationExpiresAt ? formatTimestamp(schedule.authorizationExpiresAt) : 'No authorization',
-    reason: schedule.automatic === 'paused'
-      ? 'Automatic synchronization is paused. An already submitted run can still be settled.'
-      : 'A saved policy does not authorize expenditure.',
-    pauseLabel: schedule.automatic === 'paused' ? 'Resume automatic synchronization' : 'Pause automatic synchronization',
-    pauseDisabled: schedule.manageable !== true || schedule.automatic === 'disabled',
+    reason: automatic === 'paused'
+      ? 'Automatic collection is paused. An already submitted run can still be settled.'
+      : (schedule.executionAvailable === false && automatic === 'enabled' ? schedule.executionAvailabilityReason || '' : ''),
+    pauseLabel: automatic === 'paused' ? 'Resume automatic collection' : (automatic === 'enabled' ? 'Pause automatic collection' : 'Turn on automatic collection'),
+    pauseDisabled: schedule.manageable !== true,
   };
 }
 
@@ -201,14 +187,8 @@ function audienceFact(account) {
 const ACCESS_LABELS = {
   local_execution_inactive: 'Local execution inactive',
   synchronization_permission_missing: 'Synchronization permission missing',
-  authorization_expired: 'Authorization expired',
-  authorization_missing: 'Authorization required',
-  manual_authorization_missing: 'Manual authorization required',
-  manual_authorization_expired: 'Manual authorization expired',
   youtube_restricted: 'YouTube execution restricted',
   identity_verified: 'Identity already verified',
-  recurring_active: 'Recurring authorization (scheduler only)',
-  recurring_missing: 'Recurring authorization missing',
 };
 
 function collectionFact(account) {
@@ -297,8 +277,12 @@ export function SyncCenterPage() {
   const statusMessage = error
     ? 'The synchronization service did not return an operational status. The controls below stay unavailable until that response succeeds.'
     : (loading && !overview ? 'Loading synchronization status.' : unavailableReason);
-  const accessCode = operationAccount?.authorization?.code || overview?.localExecution?.code || overview?.access?.code || '';
-  const accessReason = operationAccount?.authorization?.reason || overview?.localExecution?.reason || statusMessage;
+  // The account's access block names a real restriction (inactive execution, a missing permission). When nothing
+  // restricts it the server reports that no authorization is needed, which is not a reason to show.
+  const accessBlocked = Boolean(operationAccount?.authorization?.code)
+    && !['available', 'not_required'].includes(operationAccount.authorization.code);
+  const accessCode = accessBlocked ? operationAccount.authorization.code : (overview?.localExecution?.code || overview?.access?.code || '');
+  const accessReason = accessBlocked ? operationAccount.authorization.reason : (overview?.localExecution?.reason || statusMessage);
 
   async function confirmOperation() {
     if (!pending) return;
@@ -323,7 +307,7 @@ export function SyncCenterPage() {
   const operationActive = serverActive || (progressActive && !(progressMatchesServer && TERMINAL_SYNC.has(serverSync?.status)));
   const successAt = lastSuccessfulAt(operationAccount, history);
   const attempt = latestAttempt(operationAccount, history);
-  const blockingReason = operationAccount?.authorization?.code && operationAccount.authorization.code !== 'available'
+  const blockingReason = accessBlocked
     ? operationAccount.authorization.reason
     : (attempt && attempt.error && attempt.error.code && attempt.status !== 'completed' ? `${statusLabel(attempt.status)}: ${attempt.error.code}` : '');
   const liveOperation = serverActive
@@ -393,11 +377,11 @@ export function SyncCenterPage() {
     if (!setOperatorAccess) return undefined;
     setOperatorAccess(overview ? {
       ...(overview.access || {}),
-      accountCode: operationAccount?.authorization?.code || null,
-      accountReason: operationAccount?.authorization?.reason || null,
+      accountCode: accessBlocked ? operationAccount.authorization.code : (operationAccount ? 'available' : null),
+      accountReason: accessBlocked ? operationAccount.authorization.reason : null,
     } : null);
     return () => setOperatorAccess(null);
-  }, [setOperatorAccess, overview, operationAccount]);
+  }, [setOperatorAccess, overview, operationAccount, accessBlocked]);
 
   return (
     <div className="sync">
@@ -460,20 +444,17 @@ export function SyncCenterPage() {
                 <div><dt>Last synchronization</dt><dd>{successAt ? formatTimestamp(successAt) : 'No completed synchronization'}</dd></div>
               </dl>
               <p className="sync-meta">Last observation {formatTimestamp(operationAccount.latestObservedAt)}. This time is separate from the synchronization record.</p>
-              <div className="sync-manual" aria-label="Automatic synchronization">
-                <h3>Automatic synchronization</h3>
+              <div className="sync-manual" aria-label="Automatic collection">
+                <h3>Automatic collection</h3>
                 {operationAccount.handle && operationAccount.handle.startsWith('fixture') ? <p>Fixture schedule observation. This is not live production execution.</p> : null}
                 <p>{automatic.detail}</p>
                 <dl className="sync-facts">
                   <div><dt>State</dt><dd>{automatic.state}</dd></div>
-                  <div><dt>Profile frequency</dt><dd>{automatic.profile}</dd></div>
-                  <div><dt>Content frequency</dt><dd>{automatic.content}</dd></div>
-                  <div><dt>Maximum items</dt><dd>{automatic.items}</dd></div>
+                  <div><dt>Schedule</dt><dd>6:00 AM and 4:00 PM IST</dd></div>
+                  <div><dt>Latest posts per run</dt><dd>{automatic.items}</dd></div>
                   <div><dt>Next scheduled</dt><dd>{automatic.next}</dd></div>
                   <div><dt>Last attempted</dt><dd>{automatic.attempted}</dd></div>
                   <div><dt>Last successful</dt><dd>{automatic.success}</dd></div>
-                  <div><dt>Remaining occurrences</dt><dd>{automatic.remaining}</dd></div>
-                  <div><dt>Authorization expiry</dt><dd>{automatic.expiry}</dd></div>
                 </dl>
                 <p className="sync-meta">{automatic.reason}</p>
                 <div className="sync-actions">
@@ -482,13 +463,11 @@ export function SyncCenterPage() {
                     disabled={automatic.pauseDisabled}
                     onClick={() => {
                       if (automatic.pauseDisabled || !operationAccount.schedule) return;
-                      postUgcSchedule(operationAccount.accountId, {
-                        enabled: true,
-                        paused: operationAccount.schedule.automatic !== 'paused',
-                        profileIntervalMs: operationAccount.schedule.profileIntervalMs,
-                        contentIntervalMs: operationAccount.schedule.contentIntervalMs,
-                        maxContentItems: operationAccount.schedule.maxContentItems,
-                      }).then(() => setRevision((value) => value + 1));
+                      const current = operationAccount.schedule.automatic;
+                      putUgcAutomationAccount(
+                        operationAccount.accountId,
+                        current === 'disabled' ? { enabled: true, paused: false } : { paused: current !== 'paused' },
+                      ).then(() => setRevision((value) => value + 1));
                     }}
                   >{automatic.pauseLabel}</button>
                 </div>
@@ -506,10 +485,10 @@ export function SyncCenterPage() {
             <p id="sync-disabled-reason">{operationActive
               ? 'A synchronization is already active for this account.'
               : (anyAvailable
-                ? 'Confirm an operation before it is sent. A browser value cannot change the financial limits.'
+                ? 'Confirm an operation before it is sent.'
                 : (blockingReason || accessReason))}</p>
             {operationAccount?.financialDetails === 'withheld' ? (
-              <p className="sync-meta">Financial amounts stay withheld for this administrator. That does not by itself disable an authorized operation.</p>
+              <p className="sync-meta">Financial amounts stay withheld for this administrator. That does not disable any operation.</p>
             ) : null}
             <div className="sync-actions">
               {OPERATIONS.map(([key, label]) => {
@@ -712,7 +691,7 @@ export function ProviderSettingsPage() {
   }, []);
 
   const liveAvailable = readiness?.liveExecution?.available === true;
-  const freeCreditStatus = readiness?.gates?.freeCredit?.status || 'blocked';
+  const balanceStatus = readiness?.gates?.freeCredit?.status || 'unavailable';
   const youtubeQuotaStatus = readiness?.gates?.youtubeQuota?.status || 'blocked';
   const youtubePolicy = readiness?.youtube?.policy || {};
   const geminiEnabled = readiness?.gemini?.classificationEnabled === true;
@@ -723,7 +702,7 @@ export function ProviderSettingsPage() {
       <OpsPageHeader
         eyebrow="System configuration"
         title="Provider control center"
-        description="Monitor integration readiness, operational safeguards, and collection limits."
+        description="Monitor integration readiness and what is running. Spend is shown for information and never blocks work."
         meta={<p className="ops-chip is-muted">Read-only</p>}
       />
 
@@ -737,7 +716,7 @@ export function ProviderSettingsPage() {
               <div className="ops-execution-mark" aria-hidden="true"><LockIcon size={16} /></div>
               <div>
                 <h2>{liveAvailable ? 'Live execution enabled' : 'Live execution disabled'}</h2>
-                <p>{readiness.liveExecution?.reason || 'Provider execution remains governed by server-side authorization.'}</p>
+                <p>{readiness.liveExecution?.reason || 'Provider execution depends on the server activation flags.'}</p>
               </div>
             </div>
             <p className="ops-execution-meta">Read-only</p>
@@ -748,7 +727,7 @@ export function ProviderSettingsPage() {
           <section aria-label="Integrations">
             <div className="ops-surface-head" style={{ marginBottom: 10 }}>
               <h2>Integrations</h2>
-              <p>Configured does not mean authorized or operational</p>
+              <p>Credentials and what is running on this server</p>
             </div>
             <div className="ops-providers">
               <article className="ops-provider">
@@ -768,32 +747,30 @@ export function ProviderSettingsPage() {
                     tone: readiness.instagram?.executionAvailable ? 'ok' : 'muted',
                   },
                   {
-                    label: 'Free-credit eligibility',
-                    value: readiness.instagram?.freeCreditVerified ? 'Verified' : 'Not verified',
-                    tone: readiness.instagram?.freeCreditVerified ? 'ok' : 'warning',
+                    label: 'Provider balance',
+                    value: readiness.instagram?.freeCreditVerified ? 'Read from the provider' : 'Unavailable',
+                    tone: 'muted',
                   },
                   {
-                    label: 'Unknown charge',
-                    value: readiness.instagram?.unknownChargeBlocked
-                      ? 'An unknown provider charge is blocking new execution.'
-                      : 'No unknown charge is recorded.',
-                    tone: readiness.instagram?.unknownChargeBlocked ? 'danger' : 'muted',
+                    label: 'Unresolved charges',
+                    value: readiness.instagram?.unknownChargeCount
+                      ? `${formatNumber(readiness.instagram.unknownChargeCount)} listed for reconciliation. They do not block work.`
+                      : 'None recorded',
+                    tone: 'muted',
                   },
                 ]}
                 />
                 <div className="ops-provider-limit">
-                  <strong>Primary restriction</strong>
-                  {readiness.instagram?.unknownChargeBlocked
-                    ? 'Unknown charge gate remains active.'
-                    : readiness.instagram?.executionAvailable
-                      ? 'Execution remains subject to financial admission.'
-                      : 'Execution unavailable under current authorization.'}
+                  <strong>Collection</strong>
+                  {readiness.instagram?.executionAvailable
+                    ? 'Collection runs automatically. No spending limit applies.'
+                    : 'Execution is unavailable on this runtime. See the activation status above.'}
                 </div>
                 <OpsTechnicalDetails>
                   <ul>
                     <li>Provider: {readiness.instagram?.provider || 'instagram'}</li>
-                    <li>Unknown charge count: {formatNumber(readiness.instagram?.unknownChargeCount || 0)}</li>
-                    <li>Configured credentials do not authorize live collection by themselves.</li>
+                    <li>Unresolved charge count: {formatNumber(readiness.instagram?.unknownChargeCount || 0)}</li>
+                    <li>Spend is recorded for information. It never limits collection.</li>
                   </ul>
                 </OpsTechnicalDetails>
               </article>
@@ -913,7 +890,7 @@ export function ProviderSettingsPage() {
           </section>
 
           <div className="ops-grid-equal">
-            <OpsSurface title="Execution safeguards">
+            <OpsSurface title="Execution status">
               <OpsRows rows={[
                 {
                   label: 'Production execution',
@@ -921,9 +898,9 @@ export function ProviderSettingsPage() {
                   tone: liveAvailable ? 'ok' : 'muted',
                 },
                 {
-                  label: 'Free-credit gate',
-                  value: freeCreditStatus === 'blocked' ? 'Blocked' : freeCreditStatus,
-                  tone: freeCreditStatus === 'blocked' ? 'warning' : 'ok',
+                  label: 'Provider balance',
+                  value: balanceStatus === 'verified' ? 'Read' : 'Unavailable',
+                  tone: 'muted',
                 },
                 {
                   label: 'YouTube quota gate',
@@ -931,96 +908,51 @@ export function ProviderSettingsPage() {
                   tone: youtubeQuotaStatus === 'blocked' ? 'warning' : 'ok',
                 },
                 {
-                  label: 'Automatic synchronization',
-                  value: 'Not activated',
+                  label: 'Automatic collection',
+                  value: 'Daily at 6:00 AM and 4:00 PM IST',
                   tone: 'muted',
                 },
                 {
-                  label: 'Scheduler registration',
-                  value: 'Not registered',
+                  label: 'Classification worker',
+                  value: 'Every 5 minutes',
                   tone: 'muted',
                 },
               ]}
               />
-              <OpsTechnicalDetails summary="Gate explanations">
+              <p style={{ marginTop: 12 }}>Switches, pause and emergency stop are in <Link to="/ugc/admin/automation">Automation settings</Link>.</p>
+              <OpsTechnicalDetails summary="Notes">
                 <ul>
-                  <li>Free-credit gate: {readiness.gates?.freeCredit?.reason || 'Status unavailable.'}</li>
+                  <li>Provider balance: {readiness.gates?.freeCredit?.reason || 'Status unavailable.'}</li>
                   <li>YouTube quota gate: {readiness.gates?.youtubeQuota?.reason || 'Status unavailable.'}</li>
                   <li>Watcher handover and environment activation remain server-controlled.</li>
                 </ul>
               </OpsTechnicalDetails>
             </OpsSurface>
 
-            <OpsSurface title="Collection limits" meta="Server-enforced cap">
-              <div className="ops-limits" role="list">
-                {(readiness.collectionOptions || []).map((option) => (
-                  <div
-                    key={option.items}
-                    className={`ops-limit-cell ${option.available ? 'is-available' : ''}`}
-                    role="listitem"
-                  >
-                    <strong>{option.items}</strong>
-                    <span>{option.available ? 'Available' : 'Unavailable'}</span>
-                    <p>
-                      {option.items} items: {option.available ? 'available under the current cap' : 'unavailable'}
-                      {option.reason || option.note ? `. ${String(option.reason || option.note).trim()}` : '.'}
-                    </p>
-                  </div>
-                ))}
-              </div>
+            <OpsSurface title="Collection options" meta="Chosen per influencer">
+              <OpsRows rows={[
+                { label: 'Latest 5 posts', value: 'Automatic, twice a day', tone: 'ok' },
+                { label: 'All historical posts', value: 'You confirm the scope. Batches with checkpoints.', tone: 'muted' },
+                { label: 'Register only', value: 'No collection', tone: 'muted' },
+                { label: 'Genre classification', value: 'New posts automatically. Historical posts when chosen.', tone: 'muted' },
+              ]}
+              />
             </OpsSurface>
           </div>
 
-          <div className="ops-grid-equal">
-            <OpsSurface title="Synchronization configuration">
-              <OpsRows rows={[
-                { label: 'Preparation', value: 'Prepared', tone: 'muted' },
-                { label: 'Activation', value: 'Not activated', tone: 'muted' },
-                { label: 'Daily scheduler', value: 'Proposed only', tone: 'muted' },
-                { label: 'Five-minute dispatcher', value: 'Not registered', tone: 'muted' },
-              ]}
-              />
-              <OpsTechnicalDetails summary="Configuration notes">
-                <ul>
-                  <li>Automatic synchronization is prepared and not activated.</li>
-                  <li>The daily scheduler and five-minute dispatcher are proposed configuration only. They are not registered.</li>
-                </ul>
-              </OpsTechnicalDetails>
-            </OpsSurface>
-
-            <OpsSurface title="Proposed recurring pilot">
-              <OpsRows rows={[
-                { label: 'Authorization', value: 'Not issued', tone: 'warning' },
-                { label: 'Full synchronizations', value: '3', tone: 'muted' },
-                { label: 'Interval', value: '24 hours', tone: 'muted' },
-                { label: 'Expiry', value: '7 days', tone: 'muted' },
-                { label: 'Content items', value: '5', tone: 'muted' },
-                { label: 'Paid expenditure', value: 'Not approved', tone: 'muted' },
-              ]}
-              />
-              <OpsTechnicalDetails summary="Pilot distinction">
-                <ul>
-                  <li>The proposed recurring pilot is not issued.</li>
-                  <li>Proposed values are not active authorization and do not enable expenditure.</li>
-                </ul>
-              </OpsTechnicalDetails>
-            </OpsSurface>
-          </div>
-
-          <OpsSurface title="Financial admission & operational limits">
+          <OpsSurface title="Financial monitoring">
             <div className="ops-method">
               <p>
-                Server-side limits cover each operation, each account day, provider exposure, monthly included credit, concurrent runs, and a remaining-credit buffer.
+                Provider spend, request counts, cost per post and unresolved charges are shown for information. They never limit, delay or block collection or classification.
               </p>
               <p>
                 Financial details: {readiness.financialDetails === 'withheld' ? 'withheld on this page' : readiness.financialDetails}.
-                Balances are not calculated or displayed here.
+                Amounts appear in <Link to="/ugc/admin/automation">Automation settings</Link> for administrators with financial access.
               </p>
             </div>
-            <OpsTechnicalDetails summary="Admission policy">
+            <OpsTechnicalDetails summary="Notes">
               <ul>
-                <li>Configured providers are not treated as financially admitted.</li>
-                <li>Blocked gates remain blocked until the server reports otherwise.</li>
+                <li>Unresolved charges are provider requests whose outcome was not confirmed. They are listed so they can be reconciled with the invoice.</li>
                 <li>This page does not edit secrets or start a provider.</li>
               </ul>
             </OpsTechnicalDetails>

@@ -62,7 +62,7 @@ function classificationWord(item) {
   if (!row) return 'Unclassified';
   if (row.status === 'queued' || row.reason === 'queued') return 'Queued';
   if (row.status === 'processing' || row.reason === 'classifying') return 'Classifying';
-  if (row.status === 'budget_blocked' || row.reason === 'budget_blocked') return 'Waiting for spend cap';
+  if (row.status === 'budget_blocked' || row.reason === 'budget_blocked') return 'Queued';
   if (row.availability !== 'present') return 'Unclassified';
   return stateLabel(row.status || 'classified');
 }
@@ -81,7 +81,7 @@ function recordNote(item) {
     return 'Video genre classification is in progress.';
   }
   if (item.classification?.reason === 'budget_blocked' || item.classification?.status === 'budget_blocked') {
-    return 'This post is waiting for the classification spend cap. It stays on the genre queue.';
+    return 'This post is queued for genre classification and is processed automatically.';
   }
   if (item.classification?.reason === 'awaiting_historical_classification') {
     return 'This historical post is waiting to join the video genre queue.';
@@ -583,7 +583,7 @@ function ContentWorkspace({ content, timezone, onChange }) {
         </div>
         <SortSwitch sort={page.sort || 'likes'} onChange={onChange} />
       </div>
-      <p className="ugc-studio-note">Historical posts are queued for video genre classification. The genre screen shows Queued, Classifying, and Classified as each video is processed under the spend cap. Nothing on this page starts a classification.</p>
+      <p className="ugc-studio-note">Historical posts are queued for video genre classification. The genre screen shows Queued, Classifying, and Classified as each video is processed automatically. Nothing on this page starts a classification.</p>
       <div className="ugc-ci-workspace">
         <section className="ugc-studio-card ugc-ci-list" aria-label="Collected posts">
           {items.length ? items.map((item) => (
