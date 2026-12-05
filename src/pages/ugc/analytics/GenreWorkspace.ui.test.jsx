@@ -223,12 +223,14 @@ describe('genre workspace', () => {
     })
     render(<MemoryRouter initialEntries={['/ugc/admin/content/post-1']}><Routes><Route path="/ugc/admin/content/:contentId" element={<UgcContentAnalyticsPage />} /></Routes></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: 'Python for beginners' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Content intelligence')).toBeInTheDocument()
-    expect(screen.getByText(/Primary technology_ai/)).toBeInTheDocument()
+    expect(screen.getByLabelText('AI classification')).toBeInTheDocument()
+    // Stored enums are shown as readable labels. The stored values are not changed.
+    expect(screen.getAllByText('Technology and AI').length).toBeGreaterThan(0)
+    // Topics are free text from the stored classification and are shown exactly as stored.
     expect(screen.getByText(/Only text metadata was supplied/)).toBeInTheDocument()
     expect(screen.getByLabelText('Related content')).toBeInTheDocument()
     expect(screen.getByLabelText('Original caption')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Show influencer caption/ }))
+    // A short original caption is shown in full, separately from the AI title.
     expect(screen.getByText('A Python tutorial')).toBeInTheDocument()
     cleanup()
     getUgcAnalyticsContent.mockResolvedValueOnce({
@@ -243,7 +245,8 @@ describe('genre workspace', () => {
       },
     })
     render(<MemoryRouter initialEntries={['/ugc/admin/content/post-2']}><Routes><Route path="/ugc/admin/content/:contentId" element={<UgcContentAnalyticsPage />} /></Routes></MemoryRouter>)
-    expect((await screen.findAllByText(/not_classified/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/Not classified/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/not_classified/)).not.toBeInTheDocument()
   })
 
   it('focuses review on /genres/review and saves without a model request', async () => {

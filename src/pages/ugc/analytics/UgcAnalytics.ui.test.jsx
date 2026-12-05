@@ -149,8 +149,9 @@ describe('UGC analytics dashboard', () => {
       },
     })
     renderAt('/ugc/admin/content/post-1', <UgcContentAnalyticsPage />)
-    expect((await screen.findAllByText(/Historical growth unavailable: only one observation/)).length).toBeGreaterThan(0)
-    expect(screen.getByText('Unavailable')).toBeInTheDocument()
+    expect(await screen.findByText(/Historical growth requires additional observations/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Content intelligence', level: 2 })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /across \d+ stored observations/ })).not.toBeInTheDocument()
     cleanup()
     getUgcAnalyticsAccount.mockResolvedValue({ success: false, message: 'Analytics failed' })
     const { default: AccountPage } = await import('./AccountPage.jsx')
