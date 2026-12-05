@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { branchKey, executionGraph, failureReport, filterExecutions, progressOf, recordedEvents, summarizeLoadedAttempts } from './executionMonitor.js';
+import { branchKey, executionGraph, failureReport, filterExecutions, pipelineNotice, progressOf, recordedEvents, summarizeLoadedAttempts } from './executionMonitor.js';
 
 const items = [
   { attemptId: 'q', state: 'queued', contentTitle: 'Waiting', createdAt: '2026-12-04T14:00:00.000Z', updatedAt: '2026-12-04T14:00:00.000Z' },
@@ -59,5 +59,33 @@ describe('classification execution monitor', () => {
     assert.deepEqual(events.map((event) => event.label), ['Attempt record created', 'Latest status write']);
     assert.equal(recordedEvents(items[4]).some((event) => event.label === 'Prior attempt snapshot'), true);
     assert.equal(recordedEvents(items[4]).some((event) => event.label === 'Evidence preparation completed'), false);
+  });
+
+  it('shows queue pacing details for a post that failed and is waiting for its next try', () => {
+    const report = failureReport({
+      state: 'queued',
+      queue: { attempts: 2, lastCode: 'media_handoff_capture_failed', nextAt: '2026-12-05T05:00:00.000Z' },
+    });
+    assert.equal(report.queueTries, 2);
+    assert.equal(report.nextRetryAt, '2026-12-05T05:00:00.000Z');
+    assert.equal(report.code, 'media_handoff_capture_failed');
+  });
+
+  it('builds a blocker notice only when the backend reports a closed gate', () => {
+    assert.equal(pipelineNotice(null), null);
+    assert.equal(pipelineNotice({ running: true, blocking: null, gates: [] }), null);
+    const notice = pipelineNotice({
+      running: false,
+      blocking: { id: 'flags', code: 'media_download_disabled', message: 'Video download is switched off.' },
+      gates: [
+        { id: 'dispatcher', label: 'Dispatcher', state: 'open', message: null },
+        { id: 'flags', label: 'Switches', state: 'blocked', message: 'Video download is switched off.' },
+      ],
+    });
+    assert.equal(notice.title, 'Queued posts are not being classified');
+    assert.equal(notice.message, 'Video download is switched off.');
+    assert.equal(notice.blockedId, 'flags');
+    assert.equal(notice.gates[0].open, true);
+    assert.equal(notice.gates[1].message, 'Video download is switched off.');
   });
 });

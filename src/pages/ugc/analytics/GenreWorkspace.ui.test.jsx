@@ -616,4 +616,35 @@ describe('genre workspace', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
+
+  it('names the closed gate that keeps queued posts from being classified', async () => {
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({
+      success: true,
+      data: {
+        items: [{ attemptId: 'queued-1', state: 'queued', contentTitle: 'Still queued', contentType: 'reel', platform: 'instagram', queue: { attempts: 2, lastCode: 'media_handoff_capture_failed', nextAt: '2026-12-05T05:00:00.000Z' } }],
+        pipeline: {
+          running: false,
+          blocking: { id: 'flags', code: 'media_download_disabled', message: 'Video download is switched off (UGC_MEDIA_DOWNLOAD_ENABLED is not true).' },
+          gates: [
+            { id: 'dispatcher', label: 'Dispatcher and production approval', state: 'open', message: null },
+            { id: 'flags', label: 'Classification and video download switches', state: 'blocked', message: 'Video download is switched off (UGC_MEDIA_DOWNLOAD_ENABLED is not true).' },
+          ],
+        },
+      },
+    })
+    render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    const notice = await screen.findByRole('status', { name: 'Classification pipeline status' })
+    expect(within(notice).getByText('Queued posts are not being classified')).toBeInTheDocument()
+    expect(within(notice).getAllByText(/UGC_MEDIA_DOWNLOAD_ENABLED/).length).toBeGreaterThan(0)
+    expect(within(notice).getByText('Open')).toBeInTheDocument()
+  })
+
+  it('shows no blocker notice when the pipeline is running', async () => {
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({ success: true, data: { items: [{ attemptId: 'q', state: 'queued', contentTitle: 'Waiting', contentType: 'reel', platform: 'instagram' }], pipeline: { running: true, blocking: null, gates: [] } } })
+    render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    await screen.findByRole('region', { name: 'Processing control center' })
+    expect(screen.queryByRole('status', { name: 'Classification pipeline status' })).not.toBeInTheDocument()
+  })
 })

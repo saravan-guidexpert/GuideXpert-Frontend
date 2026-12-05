@@ -129,7 +129,7 @@ export function branchKey(item) {
 
 export function failureReport(item) {
   const state = item?.state || '';
-  const code = item?.error?.code || item?.failureReason || null;
+  const code = item?.error?.code || item?.queue?.lastCode || item?.failureReason || null;
   return {
     failed: FAILED.has(state),
     insufficientEvidence: state === 'insufficient_evidence' || state === 'human_unclassified',
@@ -139,9 +139,32 @@ export function failureReport(item) {
     message: item?.error?.message || null,
     retryable: item?.error?.retryable === true,
     attemptCount: Number(item?.attemptCount || 0) || null,
+    queueTries: Number(item?.queue?.attempts || 0) || null,
+    nextRetryAt: item?.queue?.nextAt || null,
     updatedAt: item?.updatedAt || null,
     attemptId: item?.attemptId || null,
     contentId: item?.contentId || null,
+  };
+}
+
+/*
+ * Reads the backend gate status for queued posts. Returns null when the pipeline is running or the status was
+ * not sent, so the page shows a notice only when something is actually stopping the queue.
+ */
+export function pipelineNotice(pipeline) {
+  if (!pipeline || pipeline.running === true || !pipeline.blocking) return null;
+  const gates = Array.isArray(pipeline.gates) ? pipeline.gates : [];
+  return {
+    title: 'Queued posts are not being classified',
+    message: pipeline.blocking.message || 'A processing gate is closed.',
+    code: pipeline.blocking.code || null,
+    blockedId: pipeline.blocking.id || null,
+    gates: gates.map((gate) => ({
+      id: gate.id,
+      label: gate.label,
+      open: gate.state === 'open',
+      message: gate.state === 'open' ? null : gate.message || null,
+    })),
   };
 }
 

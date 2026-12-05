@@ -587,7 +587,8 @@ export default function ClassificationMonitor({ items = [], monitor, sample, onR
                         <div><dt>Recorded code</dt><dd>{report?.code || 'Not stored'}</dd></div>
                         <div><dt>Message</dt><dd>{report?.message || 'Not stored'}</dd></div>
                         <div><dt>Retry eligibility</dt><dd>{report?.retryable ? 'The stored error is marked retryable. This page cannot start a retry.' : 'Not marked retryable.'}</dd></div>
-                        <div><dt>Next retry</dt><dd>Not stored</dd></div>
+                        <div><dt>Queue tries</dt><dd>{report?.queueTries || 'None recorded'}</dd></div>
+                        <div><dt>Next retry</dt><dd>{report?.nextRetryAt ? stamp(report.nextRetryAt) : 'Not scheduled'}</dd></div>
                       </dl>
                     </section>
                     <section>

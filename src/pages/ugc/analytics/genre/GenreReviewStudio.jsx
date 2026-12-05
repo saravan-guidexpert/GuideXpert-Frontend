@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ClassificationMonitor from './ClassificationMonitor';
+import PipelineNotice from './PipelineNotice';
 import EvidenceInspector from './EvidenceInspector';
 import GenreHeader from './GenreHeader';
 import HumanDecisionPanel from './HumanDecisionPanel';
@@ -263,6 +264,7 @@ export default function GenreReviewStudio() {
           {awaitingQueue > 0 ? `${awaitingQueue} stored historical posts do not have a classification attempt yet. They are added to the queue in batches and will appear here once queued.` : ''}
         </p>
       ) : null}
+      <PipelineNotice pipeline={queueInfo?.pipeline} />
       <ClassificationMonitor items={items} monitor={monitor} sample={data?.sample || null} onRefresh={refreshStatus} />
       <details className="ugc-genre-methodology">
         <summary>
