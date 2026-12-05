@@ -782,7 +782,7 @@ export default function UgcCreatorsPage() {
             <p className="ugc-eyebrow">Creator management</p>
             <h1>Creators</h1>
             <p>Manage your creator network, connected social accounts, and observed performance.</p>
-            <p>Automatic synchronization is inactive until a recurring authorization is approved. A saved policy does not authorize expenditure.</p>
+            <p>Verified influencers are collected automatically at 6:00 AM and 4:00 PM IST. Manage it from Automation settings.</p>
           </div>
           <div className="ugc-onboard-actions">
             <button type="button" className="ugc-btn is-primary" onClick={() => setMode('onboard')}>
@@ -827,7 +827,7 @@ export default function UgcCreatorsPage() {
             <div>
               <h2>Creator directory</h2>
               <p>Explore and manage tracked creator records.</p>
-              <p>Manual synchronization is disabled here. Verification and collection stay unavailable until a separate execution approval.</p>
+              <p>Verification and collection are run from the Influencers page.</p>
             </div>
             {result && !error ? <span className="ugc-count">{formatNumber(total)} {total === 1 ? 'creator' : 'creators'}</span> : null}
           </div>

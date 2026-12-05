@@ -200,12 +200,31 @@ export const getUgcClassificationStatus = async (token = getStoredToken(), optio
   return adminRequest('/ugc/operations/classification-status', readOptions(options), token);
 };
 
-// Pause and revoke only ever STOP automatic classification spending. Activation and resume are owner-only server scripts.
-export const postUgcClassificationPolicy = async (action, body, token = getStoredToken()) => {
-  return adminRequest(`/ugc/operations/classification-policy/${action === 'revoke' ? 'revoke' : 'pause'}`, {
-    method: 'POST',
-    body: JSON.stringify({ ...(body || {}), confirm: true }),
-  }, token);
+// Permanent automation controls. Switches, pause and emergency stop need the manage_schedules grant on the server.
+export const getUgcAutomationSettings = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/operations/automation-settings', readOptions(options), token);
+};
+
+export const putUgcAutomationSettings = async (body, token = getStoredToken()) => {
+  return adminRequest('/ugc/operations/automation-settings', { method: 'PUT', body: JSON.stringify(body || {}) }, token);
+};
+
+/** action: 'pause' | 'resume' | 'emergency-stop' | 'emergency-resume' */
+export const postUgcAutomationAction = async (action, body, token = getStoredToken()) => {
+  return adminRequest(`/ugc/operations/automation/${encodeURIComponent(action)}`, { method: 'POST', body: JSON.stringify(body || {}) }, token);
+};
+
+export const putUgcAutomationAccount = async (accountId, body, token = getStoredToken()) => {
+  return adminRequest(`/ugc/operations/automation/accounts/${encodeURIComponent(accountId)}`, { method: 'PUT', body: JSON.stringify(body || {}) }, token);
+};
+
+export const getUgcAutomationOverview = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/operations/automation-overview', readOptions(options), token);
+};
+
+// Informational only. It needs the view_financials grant and never gates any work.
+export const getUgcFinancialSummary = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/operations/financial-summary', readOptions(options), token);
 };
 
 export const postUgcSchedule = async (accountId, body, token = getStoredToken()) => {

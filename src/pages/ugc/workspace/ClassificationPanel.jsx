@@ -1,17 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getUgcClassificationStatus, postUgcClassificationPolicy } from '../../../utils/adminApi';
+import { Link } from 'react-router-dom';
+import { getUgcClassificationStatus } from '../../../utils/adminApi';
 import { formatNumber, formatTimestamp } from '../analytics/format';
 import { OpsAlert, OpsLoading, OpsRows, OpsSurface, OpsTechnicalDetails } from './operationsUi';
-
-const STATUS_LABELS = {
-  active: 'Active',
-  paused: 'Paused',
-  revoked: 'Revoked',
-  expired: 'Expired',
-  prepared_inactive: 'Prepared, not activated',
-};
-
-const STATUS_TONES = { active: 'ok', paused: 'warning', revoked: 'danger', expired: 'warning' };
 
 function usd(value) {
   const number = Number(value);
@@ -19,16 +10,12 @@ function usd(value) {
 }
 
 /**
- * Automatic genre classification: policy, budget, capacity, pipeline counts, audio coverage and attempts.
- * Read-only apart from the emergency pause and revoke controls, which can only stop spending.
+ * Automatic genre classification: state, pipeline counts, audio coverage, attempts and informational spend.
+ * Read-only. Classification runs automatically; pausing it is done from Automation settings.
  */
 export default function ClassificationPanel() {
   const [view, setView] = useState(null);
   const [error, setError] = useState('');
-  const [pending, setPending] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [actionError, setActionError] = useState('');
 
   const load = useCallback((signal) => {
     return getUgcClassificationStatus(undefined, { signal }).then((result) => {
@@ -48,109 +35,59 @@ export default function ClassificationPanel() {
     return () => controller.abort();
   }, [load]);
 
-  async function confirmAction() {
-    if (!pending) return;
-    setBusy(true);
-    setActionError('');
-    setNotice('');
-    const result = await postUgcClassificationPolicy(pending, {
-      reason: pending === 'pause' ? 'Paused from the provider control center.' : 'Revoked from the provider control center.',
-    });
-    setBusy(false);
-    setPending(null);
-    if (!result.success) {
-      setActionError(result.status === 403
-        ? 'Your account is not permitted to change the classification policy.'
-        : (result.message || 'The policy state did not change.'));
-      return;
-    }
-    setNotice(pending === 'pause' ? 'Automatic classification is paused. No new paid work will start.' : 'The recurring authorization is revoked. No new paid work will start.');
-    await load();
-  }
-
   if (error) return <OpsAlert message={error} />;
   if (!view) return <OpsLoading label="Loading automatic classification status" />;
 
-  const policy = view.policy;
-  const status = policy ? policy.status : 'prepared_inactive';
-  const capacity = view.capacity;
   const pipeline = view.pipeline || {};
   const audio = view.audioEvidence || {};
   const expenditure = view.expenditure;
   const financials = view.financialsIncluded === true;
-  const canPause = status === 'active';
-  const canRevoke = status === 'active' || status === 'paused';
+  const emergencyPaused = view.automatic?.emergencyPaused === true;
   const hidden = 'Requires financial access';
 
   return (
     <section className="ops-classification" aria-label="Automatic genre classification">
       <div className="ops-surface-head" style={{ marginBottom: 10 }}>
         <h2>Automatic genre classification</h2>
-        <p>Newly discovered Instagram content, within a bounded budget</p>
+        <p>Every eligible new Instagram post is classified automatically</p>
       </div>
 
-      <OpsAlert message={actionError} />
-      {notice ? <p className="ops-chip is-muted" role="status">{notice}</p> : null}
-
       <div className="ops-grid-equal">
-        <OpsSurface title="Authorization" meta={view.automatic?.emergencyPaused ? 'Emergency pause on' : undefined}>
+        <OpsSurface title="Automation" meta={emergencyPaused ? 'Emergency pause on' : undefined}>
           <OpsRows rows={[
-            { label: 'Recurring policy', value: policy ? STATUS_LABELS[status] || status : 'Not prepared', tone: STATUS_TONES[status] || 'muted' },
-            { label: 'Automatic spending', value: view.automatic?.spendable ? 'Enabled' : 'Off', tone: view.automatic?.spendable ? 'ok' : 'muted' },
-            { label: 'Emergency pause', value: view.automatic?.emergencyPaused ? 'Paused' : 'Not paused', tone: view.automatic?.emergencyPaused ? 'warning' : 'muted' },
-            ...(policy ? [
-              { label: 'Expires', value: policy.expiresAt ? formatTimestamp(policy.expiresAt) : 'Not set', tone: 'muted' },
-              { label: 'Automatic retries', value: policy.retries === 0 ? 'None' : String(policy.retries), tone: 'muted' },
-              { label: 'Provider fallback', value: policy.providerFallback ? 'On' : 'Off', tone: 'muted' },
-              { label: 'Historical reclassification', value: policy.reclassifyExisting || policy.historicalBackfill ? 'On' : 'Off', tone: 'muted' },
-            ] : []),
+            { label: 'Automatic classification', value: emergencyPaused ? 'Paused by the environment' : 'Running', tone: emergencyPaused ? 'warning' : 'ok' },
+            { label: 'New posts', value: 'Queued as soon as they are collected', tone: 'muted' },
+            { label: 'Historical posts', value: 'Classified only when chosen for the collection', tone: 'muted' },
             { label: 'AI comparison', value: 'Only when an administrator requests it', tone: 'muted' },
           ]}
           />
-          {canPause || canRevoke ? (
-            <div className="ops-actions" style={{ marginTop: 12 }}>
-              {pending ? (
-                <>
-                  <span role="alert">{pending === 'pause' ? 'Pause all new automatic classification?' : 'Revoke the recurring authorization? It cannot be resumed from this page.'}</span>
-                  <button type="button" className="ops-btn is-danger-ghost" disabled={busy} onClick={confirmAction}>
-                    {pending === 'pause' ? 'Confirm pause' : 'Confirm revoke'}
-                  </button>
-                  <button type="button" className="ops-btn is-ghost" disabled={busy} onClick={() => setPending(null)}>Cancel</button>
-                </>
-              ) : (
-                <>
-                  {canPause ? <button type="button" className="ops-btn is-ghost" onClick={() => setPending('pause')}>Pause classification</button> : null}
-                  {canRevoke ? <button type="button" className="ops-btn is-danger-ghost" onClick={() => setPending('revoke')}>Revoke authorization</button> : null}
-                </>
-              )}
-            </div>
-          ) : null}
+          <p style={{ marginTop: 12 }}>
+            Pause, resume or stop all automation from <Link to="/ugc/admin/automation">Automation settings</Link>.
+          </p>
           <OpsTechnicalDetails summary="Notes">
             <ul>
-              <li>Activation and resume are owner-only server operations and are not available here.</li>
               <li>This page never starts a provider request.</li>
-              {policy ? <li>Models: {policy.classificationModel} and {policy.transcriptionModel}.</li> : null}
+              <li>A post is never classified from its caption alone. Visual content needs its media.</li>
             </ul>
           </OpsTechnicalDetails>
         </OpsSurface>
 
-        <OpsSurface title="Budget and capacity" meta={financials ? undefined : 'Amounts hidden'}>
+        <OpsSurface title="Provider spend" meta={financials ? 'For information only' : 'Amounts hidden'}>
           <OpsRows rows={[
-            { label: 'Monthly budget', value: financials && expenditure ? `${usd(expenditure.month?.committedUsd)} of ${usd(expenditure.limits?.monthlyCeilingUsd)} committed` : hidden, tone: 'muted' },
-            { label: 'Spent today', value: financials && expenditure ? `${usd(expenditure.day?.committedUsd)} of ${usd(expenditure.limits?.dailyCeilingUsd)}` : hidden, tone: 'muted' },
-            { label: 'Items still authorized today', value: capacity ? formatNumber(capacity.authorizedItemsRemaining) : 'No active policy', tone: capacity && capacity.authorizedItemsRemaining === 0 ? 'warning' : 'muted' },
-            { label: 'Classification requests left today', value: capacity ? formatNumber(capacity.classificationRequestsRemainingToday) : 'No active policy', tone: 'muted' },
-            { label: 'Transcription requests left today', value: capacity ? formatNumber(capacity.transcriptionRequestsRemainingToday) : 'No active policy', tone: 'muted' },
-            { label: 'Concurrent jobs in flight', value: capacity ? `${formatNumber(capacity.inFlight)} (slots free: ${formatNumber(capacity.concurrentSlots)})` : 'No active policy', tone: 'muted' },
+            { label: 'This month', value: financials && expenditure ? usd(expenditure.month?.totalUsd) : hidden, tone: 'muted' },
+            { label: 'Today', value: financials && expenditure ? usd(expenditure.today?.totalUsd) : hidden, tone: 'muted' },
+            { label: 'Cost per post', value: financials && expenditure ? usd(expenditure.costPerContentUsd) : hidden, tone: 'muted' },
+            { label: 'Classification requests today', value: financials && expenditure ? formatNumber(expenditure.today?.classificationRequests || 0) : hidden, tone: 'muted' },
+            { label: 'Transcription requests today', value: financials && expenditure ? formatNumber(expenditure.today?.transcriptionRequests || 0) : hidden, tone: 'muted' },
           ]}
           />
           {financials && expenditure ? (
-            <OpsTechnicalDetails summary="Provider expenditure this month">
+            <OpsTechnicalDetails summary="Provider spend this month">
               <ul>
                 <li>Confirmed from provider usage: {usd(expenditure.month?.confirmedUsd)}</li>
-                <li>Estimated upper bound: {usd(expenditure.month?.estimatedUsd)}</li>
-                <li>Unresolved exposure: {usd(expenditure.month?.unresolvedUsd)}</li>
-                <li>Unsettled charges today: {formatNumber(expenditure.day?.unsettledCharges || 0)}</li>
+                <li>Estimated: {usd(expenditure.month?.estimatedUsd)}</li>
+                <li>Unresolved: {usd(expenditure.month?.unresolvedUsd)}</li>
+                <li>Spend never limits or blocks classification.</li>
               </ul>
             </OpsTechnicalDetails>
           ) : null}
@@ -165,7 +102,6 @@ export default function ClassificationPanel() {
             { label: 'Successful', value: formatNumber(pipeline.successful || 0), tone: 'ok' },
             { label: 'Failed', value: formatNumber(pipeline.failed || 0), tone: pipeline.failed ? 'danger' : 'muted' },
             { label: 'Insufficient evidence', value: formatNumber(pipeline.insufficientEvidence || 0), tone: pipeline.insufficientEvidence ? 'warning' : 'muted' },
-            { label: 'Blocked by budget', value: formatNumber(pipeline.budgetBlocked || 0), tone: pipeline.budgetBlocked ? 'warning' : 'muted' },
             { label: 'Ambiguous submissions', value: formatNumber(pipeline.ambiguousSubmissions || 0), tone: pipeline.ambiguousSubmissions ? 'warning' : 'muted' },
           ]}
           />

@@ -17,15 +17,10 @@ import InfluencerOnboarding from './InfluencerOnboarding';
 
 const CADENCES = [
   ['twice_daily_ist', 'Twice daily, 6:00 AM and 4:00 PM IST'],
-  ['once_daily', 'Once daily'],
-  ['every_48h', 'Every 48 hours'],
-  ['every_72h', 'Every 72 hours'],
-  ['weekly', 'Weekly'],
   ['manual_only', 'Manual only'],
 ];
 
 const COLLECTION_LABELS = {
-  recurring_pilot: 'Recurring pilot',
   pending_initial_collection: 'Pending initial collection',
   awaiting_verification: 'Awaiting verification',
   completed: 'Collected',
@@ -36,20 +31,20 @@ const COLLECTION_LABELS = {
 const TRACKING_LABELS = {
   enabled: 'Automatic tracking on',
   paused: 'Paused',
-  disabled: 'Awaiting recurring authorization',
+  disabled: 'Automatic tracking off',
 };
 
 const HISTORICAL_LABELS = {
   requested: 'Historical collection requested',
   awaiting_verification: 'Historical collection waiting for verification',
-  awaiting_cost_approval: 'Historical collection waiting for approval',
-  authorized: 'Historical collection authorized',
+  awaiting_cost_approval: 'Historical collection waiting for confirmation',
+  authorized: 'Historical collection confirmed',
   queued: 'Historical collection queued',
   collecting: 'Collecting historical posts',
   ingesting: 'Storing historical posts',
   completed: 'Historical collection complete',
   partially_completed: 'Historical collection incomplete',
-  budget_exhausted: 'Historical collection stopped at its budget',
+  budget_exhausted: 'Historical collection stopped at an earlier limit',
   failed: 'Historical collection failed',
   cancelled: 'Historical collection cancelled',
 };
@@ -140,7 +135,6 @@ function mergeAnalytics(row, creators) {
 }
 
 function disableReason(row, action) {
-  if (row.pilotProtected) return 'The active recurring pilot was not changed.';
   if (row.status === 'archived') return 'Archived accounts stay stored. This action is unavailable.';
   if (action === 'verify' && row.identityStatus === 'verified') return 'This identity is already verified.';
   if (action === 'collect' && row.identityStatus !== 'verified') return 'Verification has to be stored before collection.';
@@ -221,7 +215,6 @@ function ActionMenu({ row, busy, children }) {
         <p><span>Last success</span><b>{when(row.lastSuccessfulSynchronization)}</b></p>
         <p><span>Next eligible</span><b>{when(row.nextEligibleSynchronization)}</b></p>
         <p><span>Synchronization</span><b>{row.automaticSynchronization || 'Unavailable'}</b></p>
-        {row.pilotProtected ? <p className="is-lock">The active recurring pilot was not changed.</p> : null}
         {row.status === 'archived' ? <p className="is-lock">Historical observations stay stored.</p> : null}
       </div>
       <div role="menu" aria-label={`Actions for ${name}`} onKeyDown={onMenuKey}>
@@ -385,10 +378,6 @@ export default function InfluencerManagement() {
   }, [params, refreshKey, requestKey]);
 
   async function runAction(row, action) {
-    if (row.pilotProtected) {
-      setNotice('The active recurring pilot was not changed.');
-      return;
-    }
     setBusyId(row.id);
     setNotice('');
     setError('');
@@ -409,10 +398,6 @@ export default function InfluencerManagement() {
       setError(`${admission.message}${next}`);
       return;
     }
-    if (!admission) {
-      setError('Initial collection stays closed until the server reports current financial eligibility.');
-      return;
-    }
     runAction(row, () => requestUgcInfluencerCollection(row.id));
   }
 
@@ -420,8 +405,7 @@ export default function InfluencerManagement() {
   const rows = directory?.influencers || [];
   const pages = Math.max(1, Math.ceil((directory?.total || 0) / filters.limit));
   const admission = directory?.collectionAdmission;
-  const usage = Number(admission?.estimateUsd);
-  const showAdmission = admission?.eligible === false && (admission.message || admission.nextEligibleAt || Number.isFinite(usage));
+  const showAdmission = admission?.eligible === false && Boolean(admission.message || admission.nextEligibleAt);
 
   return (
     <div className="ugc-influencers">
@@ -458,7 +442,6 @@ export default function InfluencerManagement() {
           <strong>{String(admission.message || '').toLowerCase().includes('queued') ? 'Initial collection queued' : 'Collection notice'}</strong>
           {admission.message ? <p>{admission.message}</p> : null}
           {admission.nextEligibleAt ? <p>Next eligible time: {formatTimestamp(admission.nextEligibleAt, 'Asia/Kolkata')} IST</p> : null}
-          {Number.isFinite(usage) ? <p>Observed five-item usage is ${usage.toFixed(4)}. Remaining credit is withheld.</p> : null}
         </aside>
       ) : null}
       {notice ? <p className="ugc-inf-toast" role="status">{notice}</p> : null}
@@ -513,7 +496,7 @@ export default function InfluencerManagement() {
               <option value="">Any synchronization</option>
               <option value="enabled">Automatic on</option>
               <option value="paused">Paused</option>
-              <option value="disabled">Awaiting authorization</option>
+              <option value="disabled">Automatic off</option>
               <option value="pending_initial_collection">Pending collection</option>
             </select>
           </label>
@@ -605,15 +588,15 @@ export default function InfluencerManagement() {
                           {(close) => (
                             <>
                               <Link role="menuitem" to={`/ugc/admin/creators/${row.creatorId}`} onClick={close}>View analytics</Link>
-                              <button type="button" role="menuitem" title={disableReason(row, 'verify') || undefined} disabled={row.pilotProtected || row.status === 'archived' || row.identityStatus === 'verified' || busyId === row.id} onClick={() => { close(); runAction(row, () => requestUgcInfluencerVerification(row.id)); }}>Verify account</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'collect') || undefined} disabled={row.pilotProtected || row.status === 'archived' || row.identityStatus !== 'verified' || busyId === row.id} onClick={() => { close(); requestCollection(row); }}>Initial collection</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'sync') || undefined} disabled={row.pilotProtected || row.status === 'archived' || busyId === row.id} onClick={() => { close(); runAction(row, () => postUgcOperation(row.id, 'synchronize', {})); }}>Sync now</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'schedule') || undefined} disabled={row.pilotProtected || row.status === 'archived'} onClick={() => { close(); setScheduling(row); }}>Configure schedule</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'pause') || undefined} disabled={row.pilotProtected || row.automaticSynchronization !== 'enabled'} onClick={() => { close(); runAction(row, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: false, paused: true })); }}>Pause automatic tracking</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'resume') || undefined} disabled={row.pilotProtected || row.automaticSynchronization !== 'paused'} onClick={() => { close(); runAction(row, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: true, paused: false })); }}>Resume authorized tracking</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'edit') || undefined} disabled={row.pilotProtected || row.status === 'archived'} onClick={() => { close(); setEditing(row); }}>Edit metadata</button>
+                              <button type="button" role="menuitem" title={disableReason(row, 'verify') || undefined} disabled={row.status === 'archived' || row.identityStatus === 'verified' || busyId === row.id} onClick={() => { close(); runAction(row, () => requestUgcInfluencerVerification(row.id)); }}>Verify account</button>
+                              <button type="button" role="menuitem" title={disableReason(row, 'collect') || undefined} disabled={row.status === 'archived' || row.identityStatus !== 'verified' || busyId === row.id} onClick={() => { close(); requestCollection(row); }}>Initial collection</button>
+                              <button type="button" role="menuitem" title={disableReason(row, 'sync') || undefined} disabled={row.status === 'archived' || busyId === row.id} onClick={() => { close(); runAction(row, () => postUgcOperation(row.id, 'synchronize', {})); }}>Sync now</button>
+                              <button type="button" role="menuitem" title={disableReason(row, 'schedule') || undefined} disabled={row.status === 'archived'} onClick={() => { close(); setScheduling(row); }}>Configure schedule</button>
+                              <button type="button" role="menuitem" title={disableReason(row, 'pause') || undefined} disabled={row.automaticSynchronization !== 'enabled'} onClick={() => { close(); runAction(row, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence === 'manual_only' ? 'twice_daily_ist' : (row.cadence || 'twice_daily_ist'), enabled: true, paused: true })); }}>Pause automatic tracking</button>
+                              <button type="button" role="menuitem" title={disableReason(row, 'resume') || undefined} disabled={row.automaticSynchronization !== 'paused'} onClick={() => { close(); runAction(row, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: true, paused: false })); }}>Resume automatic tracking</button>
+                              <button type="button" role="menuitem" title={disableReason(row, 'edit') || undefined} disabled={row.status === 'archived'} onClick={() => { close(); setEditing(row); }}>Edit metadata</button>
                               <Link role="menuitem" to={`/ugc/admin/comparisons?subjects=account:${row.id}`} onClick={close}>Add to comparisons</Link>
-                              <button type="button" role="menuitem" title={disableReason(row, 'archive') || undefined} disabled={row.pilotProtected || row.status === 'archived' || busyId === row.id} onClick={() => { if (window.confirm(`Archive @${row.username || 'this influencer'}? Historical observations stay stored.`)) { close(); runAction(row, () => archiveUgcInfluencer(row.id)); } }}>Archive influencer</button>
+                              <button type="button" role="menuitem" title={disableReason(row, 'archive') || undefined} disabled={row.status === 'archived' || busyId === row.id} onClick={() => { if (window.confirm(`Archive @${row.username || 'this influencer'}? Historical observations stay stored.`)) { close(); runAction(row, () => archiveUgcInfluencer(row.id)); } }}>Archive influencer</button>
                             </>
                           )}
                         </ActionMenu>
@@ -711,36 +694,35 @@ function EditInfluencer({ row, onClose, onSaved }) {
 function ScheduleInfluencer({ row, onClose, onSaved }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [on, setOn] = useState(row.automaticSynchronization === 'enabled' || row.automaticSynchronization === 'paused' || (row.cadence !== 'manual_only' && row.identityStatus === 'verified' && row.automaticSynchronization !== 'disabled'));
   async function onSubmit(event) {
     event.preventDefault();
     if (saving) return;
-    const cadence = String(new FormData(event.currentTarget).get('cadence'));
     setSaving(true);
     setError('');
-    const response = await configureUgcInfluencerSchedule(row.id, { cadence, enabled: false, paused: false });
+    const response = await configureUgcInfluencerSchedule(row.id, { cadence: on ? 'twice_daily_ist' : 'manual_only', enabled: on, paused: false });
     setSaving(false);
     if (!response?.success) {
       setError(response?.message || 'The schedule was not saved.');
       return;
     }
-    onSaved(response.data?.message || 'The preference was saved. Recurring collection stays off without its own authorization.');
+    onSaved(response.data?.message || (on ? 'Automatic collection is on. The latest posts are collected at 6:00 AM and 4:00 PM IST.' : 'Automatic collection is off for this influencer.'));
   }
   return (
     <WorkspaceDialog
       title={`Schedule @${row.username || 'influencer'}`}
-      note="Choosing 6:00 AM and 4:00 PM IST, or another frequency, does not authorize recurring execution."
+      note="Verified influencers are collected automatically at 6:00 AM and 4:00 PM IST."
       onClose={onClose}
     >
       <form className="ugc-inf-form" onSubmit={onSubmit}>
-        <label className="ugc-field-block"><span>Preferred frequency</span>
-          <select name="cadence" aria-label="Schedule frequency" defaultValue={row.cadence || 'twice_daily_ist'}>
-            {CADENCES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+        <label className="ugc-hist-check">
+          <input type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} aria-label="Collect automatically" />
+          <span><strong>Collect automatically</strong>. The five latest posts are read and their metrics are updated at 6:00 AM and 4:00 PM IST.</span>
         </label>
         {error ? <p className="ugc-onboard-error" role="alert">{error}</p> : null}
         <div className="ugc-inf-foot-actions">
           <button type="button" className="ugc-btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="ugc-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Save preference'}</button>
+          <button type="submit" className="ugc-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
         </div>
       </form>
     </WorkspaceDialog>

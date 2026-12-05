@@ -22,7 +22,7 @@ const OUTCOME_LABEL = {
   provider_unavailable: 'Failed',
   submission_unknown: 'Submission unknown',
   skipped: 'Skipped',
-  budget_blocked: 'Waiting for spend cap',
+  budget_blocked: 'Queued',
   not_classified: 'Not classified',
 };
 
@@ -104,13 +104,13 @@ export const OUTCOME_BRANCHES = [
   { key: 'review', label: 'Needs review', states: ['review_required'] },
   { key: 'unclassified', label: 'Unclassified', states: ['insufficient_evidence', 'human_unclassified', 'not_classified'] },
   { key: 'failed', label: 'Failed', states: ['failed', 'provider_failed', 'provider_unavailable', 'submission_unknown'] },
-  { key: 'waiting', label: 'Waiting for cap', states: ['budget_blocked'] },
+  { key: 'waiting', label: 'Queued (earlier restriction)', states: ['budget_blocked'] },
 ];
 
 const ERROR_CATEGORY = {
   provider_timeout: 'Provider timeout',
   rate_limited: 'Rate limiting',
-  budget_blocked: 'Financial restriction',
+  budget_blocked: 'Queued',
   invalid_model_response: 'Response validation failure',
   evidence_missing: 'Missing evidence',
   candidate_not_persisted: 'Persistence failure',
