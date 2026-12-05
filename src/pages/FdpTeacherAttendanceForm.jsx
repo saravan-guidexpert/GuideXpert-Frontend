@@ -1,21 +1,13 @@
 import { useEffect, useState } from 'react';
 import { submitFdpTeacherAttendance } from '../utils/api';
-
-const SUBJECTS = [
-  'Physics',
-  'Chemistry',
-  'Maths',
-  'Statistics',
-  'Computer Science',
-  'Biology',
-  'Commerce',
-  'Arts',
-  'Kannada',
-  'English',
-  'Sanskrit',
-  'Social Science',
-  'Others',
-];
+import { Field, FdpCard, FdpHeader, SuccessPanel } from '../components/fdp/FdpFormParts';
+import {
+  FDP_SUBJECTS,
+  inputBad,
+  inputBase,
+  inputOk,
+  selectArrow,
+} from '../components/fdp/fdpFormConstants';
 
 const INITIAL = { name: '', mobileNumber: '', teachingSubject: '', schoolOrCollege: '', city: '' };
 
@@ -45,43 +37,6 @@ const VALIDATORS = {
     return '';
   },
 };
-
-const inputBase =
-  'block w-full rounded-lg border bg-white px-3.5 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none transition focus:ring-4 disabled:bg-slate-50 disabled:text-slate-500';
-const inputOk = 'border-slate-300 focus:border-[#8c2822] focus:ring-[#8c2822]/10';
-const inputBad = 'border-red-400 focus:border-red-500 focus:ring-red-500/10';
-
-function Field({ id, label, error, children }) {
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      {children}
-      {error ? (
-        <p id={`${id}-error`} role="alert" className="mt-1.5 text-xs font-medium text-red-600">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function Header({ title, subtitle }) {
-  return (
-    <div className="bg-[#8c2822] px-6 py-6 sm:px-8">
-      <img
-        src="/niat-lockup.svg"
-        alt="NIAT - NxtWave of Innovation in Advanced Technologies"
-        width={171}
-        height={40}
-        className="h-10 w-auto"
-      />
-      <h1 className="mt-5 text-xl font-semibold tracking-tight text-white sm:text-2xl">{title}</h1>
-      {subtitle ? <p className="mt-1 text-sm text-white/80">{subtitle}</p> : null}
-    </div>
-  );
-}
 
 /**
  * Public FDP teacher attendance form.
@@ -161,29 +116,18 @@ export default function FdpTeacherAttendanceForm() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-100 px-4 py-8 sm:py-12">
-      <div className="mx-auto w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08),0_10px_30px_-10px_rgba(15,23,42,0.15)]">
-        {submitted ? (
-          <>
-            <Header title="FDP Teacher Attendance" />
-            <div className="px-6 py-12 text-center sm:px-8">
-              <div
-                className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"
-                aria-hidden="true"
-              >
-                <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
-                </svg>
-              </div>
-              <h2 className="text-lg font-semibold text-slate-900">Attendance recorded</h2>
-              <p className="mt-1.5 text-sm text-slate-500">
-                Thank you, {values.name.trim().split(' ')[0]}. Your attendance has been marked successfully.
-              </p>
-            </div>
-          </>
-        ) : (
-          <>
-            <Header title="FDP Teacher Attendance" subtitle="Please fill in your details to mark your attendance." />
+    <FdpCard>
+      {submitted ? (
+        <>
+          <FdpHeader title="FDP Teacher Attendance" />
+          <SuccessPanel
+            title="Attendance recorded"
+            message={`Thank you, ${values.name.trim().split(' ')[0]}. Your attendance has been marked successfully.`}
+          />
+        </>
+      ) : (
+        <>
+          <FdpHeader title="FDP Teacher Attendance" subtitle="Please fill in your details to mark your attendance." />
             <form onSubmit={handleSubmit} noValidate className="space-y-5 px-6 py-7 sm:px-8">
               <Field id="fdp-name" label="Name" error={errors.name}>
                 <input {...fieldProps('name')} type="text" autoComplete="name" maxLength={100} placeholder="Your full name" />
@@ -212,14 +156,12 @@ export default function FdpTeacherAttendanceForm() {
                   className={`${inputBase.replace('text-slate-900', values.teachingSubject ? 'text-slate-900' : 'text-slate-400')} cursor-pointer appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-10 ${
                     errors.teachingSubject ? inputBad : inputOk
                   }`}
-                  style={{
-                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")`,
-                  }}
+                  style={{ backgroundImage: selectArrow }}
                 >
                   <option value="" disabled>
                     Select one
                   </option>
-                  {SUBJECTS.map((subject) => (
+                  {FDP_SUBJECTS.map((subject) => (
                     <option key={subject} value={subject} className="text-slate-900">
                       {subject}
                     </option>
@@ -249,9 +191,8 @@ export default function FdpTeacherAttendanceForm() {
                 {submitting ? 'Submitting…' : 'Submit'}
               </button>
             </form>
-          </>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </FdpCard>
   );
 }

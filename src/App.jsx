@@ -23,6 +23,7 @@ import IitCounsellingMeetHindi from './pages/IitCounsellingMeetHindi';
 import IitFirstForm from './pages/IitFirstForm';
 import CollegeDostForm from './pages/CollegeDostForm';
 import FdpTeacherAttendanceForm from './pages/FdpTeacherAttendanceForm';
+import FdpTeacherFeedbackForm from './pages/FdpTeacherFeedbackForm';
 import CdgxMeet from './pages/CdgxMeet';
 import IitSecondForm from './pages/IitSecondForm';
 import TrainingMeeting from './pages/TrainingMeeting';
@@ -380,6 +381,7 @@ function App() {
           <Route path="/Iitfirstform" element={<IitFirstForm />} />
           <Route path="/collegedost" element={<CollegeDostForm />} />
           <Route path="/fdp-attendance" element={<FdpTeacherAttendanceForm />} />
+          <Route path="/fdp-feedback" element={<FdpTeacherFeedbackForm />} />
           <Route path="/cdgxmeet" element={<CdgxMeet />} />
           <Route path="/iitsecondform" element={<IitSecondForm />} />
           <Route path="/Iitsecondform" element={<IitSecondForm />} />
