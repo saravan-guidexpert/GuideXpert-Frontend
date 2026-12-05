@@ -166,7 +166,7 @@ describe('influencer onboarding wizard', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/not saved/)
-    expect(screen.queryByText(/Automatic collection was saved/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Automatic synchronization was saved/)).not.toBeInTheDocument()
     expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('a1', { cadence: 'twice_daily_ist', enabled: true })
   })
 
@@ -224,23 +224,39 @@ describe('influencer onboarding wizard', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled()
-    expect(screen.getByRole('checkbox', { name: 'Collect automatically' })).not.toBeChecked()
+    // Registering only is a collection choice. It does not change the automatic synchronization preference.
+    expect(screen.getByRole('checkbox', { name: 'Automatically synchronize new posts' })).toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
-    await screen.findByText(/Automatic collection was saved off/)
+    await screen.findByText(/Automatic synchronization was saved on/)
+    expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('a1', { cadence: 'twice_daily_ist', enabled: true })
+  })
+
+  it('keeps an explicit off choice for automatic synchronization', async () => {
+    await reachCollectionStep()
+    setUgcInfluencerCollectionMode.mockResolvedValue({ success: true, data: { initialCollectionMode: 'register_only' } })
+    fireEvent.click(screen.getByRole('radio', { name: /Register account only/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Register account only' }))
+    await screen.findByText('Collection choice saved')
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Automatically synchronize new posts' }))
+    expect(screen.getByRole('checkbox', { name: 'Automatically synchronize new posts' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+    await screen.findByText(/Automatic synchronization was saved off/)
     expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('a1', { cadence: 'manual_only', enabled: false })
   })
 
-  it('offers automatic collection on by default and never mentions authorization or cost', async () => {
+  it('offers automatic synchronization on by default and never mentions authorization or cost', async () => {
     registerUgcInfluencer.mockResolvedValue({
       success: true,
       data: { account: { id: 'a1', creatorId: 'c1', onboardingStage: 'pending_verification' } },
     })
     renderWizard()
-    expect(screen.getByRole('checkbox', { name: /Collect the latest five posts automatically/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Automatically synchronize new posts' })).toBeChecked()
+    expect(screen.getByText(/Sync schedule: 6:00 AM IST and 4:00 PM IST/)).toBeInTheDocument()
     expect(screen.queryByText(/authoriz|\$0\.|reservation cap|recurring/i)).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/Instagram username/), { target: { value: '@New.Creator' } })
     fireEvent.click(screen.getByRole('button', { name: 'Review account' }))
-    expect(screen.getByText(/On, at 6:00 AM and 4:00 PM IST/)).toBeInTheDocument()
+    expect(screen.getByText(/On\. 6:00 AM IST and 4:00 PM IST/)).toBeInTheDocument()
     expect(screen.queryByText(/authoriz|\$0\.|recurring/i)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
     await screen.findByText(/Verification has not started/)
