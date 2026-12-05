@@ -297,8 +297,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   function chooseCollectionMode(mode) {
     setError('');
     setCollectionMode(mode);
-    // Registering only means nothing is collected now, so automatic collection starts switched off.
-    setAutoSync(mode !== 'register_only');
+    // The automatic sync preference is its own choice. The collection mode never changes it.
     if (mode !== 'register_only') setSavedMode(null);
   }
 
@@ -385,9 +384,10 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                   </div>
                   <label className="ugc-field-block"><span>Tags</span><input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="launch, beauty" /></label>
                   <label className="ugc-hist-check">
-                    <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} />
-                    <span>Collect the latest five posts automatically at 6:00 AM and 4:00 PM IST once the account is verified.</span>
+                    <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} aria-label="Automatically synchronize new posts" />
+                    <span><strong>Automatically synchronize new posts</strong> once the account is verified.</span>
                   </label>
+                  <p className="ugc-inf-hint" id="ugc-sync-schedule">Sync schedule: 6:00 AM IST and 4:00 PM IST, every day. This does not depend on historical collection.</p>
                   <details className="ugc-inf-notes">
                     <summary>Internal notes</summary>
                     <label className="ugc-field-block"><span>Internal notes</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
@@ -422,7 +422,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                   <section className="ugc-inf-review">
                     <h3>Automatic collection</h3>
                     <dl>
-                      <div><dt>Latest five posts</dt><dd>{autoSync ? 'On, at 6:00 AM and 4:00 PM IST after verification.' : 'Off. You can turn it on later.'}</dd></div>
+                      <div><dt>Automatically synchronize new posts</dt><dd>{autoSync ? 'On. 6:00 AM IST and 4:00 PM IST, after verification.' : 'Off. You can turn it on later.'}</dd></div>
                     </dl>
                   </section>
                   <section className="ugc-inf-review">
@@ -498,11 +498,11 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
               {step === 4 ? (
                 <form id="ugc-onboard-schedule" className="ugc-inf-form" onSubmit={saveSchedule}>
                   <label className="ugc-hist-check">
-                    <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} aria-label="Collect automatically" />
-                    <span><strong>Collect automatically</strong> at 6:00 AM and 4:00 PM IST. The five latest posts are read and their metrics are updated.</span>
+                    <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} aria-label="Automatically synchronize new posts" />
+                    <span><strong>Automatically synchronize new posts</strong> at 6:00 AM IST and 4:00 PM IST. New posts are retrieved and their metrics are updated.</span>
                   </label>
                   <dl className="ugc-inf-facts">
-                    <div><dt>Schedule</dt><dd>{autoSync ? '6:00 AM and 4:00 PM IST, every day.' : 'Off. Collect manually from the influencer page.'}</dd></div>
+                    <div><dt>Schedule</dt><dd>{autoSync ? '6:00 AM IST and 4:00 PM IST, every day.' : 'Off. Collect manually from the influencer page.'}</dd></div>
                     <div><dt>Next collection</dt><dd>{autoSync ? (admission?.nextEligibleAt ? whenStamp(admission.nextEligibleAt) : 'The next 6:00 AM or 4:00 PM IST window.') : 'Not scheduled.'}</dd></div>
                     <div><dt>Genre classification</dt><dd>New posts are queued for classification automatically.</dd></div>
                   </dl>
@@ -521,7 +521,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                       : (collectionMode === 'historical'
                         ? `Historical collection ${historicalDone ? 'is confirmed. Progress is shown on the influencer page.' : 'has not been confirmed'}.`
                         : `Initial collection ${collected ? 'completed' : 'is not stored'}.`)}</li>
-                    <li className="is-done">Automatic collection was saved {autoSync ? 'on (6:00 AM and 4:00 PM IST)' : 'off'}.</li>
+                    <li className="is-done">Automatic synchronization was saved {autoSync ? 'on (6:00 AM IST and 4:00 PM IST)' : 'off'}.</li>
                   </ul>
                   {(status?.blockers || []).map((reason) => <p key={reason} className="ugc-inf-hint">{reason}</p>)}
                 </div>
