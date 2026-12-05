@@ -83,26 +83,72 @@
   padding: 6px 10px;
 }
 
+/* Compact inline actions: quiet by default, clearer on hover/focus. */
 .ugc-orig-text {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 4px 16px;
   font-size: 12px;
+  line-height: 1.4;
 }
 
 .ugc-orig-text a,
 .ugc-orig-text button {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--ugc-orig-muted, #71717a);
   font: inherit;
-  text-decoration: underline;
+  font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.ugc-orig-text a svg,
+.ugc-orig-text button svg {
+  flex: none;
+  opacity: 0.85;
+}
+
+.ugc-orig-text a:hover,
+.ugc-orig-text button:hover {
+  color: var(--ugc-orig-text, #18181b);
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* A small dot between the two actions. */
+.ugc-orig-text a + button {
+  position: relative;
+}
+
+.ugc-orig-text a + button::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 2px;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.ugc-orig-text button[data-state="copied"] {
+  color: var(--ugc-orig-success, #15803d);
+}
+
+.ugc-orig-text-error {
+  color: var(--ugc-orig-danger, #b91c1c);
 }
 
 .ugc-orig-rank {
@@ -189,6 +235,7 @@
   --ugc-orig-strong-hover: #e4e4e7;
   --ugc-orig-focus: #a5b4fc;
   --ugc-orig-danger: #fca5a5;
+  --ugc-orig-success: #86efac;
 }
 
 @media (max-width: 640px) {

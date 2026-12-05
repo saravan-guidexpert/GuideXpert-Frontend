@@ -2022,41 +2022,94 @@ span.ugc-ig-avatar { display: grid; place-items: center; }
 .ugc-ig-method h3 { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
 .ugc-ig-method-grid p { margin-top: 6px; color: var(--ia-ink-2); font-size: 13px; line-height: 1.5; }
 
-.ugc-ig-accounts select {
-  height: 38px;
-  width: min(420px, 100%);
-  padding: 0 12px;
+/* Accounts: one quiet card, labelled stat columns, clear selected row. */
+.ugc-ig-accounts {
+  overflow: hidden;
   border: 1px solid var(--ia-line);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--ia-surface);
-  color: var(--ia-ink);
-  font: inherit;
-  font-size: 13px;
 }
-.ugc-ig-accounts ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.ugc-ig-accounts-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--ia-line);
+}
+.ugc-ig-accounts-head h2 { font-size: 13px; font-weight: 600; letter-spacing: -0.005em; }
+.ugc-ig-accounts-head span { color: var(--ia-muted); font-size: 12px; }
+.ugc-ig-accounts ul { margin: 0; padding: 0; list-style: none; }
+.ugc-ig-accounts li + li { border-top: 1px solid var(--ia-line); }
 .ugc-ig-accounts button {
+  position: relative;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  gap: 2px 10px;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
   width: 100%;
-  padding: 8px;
+  padding: 12px 16px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
   transition: background-color var(--ia-ease);
 }
+.ugc-ig-accounts button::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: transparent;
+  transition: background-color var(--ia-ease);
+}
 .ugc-ig-accounts button:hover { background: var(--ia-surface-2); }
 .ugc-ig-accounts button.is-selected { background: var(--ia-soft); }
-.ugc-ig-accounts .ugc-avatar { grid-row: span 2; background: var(--ia-surface-2); color: var(--ia-ink-2); }
+.ugc-ig-accounts button.is-selected::before { background: var(--ia-accent); }
+.ugc-ig-accounts button:focus-visible { outline: 2px solid var(--ia-accent); outline-offset: -2px; }
+.ugc-ig-accounts .ugc-avatar {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ia-line);
+  background: var(--ia-surface);
+  color: var(--ia-ink-2);
+}
+.ugc-ig-accounts button.is-selected .ugc-avatar { border-color: transparent; background: var(--ia-accent); color: #fff; }
+.ugc-ig-acc-id { min-width: 0; }
 .ugc-ig-accounts strong,
 .ugc-ig-accounts em { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ugc-ig-accounts em { color: var(--ia-muted); font-size: 12px; font-style: normal; }
-.ugc-ig-accounts button > span:last-child { grid-column: 2; color: var(--ia-muted); font-size: 12px; }
+.ugc-ig-accounts strong { color: var(--ia-ink); font-size: 14px; font-weight: 600; line-height: 1.3; }
+.ugc-ig-accounts em { margin-top: 1px; color: var(--ia-muted); font-size: 12px; font-style: normal; }
+.ugc-ig-acc-stats {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+.ugc-ig-acc-stats > span { min-width: 0; }
+.ugc-ig-acc-stats small {
+  display: block;
+  color: var(--ia-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.ugc-ig-acc-stats b {
+  display: block;
+  margin-top: 2px;
+  color: var(--ia-ink);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 @container (min-width: 720px) {
+  .ugc-ig-accounts button { grid-template-columns: 36px minmax(0, 1fr) minmax(320px, 46%); }
+  .ugc-ig-acc-stats { grid-column: 3; }
+  .ugc-ig-acc-stats > span { text-align: right; }
   .ugc-ig-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ugc-ig-method-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
