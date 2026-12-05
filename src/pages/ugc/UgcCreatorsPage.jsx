@@ -32,14 +32,14 @@ import InfluencerOnboarding from './InfluencerOnboarding';
 
 const DEFAULT_FILTERS = { q: '', status: 'active', platform: '' };
 const DIRECTORY_COLUMNS = [
-  { label: 'Creator', width: '18%' },
-  { label: 'Organization', width: '11%' },
-  { label: 'Accounts', width: '16%' },
-  { label: 'Audience', width: '12%' },
-  { label: 'Collected', width: '11%' },
-  { label: 'Status', width: '13%' },
+  { label: 'Creator', width: '16%' },
+  { label: 'Organization', width: '9%' },
+  { label: 'Accounts', width: '15%' },
+  { label: 'Audience', width: '11%' },
+  { label: 'Collected', width: '12%' },
+  { label: 'Status', width: '14%' },
   { label: 'Last observed', width: '10%' },
-  { label: 'Actions', width: '9%' },
+  { label: 'Actions', width: '13%' },
 ];
 
 function Field({ label, required = false, children }) {
@@ -49,6 +49,12 @@ function Field({ label, required = false, children }) {
       {children}
     </label>
   );
+}
+
+function avatarHue(seed) {
+  let hash = 0;
+  for (const char of String(seed || 'x')) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return hash;
 }
 
 function initials(name) {
@@ -471,7 +477,7 @@ function CreatorDetail({ creatorId, notice, onBack }) {
 function Identity({ creator }) {
   return (
     <div className="ugc-creator is-directory">
-      <span className="ugc-avatar" aria-hidden="true">{initials(creator.displayName)}</span>
+      <span className="ugc-avatar" style={{ '--hue': avatarHue(creator.displayName) }} aria-hidden="true">{initials(creator.displayName)}</span>
       <span>
         <strong title={creator.displayName}>{creator.displayName}</strong>
       </span>
@@ -551,6 +557,15 @@ function Collected({ analytics }) {
       <span className="ugc-num">{formatNumber(collected.tracked)}</span>
       <span className="ugc-sub">Collected items</span>
       {collected.provider != null ? <span className="ugc-sub">{formatNumber(collected.provider)} provider-reported</span> : null}
+      {collected.provider ? (
+        <span
+          className="ugc-cbar"
+          role="img"
+          aria-label={`${Math.min(100, Math.round((collected.tracked / collected.provider) * 100))}% of provider-reported items collected`}
+        >
+          <i style={{ width: `${Math.max(3, Math.min(100, (collected.tracked / collected.provider) * 100))}%` }} />
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -558,10 +573,11 @@ function Collected({ analytics }) {
 function StatusCell({ creator }) {
   const verification = verificationSummary(creator);
   const active = creator.status !== 'archived';
+  const tone = verification === 'Verified' ? 'ok' : verification === 'Pending verification' ? 'wait' : 'muted';
   return (
     <div className="ugc-status">
-      <span className="ugc-status-line" title="Identity verification stored in GuideXpert. This is not a platform verification badge.">
-        {verification === 'Verified' ? <LuBadgeCheck size={14} className="ugc-verified-icon" aria-hidden="true" /> : <i className={`ugc-dot${verification === 'Pending verification' ? ' is-wait' : ''}`} aria-hidden="true" />}
+      <span className={`ugc-pill is-${tone}`} title="Identity verification stored in GuideXpert. This is not a platform verification badge.">
+        {verification === 'Verified' ? <LuBadgeCheck size={13} aria-hidden="true" /> : <i className="ugc-dot" aria-hidden="true" />}
         <span>{verification}</span>
       </span>
       <span className="ugc-status-line">
@@ -586,7 +602,7 @@ function Observed({ analytics, timezone }) {
 function RowActions({ creator, onOpen }) {
   return (
     <div className="ugc-row-actions">
-      <button type="button" className="ugc-action" onClick={onOpen}>Open</button>
+      <button type="button" className="ugc-action is-open" onClick={onOpen}>Open</button>
       {creator.status === 'active' ? (
         <Link className="ugc-action" to={`/ugc/admin/creators/${creator.id}`} aria-label="View analytics">Analytics</Link>
       ) : null}
@@ -822,7 +838,7 @@ export default function UgcCreatorsPage() {
       ) : null}
 
       {mode === 'list' ? (
-        <section className="ugc-grid-card" aria-busy={loading ? 'true' : 'false'}>
+        <section className="ugc-grid-card ugc-cdir" aria-busy={loading ? 'true' : 'false'}>
           <div className="ugc-dir-head">
             <div>
               <h2>Creator directory</h2>
@@ -939,7 +955,7 @@ export default function UgcCreatorsPage() {
                 </thead>
                 <tbody>
                   {creators.map((creator) => (
-                    <tr key={creator.id}>
+                    <tr key={creator.id} className={creator.status === 'archived' ? 'is-archived' : undefined}>
                       <td><Identity creator={creator} /></td>
                       <td><Organization creator={creator} /></td>
                       <td><Accounts creator={creator} analytics={analyticsByCreator[creator.id]} onOpen={() => openCreator(creator.id)} /></td>

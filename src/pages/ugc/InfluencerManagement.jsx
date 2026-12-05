@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
-import { LuEllipsis, LuPlus, LuSearch, LuX } from 'react-icons/lu';
+import { LuArrowRight, LuBadgeCheck, LuClock, LuEllipsis, LuPlus, LuSearch, LuX } from 'react-icons/lu';
 import {
   archiveUgcInfluencer,
   configureUgcInfluencerSchedule,
@@ -111,12 +111,37 @@ function historicalProgressLine(job) {
   return `${stored} stored${reported}${detail}`;
 }
 
+// A stable hue per influencer, so each avatar is recognisable at a glance.
+function avatarHue(seed) {
+  let hash = 0;
+  for (const char of String(seed || 'x')) hash = (hash * 31 + char.charCodeAt(0)) % 360;
+  return hash;
+}
+
 function Portrait({ row }) {
   const [failed, setFailed] = useState(false);
-  if (row.profileImageRef && !failed) {
-    return <img className="ugc-inf-photo" src={row.profileImageRef} alt="" onError={() => setFailed(true)} />;
-  }
-  return <span className="ugc-avatar" aria-hidden="true">{initials(row.displayName || row.username)}</span>;
+  const verified = row.identityStatus === 'verified';
+  const face = row.profileImageRef && !failed
+    ? <img className="ugc-inf-photo" src={row.profileImageRef} alt="" onError={() => setFailed(true)} />
+    : <span className="ugc-avatar" style={{ '--hue': avatarHue(row.username || row.displayName) }} aria-hidden="true">{initials(row.displayName || row.username)}</span>;
+  return (
+    <span className="ugc-inf-who">
+      {face}
+      {verified ? <LuBadgeCheck className="ugc-inf-vbadge" size={15} aria-hidden="true" /> : null}
+    </span>
+  );
+}
+
+function collectionTone(row) {
+  if (row.status === 'archived' || row.latestCollectionStatus === 'archived') return 'muted';
+  if (row.latestCollectionStatus === 'completed') return 'ok';
+  if (row.latestCollectionStatus === 'pending_initial_collection' || row.latestCollectionStatus === 'awaiting_verification') return 'wait';
+  return 'neutral';
+}
+
+function percent(part, whole) {
+  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return null;
+  return Math.max(0, Math.min(100, Math.round((part / whole) * 100)));
 }
 
 function mergeAnalytics(row, creators) {
@@ -542,8 +567,10 @@ export default function InfluencerManagement() {
                   const followersKnown = row.followersAvailable && Number.isFinite(row.followers);
                   const reportedKnown = row.providerReportedPostsAvailable && Number.isFinite(row.providerReportedPosts);
                   const collectedKnown = Number.isInteger(row.collectedContent);
+                  const coverage = collectedKnown && reportedKnown ? percent(row.collectedContent, row.providerReportedPosts) : null;
+                  const tracking = row.status === 'archived' ? '' : row.automaticSynchronization;
                   return (
-                    <tr key={row.id}>
+                    <tr key={row.id} className={row.status === 'archived' ? 'is-archived' : undefined}>
                       <td data-label="Influencer">
                         <div className="ugc-creator">
                           <Portrait row={row} />
@@ -562,6 +589,11 @@ export default function InfluencerManagement() {
                         <div className="ugc-inf-content">
                           <span><b>{countText(row.collectedContent, collectedKnown)}</b> collected</span>
                           <span className="is-reported">{reportedKnown ? `${countText(row.providerReportedPosts, true)} provider-reported` : 'Provider-reported unavailable'}</span>
+                          {coverage != null ? (
+                            <span className="ugc-inf-bar" role="img" aria-label={`${coverage}% of provider-reported posts collected`} title={`${coverage}% of provider-reported posts collected`}>
+                              <i style={{ width: `${coverage}%` }} />
+                            </span>
+                          ) : null}
                         </div>
                       </td>
                       <td data-label="Identity">
@@ -572,13 +604,21 @@ export default function InfluencerManagement() {
                       </td>
                       <td data-label="Monitoring">
                         <div className="ugc-inf-monitor">
-                          <strong>{COLLECTION_LABELS[row.latestCollectionStatus] || row.latestCollectionStatus || 'Not started'}</strong>
-                          <span>{monitoringLine(row)}</span>
+                          <strong className={`ugc-inf-state is-${collectionTone(row)}`}>{COLLECTION_LABELS[row.latestCollectionStatus] || row.latestCollectionStatus || 'Not started'}</strong>
+                          <span className="ugc-inf-next"><LuClock size={12} aria-hidden="true" />{monitoringLine(row)}</span>
+                          {tracking === 'paused' || tracking === 'disabled' ? (
+                            <span className={`ugc-inf-auto is-${tracking}`}>{tracking === 'paused' ? 'Automatic tracking paused' : 'Automatic tracking off'}</span>
+                          ) : null}
                           {row.historicalCollection ? (
                             <div className="ugc-inf-hist" data-historical-status={row.historicalCollection.status}>
                               <strong>{HISTORICAL_LABELS[row.historicalCollection.status] || 'Historical collection'}</strong>
                               <span>{historicalProgressLine(row.historicalCollection)}</span>
-                              <Link to={`/ugc/admin/creators/${row.creatorId}?section=collection`}>View collection progress</Link>
+                              {percent(row.historicalCollection.stored, row.historicalCollection.reported) != null ? (
+                                <span className="ugc-inf-hbar" aria-hidden="true">
+                                  <i style={{ width: `${percent(row.historicalCollection.stored, row.historicalCollection.reported)}%` }} />
+                                </span>
+                              ) : null}
+                              <Link to={`/ugc/admin/creators/${row.creatorId}?section=collection`}>View collection progress<LuArrowRight size={12} aria-hidden="true" /></Link>
                             </div>
                           ) : null}
                         </div>

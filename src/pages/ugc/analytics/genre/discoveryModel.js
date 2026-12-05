@@ -1,5 +1,14 @@
 import { formatLabel, shortDate, stateLabel } from './constants';
 
+// Stored taxonomy values can arrive as ids ("exam_preparation"). Show them as words.
+function readableTaxon(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/[\s]/.test(raw) && raw !== raw.toLowerCase()) return raw;
+  const words = raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  return words.replace(/(^|\s)([a-z])/g, (_, space, letter) => `${space}${letter.toUpperCase()}`);
+}
+
 export function discoveryPostFromSources({ source, account, stored, workspaceRow, taxonomy }) {
   const contentId = source?.contentId || source?.id || workspaceRow?.id || '';
   const format = source?.format && source.format !== 'unknown'
@@ -57,6 +66,9 @@ export function discoveryPostFromSources({ source, account, stored, workspaceRow
     comments: stored?.comments || null,
     views: stored?.views || null,
     genreLabel: assigned ? (known?.name || genreId) : 'Unclassified',
+    assigned,
+    // The finer topic inside the primary genre. Falls back to the detailed genre when no subgenre is stored.
+    subgenreLabel: assigned ? readableTaxon(stored?.subgenre || stored?.detailedGenre) : '',
     status,
     statusLabel: stored?.state ? stateLabel(stored.state) : (assigned ? 'Stored classification' : 'Unclassified'),
     evidenceNote,

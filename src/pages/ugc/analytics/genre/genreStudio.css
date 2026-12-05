@@ -1485,3 +1485,593 @@
 .ugc-genre-review-head h1 {
   font-size: 30px;
 }
+
+/* ---- Discovery card refinements ------------------------------------------
+   The genre panel is the point of this card, so it is an inset, tinted panel:
+   genre first, subgenre beneath it, then the supporting facts. */
+.ugc-genre .ugc-discovery-card {
+  padding: 14px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ugc-genre .ugc-discovery-card:hover {
+  box-shadow: 0 2px 10px rgba(16, 24, 40, 0.07);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--genre-divider);
+  border-radius: 10px;
+  background: var(--genre-surface-muted);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel.is-assigned {
+  border-color: color-mix(in srgb, var(--genre-selection) 20%, transparent);
+  background: var(--genre-selection-bg);
+}
+
+.ugc-discovery-intel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ugc-discovery-taxonomy {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ugc-genre .ugc-discovery-intel .ugc-discovery-genre {
+  color: var(--genre-text-muted);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.ugc-genre .ugc-discovery-intel.is-assigned .ugc-discovery-genre {
+  color: var(--genre-selection);
+}
+
+.ugc-discovery-subgenre {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--genre-selection) 35%, transparent);
+  min-width: 0;
+}
+
+.ugc-discovery-subgenre span {
+  color: var(--genre-text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ugc-discovery-subgenre strong {
+  color: var(--genre-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.ugc-genre .ugc-discovery-intel dl {
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--genre-text-muted) 18%, transparent);
+}
+
+.ugc-genre .ugc-discovery-intel-head .ugc-discovery-kicker {
+  letter-spacing: 0.08em;
+}
+
+/* ---- Content card, media-first layout --------------------------------------
+   Thumbnail, content and a tinted Genre Intelligence panel. The colours are
+   scoped to the card so the rest of the Genre Studio keeps its own palette. */
+.ugc-genre .ugc-discovery-card {
+  --dc-display: "Space Grotesk", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --dc-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --dc-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --dc-ink: #0f0f14;
+  --dc-muted: #646473;
+  --dc-subtle: #8a8a9a;
+  --dc-line: rgba(15, 15, 20, 0.1);
+  --dc-surface: #ffffff;
+  --dc-violet: #5b46f6;
+  --dc-violet-deep: #4632d8;
+  --dc-tint: #f4f2ff;
+  --dc-tint-border: #ddd6fe;
+  --dc-mint-bg: #ecfdf5;
+  --dc-mint-dot: #10b981;
+  --dc-mint-text: #047857;
+  --dc-amber-bg: #fffbeb;
+  --dc-amber-dot: #f59e0b;
+  --dc-amber-text: #92400e;
+  --dc-review-bg: #eef2ff;
+  --dc-review-dot: #6366f1;
+  --dc-review-text: #4338ca;
+  --dc-copy-hover: #fafaff;
+
+  grid-template-columns: 184px minmax(0, 1fr) 316px;
+  align-items: stretch;
+  gap: 24px;
+  min-height: 0;
+  padding: 20px;
+  border: 1.5px solid var(--dc-line);
+  border-radius: 24px;
+  background: var(--dc-surface);
+  box-shadow: 0 8px 30px rgba(15, 15, 20, 0.05);
+  color: var(--dc-ink);
+  font-family: var(--dc-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ugc-shell[data-theme="dark"] .ugc-genre .ugc-discovery-card {
+  --dc-ink: #f4f4f5;
+  --dc-muted: #a1a1aa;
+  --dc-subtle: #8a8a95;
+  --dc-line: rgba(255, 255, 255, 0.12);
+  --dc-surface: var(--genre-surface);
+  --dc-violet: #a99cff;
+  --dc-violet-deep: #c4b9ff;
+  --dc-tint: #25213f;
+  --dc-tint-border: #3d3566;
+  --dc-mint-bg: #0f2a21;
+  --dc-mint-text: #6ee7b7;
+  --dc-amber-bg: #33280f;
+  --dc-amber-text: #fcd34d;
+  --dc-review-bg: #20243f;
+  --dc-review-text: #a5b4fc;
+  --dc-copy-hover: #2b2f3a;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+
+.ugc-genre .ugc-discovery-card:hover {
+  border-color: var(--dc-line);
+  box-shadow: 0 8px 30px rgba(15, 15, 20, 0.08);
+}
+
+/* Thumbnail */
+.ugc-genre .ugc-discovery-card .ugc-discovery-media {
+  align-self: start;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  border: 1px solid var(--dc-line);
+  border-radius: 18px;
+  background: #16161d;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(15, 15, 20, 0.32), transparent 45%, rgba(15, 15, 20, 0.3));
+  pointer-events: none;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-chip {
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  background: rgba(15, 15, 20, 0.75);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.3;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-chip:not(.is-duration)::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a3e635;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-chip.is-duration {
+  top: auto;
+  right: 10px;
+  bottom: 10px;
+  left: auto;
+  letter-spacing: 0.02em;
+}
+
+/* Content column */
+.ugc-genre .ugc-discovery-card .ugc-discovery-content {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-creator {
+  gap: 12px;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-avatar {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--dc-violet) 22%, transparent);
+  background: color-mix(in srgb, var(--dc-violet) 12%, transparent);
+  color: var(--dc-violet);
+  font-family: var(--dc-display);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-name {
+  color: var(--dc-ink);
+  font-family: var(--dc-display);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-identity {
+  gap: 6px;
+  margin-top: 5px;
+  color: var(--dc-muted);
+  font-size: 12.5px;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-title {
+  color: var(--dc-ink);
+  font-family: var(--dc-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-source {
+  margin: -6px 0 0;
+  color: var(--dc-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.ugc-discovery-captionbox {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-caption {
+  color: color-mix(in srgb, var(--dc-ink) 90%, transparent);
+  font-size: 13.5px;
+  line-height: 1.6;
+  -webkit-line-clamp: 2;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-caption.is-open {
+  display: block;
+  overflow: visible;
+}
+
+.ugc-discovery-captiontoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dc-violet);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.ugc-discovery-captiontoggle:hover {
+  color: var(--dc-violet-deep);
+}
+
+.ugc-discovery-captiontoggle:focus-visible {
+  outline: 2px solid var(--dc-violet);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.ugc-discovery-captiontoggle svg {
+  transition: transform 200ms ease;
+}
+
+.ugc-discovery-captiontoggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+/* Metrics */
+.ugc-genre .ugc-discovery-card .ugc-discovery-metrics {
+  gap: 0;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--dc-line);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-metric {
+  padding-inline: 16px;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-metric:first-child {
+  padding-inline-start: 0;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-metric:last-child {
+  padding-inline-end: 0;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-metric + .ugc-discovery-metric {
+  border-inline-start: 1px solid var(--dc-line);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-metric strong {
+  color: var(--dc-ink);
+  font-family: var(--dc-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-metric span {
+  margin-top: 2px;
+  color: var(--dc-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-observed {
+  margin: 0;
+  color: var(--dc-subtle);
+  font-size: 11.5px;
+}
+
+/* Genre Intelligence panel */
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border: 1.5px solid var(--dc-line);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--dc-ink) 3%, var(--dc-surface));
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel.is-assigned {
+  border-color: var(--dc-tint-border);
+  background: var(--dc-tint);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel-head {
+  align-items: flex-start;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-kicker {
+  color: var(--dc-muted);
+  font-family: var(--dc-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  line-height: 1.35;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-kicker span {
+  display: block;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-status {
+  flex: none;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--dc-muted) 25%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dc-muted) 10%, transparent);
+  color: var(--dc-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-status > span {
+  width: 6px;
+  height: 6px;
+  background: #a1a1aa;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-status.is-positive {
+  border-color: color-mix(in srgb, var(--dc-mint-dot) 20%, transparent);
+  background: var(--dc-mint-bg);
+  color: var(--dc-mint-text);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-status.is-positive > span {
+  background: var(--dc-mint-dot);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-status.is-warning {
+  border-color: color-mix(in srgb, var(--dc-amber-dot) 25%, transparent);
+  background: var(--dc-amber-bg);
+  color: var(--dc-amber-text);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-status.is-warning > span {
+  background: var(--dc-amber-dot);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-status.is-review {
+  border-color: color-mix(in srgb, var(--dc-review-dot) 25%, transparent);
+  background: var(--dc-review-bg);
+  color: var(--dc-review-text);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-status.is-review > span {
+  background: var(--dc-review-dot);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-taxonomy {
+  gap: 14px;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel .ugc-discovery-genre {
+  color: var(--dc-muted);
+  font-family: var(--dc-display);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel.is-assigned .ugc-discovery-genre {
+  color: var(--dc-violet);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-subgenre {
+  gap: 2px;
+  padding-block: 2px;
+  padding-inline-start: 12px;
+  border-inline-start: 2.5px solid color-mix(in srgb, var(--dc-violet) 45%, transparent);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-subgenre span {
+  color: var(--dc-muted);
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-subgenre strong {
+  color: var(--dc-ink);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel dl {
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--dc-violet) 14%, transparent);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel dl div {
+  align-items: center;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel dt {
+  color: var(--dc-muted);
+  font-size: 13px;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel dd {
+  color: var(--dc-ink);
+  font-size: 13px;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel dd a {
+  color: var(--dc-violet);
+  transition: color 140ms ease;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-intel dd a:hover {
+  color: var(--dc-violet-deep);
+  text-decoration: underline;
+}
+
+/* Watch / copy actions */
+.ugc-genre .ugc-discovery-card .ugc-discovery-actions .ugc-orig {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-actions .ugc-orig-link,
+.ugc-genre .ugc-discovery-card .ugc-discovery-actions .ugc-orig-copy {
+  box-sizing: border-box;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-family: var(--dc-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-actions .ugc-orig-link {
+  border-color: var(--dc-ink);
+  background: var(--dc-ink);
+  color: var(--dc-surface);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-actions .ugc-orig-link:hover {
+  border-color: var(--dc-violet);
+  background: var(--dc-violet);
+  color: #fff;
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-actions .ugc-orig-copy {
+  border-color: var(--dc-line);
+  background: var(--dc-surface);
+  color: var(--dc-ink);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-actions .ugc-orig-copy svg {
+  color: var(--dc-muted);
+}
+
+.ugc-genre .ugc-discovery-card .ugc-discovery-actions .ugc-orig-copy:hover {
+  border-color: color-mix(in srgb, var(--dc-violet) 45%, transparent);
+  background: var(--dc-copy-hover);
+}
+
+@container discovery (max-width: 900px) {
+  .ugc-genre .ugc-discovery-card {
+    grid-template-columns: 184px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .ugc-genre .ugc-discovery-card .ugc-discovery-intel {
+    grid-column: 1 / -1;
+  }
+}
+
+@container discovery (max-width: 520px) {
+  .ugc-genre .ugc-discovery-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .ugc-genre .ugc-discovery-card .ugc-discovery-media {
+    width: min(100%, 220px);
+    max-height: none;
+    aspect-ratio: 3 / 4;
+  }
+
+  .ugc-genre .ugc-discovery-card .ugc-discovery-intel {
+    grid-column: 1;
+  }
+}
