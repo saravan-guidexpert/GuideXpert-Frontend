@@ -823,6 +823,8 @@ export const getFdpTeacherAttendance = async (params = {}, token = getStoredToke
   if (params.to) search.set('to', params.to);
   if (params.q) search.set('q', params.q);
   if (params.subject) search.set('subject', params.subject);
+  if (params.uniqueByMobile !== undefined) search.set('uniqueByMobile', String(params.uniqueByMobile));
+  if (params.dedupeMode) search.set('dedupeMode', params.dedupeMode);
   const query = search.toString();
   return adminRequest(`/fdp-teacher-attendance${query ? `?${query}` : ''}`, { method: 'GET' }, token);
 };
