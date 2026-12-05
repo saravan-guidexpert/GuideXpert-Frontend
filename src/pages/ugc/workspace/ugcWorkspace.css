@@ -5472,3 +5472,64 @@ img.ugc-x-thumb { display: block; object-fit: cover; }
 .ugc-shell[data-theme="dark"] .text-slate-600,
 .ugc-shell[data-theme="dark"] .text-slate-500 { color: var(--muted) !important; }
 .ugc-shell[data-theme="dark"] .text-red-800 { color: #fecaca !important; }
+
+/* ---- iOS-style scrollbars -------------------------------------------------
+   A thin, rounded, translucent thumb with no track. It stays invisible until
+   the pointer is over the scroller (or it has focus), then fades in, like the
+   overlay scrollbars on iPhone and macOS. Scrolling itself is momentum-based
+   and does not chain into the page behind the sidebar. */
+.ugc-nav,
+.ugc-content {
+  --ugc-thumb: transparent;
+  --ugc-thumb-visible: rgba(120, 120, 128, 0.45);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.ugc-sidebar .ugc-nav { --ugc-thumb-visible: rgba(255, 255, 255, 0.32); }
+.ugc-shell[data-theme="dark"] .ugc-content { --ugc-thumb-visible: rgba(235, 235, 245, 0.32); }
+
+.ugc-nav:hover,
+.ugc-nav:focus-within,
+.ugc-content:hover,
+.ugc-content:focus-within { --ugc-thumb: var(--ugc-thumb-visible); }
+
+.ugc-nav::-webkit-scrollbar,
+.ugc-content::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+
+.ugc-nav::-webkit-scrollbar-track,
+.ugc-content::-webkit-scrollbar-track,
+.ugc-nav::-webkit-scrollbar-corner,
+.ugc-content::-webkit-scrollbar-corner { background: transparent; }
+
+.ugc-nav::-webkit-scrollbar-thumb,
+.ugc-content::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--ugc-thumb);
+  background-clip: content-box;
+  transition: background-color 0.25s ease;
+}
+
+.ugc-nav::-webkit-scrollbar-thumb:hover,
+.ugc-content::-webkit-scrollbar-thumb:hover { background-color: var(--ugc-thumb-visible); }
+
+/* Browsers without ::-webkit-scrollbar (Firefox) get the standard thin scrollbar. */
+@supports not selector(::-webkit-scrollbar) {
+  .ugc-nav,
+  .ugc-content {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ugc-thumb) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ugc-nav,
+  .ugc-content { scroll-behavior: smooth; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ugc-nav::-webkit-scrollbar-thumb,
+  .ugc-content::-webkit-scrollbar-thumb { transition: none; }
+}
