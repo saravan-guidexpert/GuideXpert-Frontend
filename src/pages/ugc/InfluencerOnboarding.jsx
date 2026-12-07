@@ -1,3 +1,4 @@
+import { discoveryStatus } from './historicalDiscovery';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -171,6 +172,11 @@ function deriveHistoricalRow(status) {
     const stored = Number(hist.progress?.stored ?? 0);
     const reported = hist.providerReportedPosts;
     const countCopy = Number.isInteger(reported) ? `${stored} of ${reported} stored` : `${stored} stored`;
+    const discovery = discoveryStatus(hist);
+    if (discovery) {
+      const running = discovery === 'Discovering' || discovery === 'Collecting';
+      return { tone: running ? 'running' : 'wait', label: discovery, detail: hist.coverage?.message, discovering: running };
+    }
     if (hist.status === 'authorized') {
       return { tone: 'wait', label: 'Queued', detail: 'Historical collection is queued for background batch execution.' };
     }
@@ -212,6 +218,13 @@ function deriveClassificationRow(status, historicalRow) {
     return { tone: 'muted', label: 'No posts to analyze', detail: 'Automatic genre classification remains enabled for future posts.' };
   }
   const summary = status?.classificationSummary || null;
+  if (status?.historical && !Number.isInteger(status.historical.providerReportedPosts) && summary) {
+    return {
+      tone: summary.queued > 0 ? 'running' : 'wait',
+      label: summary.queued > 0 ? 'Queued' : 'Enabled',
+      detail: `${summary.queued} queued · ${summary.classified} classified · ${summary.failed} failed`,
+    };
+  }
   if (summary && summary.classified > 0 && summary.queued === 0) {
     return { tone: 'ok', label: 'Completed', detail: `${summary.classified} posts classified automatically.` };
   }
@@ -903,7 +916,13 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                     <div className="ugc-onboard-finish-row">
                       <div>
                         <strong>Historical content collection</strong>
-                        <p>{historicalRow.detail}</p>
+                        {status?.historical && !Number.isInteger(status.historical.providerReportedPosts) ? (
+                          <>
+                            <p>Collected posts: {status.historical.progress?.stored ?? 0} · Total available posts: Unknown</p>
+                            {historicalRow.discovering ? <progress aria-label="Historical collection progress" /> : null}
+                          </>
+                        ) : null}
+                        {historicalRow.detail ? <p>{historicalRow.detail}</p> : null}
                       </div>
                       <span className={`ugc-onboard-pill is-${historicalRow.tone}`}>{historicalRow.label}</span>
                     </div>

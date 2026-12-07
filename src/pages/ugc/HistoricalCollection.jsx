@@ -7,6 +7,7 @@ import {
   prepareUgcHistoricalCollection,
 } from '../../utils/adminApi';
 import './historicalCollection.css';
+import { discoveryStatus } from './historicalDiscovery';
 
 const RUNNING = ['authorized', 'queued', 'collecting', 'ingesting'];
 const TERMINAL = ['completed', 'partially_completed', 'budget_exhausted', 'failed', 'cancelled'];
@@ -40,6 +41,8 @@ const STOP_REASONS = {
   checkpoint_unavailable: 'The last batch had no usable publish dates, so there is no safe place to continue from.',
   batch_limit_reached: 'The batch limit for one collection was reached.',
   item_ceiling_reached: 'The maximum number of posts for one collection was reached.',
+  restricted_profile: 'The profile is restricted.',
+  batch_incomplete: 'The provider batch could not be fully stored or contained unusable results.',
   ingestion_failed: 'A batch could not be stored after repeated attempts.',
   account_unavailable: 'The account is no longer active.',
 };
@@ -141,8 +144,9 @@ function StoredPosts({ accountId }) {
   );
 }
 
-function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
+function Monitor({ collection, monitor, classificationSummary, freshness, onRefresh, refreshing }) {
   const { progress, spend, coverage, checkpoint } = collection;
+  const unknown = !Number.isInteger(collection.providerReportedPosts);
   const live = RUNNING.includes(collection.status);
   const finished = TERMINAL.includes(collection.status);
   const background = backgroundLine(collection);
@@ -169,11 +173,11 @@ function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
           <p className="ugc-mon-kicker">Content collection</p>
           <div className="ugc-mon-progress">
             <div>
-              <h4>{HISTORICAL_STATUS_LABELS[collection.status] || collection.status}</h4>
+              <h4>{discoveryStatus(collection) || HISTORICAL_STATUS_LABELS[collection.status] || collection.status}</h4>
               <p>{background}</p>
               <p className="ugc-mon-ratio">
                 <strong>{count(progress.stored)}</strong>
-                <span> / {count(collection.providerReportedPosts)} requested posts</span>
+                {unknown ? <span> collected posts</span> : <span> / {count(collection.providerReportedPosts)} requested posts</span>}
               </p>
               <div className={live && percent == null ? 'ugc-mon-bar is-busy' : 'ugc-mon-bar'} role="img" aria-label={percent == null ? 'Coverage percentage unavailable' : `${percent}% of the provider-reported count is stored`}>
                 <i style={{ width: percent == null ? undefined : `${Math.min(percent, 100)}%` }} />
@@ -183,7 +187,7 @@ function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
             <Ring percent={percent} active={live} />
           </div>
           <ul className="ugc-hist-counts" aria-label="Collection counts">
-            <li><span>Requested</span><strong>{count(collection.providerReportedPosts)}</strong></li>
+            <li><span>{unknown ? 'Total available posts' : 'Requested'}</span><strong>{unknown ? 'Unknown' : count(collection.providerReportedPosts)}</strong></li>
             <li><span>Stored</span><strong>{count(progress.stored)}</strong></li>
             <li><span>Newly stored</span><strong>{count(progress.newlyStored)}</strong></li>
             <li><span>Remaining</span><strong>{finished ? '—' : count(progress.estimatedRemaining)}</strong></li>
@@ -212,6 +216,12 @@ function Monitor({ collection, monitor, freshness, onRefresh, refreshing }) {
               </dl>
               {classification.percent == null ? <p>No classification progress percentage yet.</p> : <p>{classification.percent}% of stored posts have a terminal classification outcome.</p>}
             </>
+          ) : classificationSummary ? (
+            <dl className="ugc-inf-facts" aria-label="Account classification counts">
+              <Fact label="Queued or processing">{count(classificationSummary.queued)}</Fact>
+              <Fact label="Classification recorded">{count(classificationSummary.classified)}</Fact>
+              <Fact label="Posts with failed attempts">{count(classificationSummary.failed)}</Fact>
+            </dl>
           ) : <p>{collection.classification?.message || 'Classification counts are not in this response. Stored posts are not treated as failed classifications.'}</p>}
         </section>
       </div>
@@ -350,7 +360,7 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
             ? 'A new collection cannot be requested on this server.'
             : `Full historical collection is not activated on this server, so nothing can be requested. ${data.activation?.message || ''}`}
         </p>
-        {collection ? <Monitor collection={collection} monitor={data.classificationMonitor} freshness={freshness} onRefresh={load} refreshing={busy} /> : null}
+        {collection ? <Monitor collection={collection} monitor={data.classificationMonitor} classificationSummary={data.classificationSummary} freshness={freshness} onRefresh={load} refreshing={busy} /> : null}
       </div>
     );
   }
@@ -387,7 +397,7 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
             </ul>
           ) : null}
           {!data.verified ? <p className="ugc-inf-hint">Verify the profile first. The scope needs the provider-reported post count.</p> : null}
-          {collection && TERMINAL.includes(status) ? <Monitor collection={collection} monitor={data.classificationMonitor} freshness={freshness} onRefresh={load} refreshing={busy} /> : null}
+          {collection && TERMINAL.includes(status) ? <Monitor collection={collection} monitor={data.classificationMonitor} classificationSummary={data.classificationSummary} freshness={freshness} onRefresh={load} refreshing={busy} /> : null}
           <div className="ugc-hist-actions">
             <button type="button" className="ugc-btn is-primary" onClick={() => act(() => prepareUgcHistoricalCollection(accountId), 'The collection could not be prepared.')} disabled={busy || !data.verified}>
               {busy ? 'Preparing…' : (collection && RESUMABLE.includes(status) && !collection.exhausted ? 'Prepare collection to resume' : 'Prepare collection')}
@@ -397,15 +407,23 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
       ) : null}
 
       {status === 'awaiting_verification' ? (
-        <p className="ugc-inf-callout" role="status">The profile has not been verified yet. The scope appears once the provider-reported post count is stored.</p>
+        <p className="ugc-inf-callout" role="status">Verify the profile before preparing collection.</p>
       ) : null}
 
       {status === 'awaiting_cost_approval' && estimate ? (
         <div className="ugc-hist-approval">
           <dl className="ugc-inf-facts">
-            <Fact label="Provider-reported total posts">{count(collection.providerReportedPosts)}</Fact>
+            <Fact label="Provider-reported total posts">{estimate.mode === 'discovery' ? 'Unknown' : count(collection.providerReportedPosts)}</Fact>
+            {estimate.mode === 'discovery' ? (
+              <>
+                <Fact label="Estimated total posts">Unknown</Fact>
+                <Fact label="Collection scope">Discover public posts in batches of up to {count(estimate.batchItems)}, within the {count(estimate.maxPostsCeiling)}-post technical ceiling.</Fact>
+                <Fact label="Estimated provider cost">Unavailable</Fact>
+              </>
+            ) : <>
             <Fact label="Collection scope">{count(estimate.scopeItems)} posts in up to {count(estimate.batches)} batches of {count(estimate.batchItems)}{estimate.alreadyCollected ? `, after ${count(estimate.alreadyCollected)} already collected` : ''}{estimate.scopeCappedByCeiling ? `. Limited to the newest ${count(estimate.maxPostsCeiling)} posts.` : ''}</Fact>
             <Fact label="Estimated provider cost">{usd(estimate.estimatedUsd)} <span className="ugc-hist-muted">For information only. It is not a charge and it does not limit the collection.</span></Fact>
+            </>}
           </dl>
           <fieldset className="ugc-field-block">
             <legend>After the posts are stored</legend>
@@ -420,7 +438,9 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
           </fieldset>
           <label className="ugc-hist-check">
             <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-            <span>I confirm collecting up to {count(estimate.scopeItems)} public posts for this account.</span>
+            <span>{estimate.mode === 'discovery'
+              ? 'I confirm discovering and collecting public posts for this account.'
+              : `I confirm collecting up to ${count(estimate.scopeItems)} public posts for this account.`}</span>
           </label>
           <div className="ugc-hist-actions">
             <button type="button" className="ugc-btn is-primary" onClick={approve} disabled={!canApprove}>{busy ? 'Starting…' : 'Start collection'}</button>
@@ -431,7 +451,7 @@ export default function HistoricalCollection({ accountId, variant = 'detail', on
 
       {collection && RUNNING.includes(status) ? (
         <>
-          <Monitor collection={collection} monitor={data.classificationMonitor} freshness={freshness} onRefresh={load} refreshing={busy} />
+          <Monitor collection={collection} monitor={data.classificationMonitor} classificationSummary={data.classificationSummary} freshness={freshness} onRefresh={load} refreshing={busy} />
           <div className="ugc-hist-actions">
             <button type="button" className="ugc-btn" onClick={cancel} disabled={busy || collection.cancelRequested}>{collection.cancelRequested ? 'Cancelling…' : 'Cancel collection'}</button>
           </div>
