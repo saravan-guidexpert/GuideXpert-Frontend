@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { getUgcAnalyticsCreator, listUgcAnalyticsContent } from '../../../utils/adminApi';
+import {
+  getUgcAnalyticsCreator,
+  getUgcCreator,
+  getUgcGenreQueue,
+  getUgcOperationsHistory,
+  getUgcOperationsOverview,
+  listUgcAnalyticsContent,
+  listUgcInfluencers,
+} from '../../../utils/adminApi';
 import { useUgcFilters } from './filters';
 import CreatorStudio from './CreatorStudio';
 
@@ -32,18 +40,36 @@ export default function UgcCreatorAnalyticsPage() {
   const { creatorId } = useParams();
   const { filters, update, query, search } = useUgcFilters();
   const [report, setReport] = useState(null);
+  const [creatorRecord, setCreatorRecord] = useState(null);
+  const [influencerRows, setInfluencerRows] = useState([]);
+  const [operationsAccounts, setOperationsAccounts] = useState([]);
+  const [syncHistory, setSyncHistory] = useState([]);
+  const [genreQueue, setGenreQueue] = useState([]);
   const [content, setContent] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
   const reportRequest = useRef(0);
   const contentRequest = useRef(0);
   const key = filterKey(filters);
+  const refresh = useCallback(() => setRefreshKey((v) => v + 1), []);
+
+  const queryParams = {
+    platform: filters.platform || undefined,
+    ownership: filters.ownership || undefined,
+    format: filters.format || undefined,
+    publishedFrom: filters.publishedFrom || undefined,
+    publishedTo: filters.publishedTo || undefined,
+    observedAt: filters.observedAt || undefined,
+    sort: filters.sort || undefined,
+    timezone: filters.timezone || undefined,
+  };
 
   useEffect(() => {
     let active = true;
     const requestId = ++reportRequest.current;
-    getUgcAnalyticsCreator(creatorId, query()).then((result) => {
+    getUgcAnalyticsCreator(creatorId, queryParams).then((result) => {
       if (!active || requestId !== reportRequest.current) return;
-      if (!result.success) {
-        setReport({ creatorId, filterKey: key, error: result.message || 'The creator analytics could not be loaded.' });
+      if (!result?.success) {
+        setReport({ creatorId, filterKey: key, error: result?.message || 'The creator analytics could not be loaded.' });
         return;
       }
       setReport({ creatorId, filterKey: key, data: result.data });
@@ -51,7 +77,28 @@ export default function UgcCreatorAnalyticsPage() {
     return () => {
       active = false;
     };
-  }, [creatorId, filters.platform, filters.ownership, filters.format, filters.publishedFrom, filters.publishedTo, filters.observedAt, filters.sort, filters.timezone]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [creatorId, key, refreshKey]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      getUgcCreator(creatorId),
+      listUgcInfluencers({ status: 'all', limit: 100 }),
+      getUgcOperationsOverview({ creatorId }),
+      getUgcOperationsHistory({ creatorId }),
+    ]).then(([creatorRes, infRes, opsRes, histRes]) => {
+      if (!active) return;
+      if (creatorRes?.success) setCreatorRecord(creatorRes.data?.creator || null);
+      else setCreatorRecord(null);
+      if (infRes?.success) setInfluencerRows((infRes.data?.influencers || []).filter((r) => r.creatorId === creatorId));
+      if (opsRes?.success) setOperationsAccounts(opsRes.data?.accounts || []);
+      if (histRes?.success) setSyncHistory(histRes.data?.history || []);
+    });
+    return () => {
+      active = false;
+    };
+  }, [creatorId, refreshKey]);
 
   const ready = report?.creatorId === creatorId && report?.filterKey === key ? report : null;
   const accounts = ready?.data?.creatorOverview?.accounts || [];
@@ -59,7 +106,7 @@ export default function UgcCreatorAnalyticsPage() {
   const accountId = selected?.accountOverview?.account?.id || '';
 
   useEffect(() => {
-    if (!accountId || filters.section !== 'content') return undefined;
+    if (!accountId || (filters.section !== 'content' && filters.section !== 'genres')) return undefined;
     let active = true;
     const requestId = ++contentRequest.current;
     listUgcAnalyticsContent(accountId, query({}, { includePage: true })).then((result) => {
@@ -67,14 +114,27 @@ export default function UgcCreatorAnalyticsPage() {
       setContent({
         accountId,
         page: filters.page,
-        data: result.success ? result.data : null,
-        error: result.success ? '' : (result.message || 'The content list could not be loaded.'),
+        data: result?.success ? result.data : null,
+        error: result?.success ? '' : (result?.message || 'The content list could not be loaded.'),
       });
     });
     return () => {
       active = false;
     };
-  }, [accountId, filters.section, filters.page, filters.sort, filters.ownership, filters.format, filters.publishedFrom, filters.publishedTo, filters.observedAt]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId, filters.section, filters.page, key, refreshKey]);
+
+  useEffect(() => {
+    if (filters.section !== 'genres') return undefined;
+    let active = true;
+    getUgcGenreQueue().then((res) => {
+      if (!active) return;
+      if (res?.success) setGenreQueue(res.data?.items || []);
+    });
+    return () => {
+      active = false;
+    };
+  }, [filters.section, refreshKey]);
 
   const contentReady = content?.accountId === accountId && content?.page === filters.page ? content : null;
 
@@ -86,15 +146,21 @@ export default function UgcCreatorAnalyticsPage() {
     <CreatorStudio
       loading={!ready}
       error={ready?.error || ''}
-      creatorName={ready?.data?.creatorOverview?.creator?.displayName || ''}
+      creatorName={ready?.data?.creatorOverview?.creator?.displayName || creatorRecord?.displayName || ''}
+      creatorRecord={creatorRecord}
       accounts={accounts}
       selected={selected}
+      influencerRows={influencerRows}
+      operationsAccounts={operationsAccounts}
+      syncHistory={syncHistory}
+      genreQueue={genreQueue}
       filters={filters}
       search={search}
       content={contentReady?.data || null}
       contentError={contentReady?.error || ''}
       onChange={update}
       onReset={resetFilters}
+      onRefresh={refresh}
     />
   );
 }

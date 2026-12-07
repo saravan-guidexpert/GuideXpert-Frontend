@@ -11,6 +11,7 @@ vi.mock('recharts', () => {
 vi.mock('../../../utils/adminApi', () => ({
   getUgcStatus: vi.fn(),
   getUgcAnalyticsOverview: vi.fn(),
+  getUgcYouTubeOverview: vi.fn(async () => ({ success: false })),
   listUgcAnalyticsCreators: vi.fn(),
   getUgcAnalyticsAccount: vi.fn(),
   getUgcComparison: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('../../../utils/adminApi', () => ({
   getUgcGenreQueue: vi.fn(),
   getUgcGenreDiscovery: vi.fn(),
   listUgcContentLibrary: vi.fn(),
+  listUgcContentStudio: vi.fn(),
   listUgcCreators: vi.fn(async () => ({ success: true, data: { creators: [] } })),
   getUgcOperationsOverview: vi.fn(),
   getUgcOperationsHistory: vi.fn(),
@@ -33,7 +35,7 @@ vi.mock('../../../utils/api', () => ({
 }))
 vi.mock('../../crm-app/RippleGrid', () => ({ default: () => null }))
 
-import { getUgcAnalyticsAccount, getUgcAnalyticsOverview, getUgcComparison, getUgcGenreQueue, getUgcGenreWorkspace, getUgcOperationsHistory, getUgcOperationsOverview, getUgcStatus, listUgcAnalyticsCreators, listUgcContentLibrary } from '../../../utils/adminApi'
+import { getUgcAnalyticsAccount, getUgcAnalyticsOverview, getUgcComparison, getUgcGenreQueue, getUgcGenreWorkspace, getUgcOperationsHistory, getUgcOperationsOverview, getUgcStatus, listUgcAnalyticsCreators, listUgcContentStudio } from '../../../utils/adminApi'
 import ComparisonPage from '../analytics/ComparisonPage'
 import GenreWorkspace from '../analytics/GenreWorkspace'
 import UgcWorkspaceLayout from './UgcWorkspaceLayout'
@@ -179,7 +181,7 @@ describe('UGC workspace shell', () => {
 
   it('shows an unavailable state, not a link, when a post has no stored permalink', async () => {
     getUgcStatus.mockResolvedValue(enabled)
-    listUgcContentLibrary.mockResolvedValue({
+    listUgcContentStudio.mockResolvedValue({
       success: true,
       data: {
         truncated: false,
@@ -189,13 +191,14 @@ describe('UGC workspace shell', () => {
     getUgcAnalyticsOverview.mockResolvedValue({ success: true, data: { overview: { activeCreators: 1, instagramAccounts: 1, youtubeAccounts: 0, collectedContent: 1, latestObservedAt: '2026-11-30T16:14:07.038Z', audience: { note: 'Followers and subscribers stay separate.' } } } })
     renderWorkspace('/ugc/admin/content')
     expect((await screen.findAllByText('No link yet')).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /Inspect No link yet/ }))
     expect(screen.queryByRole('link', { name: /opens in a new tab/ })).toBeNull()
     expect(screen.getAllByText('Original link unavailable').length).toBeGreaterThan(0)
   })
 
   it('renders the content library and unavailable comparison and sync states', async () => {
     getUgcStatus.mockResolvedValue(enabled)
-    listUgcContentLibrary.mockResolvedValue({
+    listUgcContentStudio.mockResolvedValue({
       success: true,
       data: {
         truncated: false,
@@ -205,6 +208,7 @@ describe('UGC workspace shell', () => {
     getUgcAnalyticsOverview.mockResolvedValue({ success: true, data: { overview: { activeCreators: 2, instagramAccounts: 1, youtubeAccounts: 1, collectedContent: 10, latestObservedAt: '2026-11-30T16:14:07.038Z', audience: { note: 'Followers and subscribers stay separate.' } } } })
     renderWorkspace('/ugc/admin/content')
     expect((await screen.findAllByText('Besties')).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: /Inspect Besties/ }))
     expect(screen.getAllByText('68.50%').length).toBeGreaterThan(0)
     const originals = screen.getAllByRole('link', { name: /Watch reel, opens in a new tab/ })
     expect(originals.length).toBeGreaterThan(0)

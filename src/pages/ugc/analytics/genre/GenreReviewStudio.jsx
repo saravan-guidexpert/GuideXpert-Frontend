@@ -6,10 +6,15 @@ import GenreHeader from './GenreHeader';
 import HumanDecisionPanel from './HumanDecisionPanel';
 import ReviewQueue from './ReviewQueue';
 import { contentIdentity, hasInsufficientEvidence } from './constants';
+import { summarizeLoadedAttempts } from './executionMonitor';
 import { filterQueue, loadedCounts, neighborId, nextEligibleId, recordId } from './reviewSession';
 import { useGenreWorkspaceData } from './useGenreWorkspaceData';
 
 export default function GenreReviewStudio() {
+  const [showProcessingMonitor, setShowProcessingMonitor] = useState(false);
+  const monitorTriggerRef = useRef(null);
+  const monitorSectionRef = useRef(null);
+  const scrollMonitorOnOpenRef = useRef(false);
   const {
     items,
     selected,
@@ -23,7 +28,7 @@ export default function GenreReviewStudio() {
     data,
     queue,
     refreshStatus,
-  } = useGenreWorkspaceData();
+  } = useGenreWorkspaceData({ pollMonitor: showProcessingMonitor });
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [platform, setPlatform] = useState('');
@@ -164,9 +169,48 @@ export default function GenreReviewStudio() {
   const humanRecords = items.filter((item) => item.classificationId);
   const finished = !loadingQueue && humanRecords.length > 0 && counts.needsReview === 0;
 
+  const executionSummary = useMemo(() => summarizeLoadedAttempts(items), [items]);
+  const monitorStatus = useMemo(() => {
+    if (!queue || loadingQueue) return { label: '', tone: 'idle' };
+    if (monitor.phase === 'reconnecting') return { label: 'Reconnecting', tone: 'warning' };
+    if (monitor.phase === 'unavailable' || queue.success === false) return { label: 'Unavailable', tone: 'failure' };
+    if (executionSummary.processing > 0) return { label: `${executionSummary.processing} processing`, tone: 'active' };
+    if (executionSummary.failed > 0) return { label: `${executionSummary.failed} failed`, tone: 'failure' };
+    return { label: 'Idle', tone: 'idle' };
+  }, [queue, loadingQueue, monitor.phase, executionSummary]);
+
+  useEffect(() => {
+    if (!showProcessingMonitor || !scrollMonitorOnOpenRef.current) return;
+    scrollMonitorOnOpenRef.current = false;
+    monitorSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, [showProcessingMonitor]);
+
+  const toggleMonitor = useCallback(() => {
+    if (showProcessingMonitor) {
+      setShowProcessingMonitor(false);
+      monitorTriggerRef.current?.focus?.();
+      return;
+    }
+    scrollMonitorOnOpenRef.current = true;
+    setShowProcessingMonitor(true);
+    refreshStatus();
+  }, [showProcessingMonitor, refreshStatus]);
+
+  const closeMonitor = useCallback(() => {
+    setShowProcessingMonitor(false);
+    monitorTriggerRef.current?.focus?.();
+  }, []);
+
   return (
     <div className="ugc-genre ugc-genre-review-shell" aria-label="Review mode">
-      <GenreHeader mode="review" />
+      <GenreHeader
+        mode="review"
+        monitorOpen={showProcessingMonitor}
+        onToggleMonitor={toggleMonitor}
+        monitorStatus={monitorStatus.label}
+        monitorStatusTone={monitorStatus.tone}
+        monitorTriggerRef={monitorTriggerRef}
+      />
       <section className="ugc-review-metrics" aria-label="Loaded review counts">
         <dl>
           <div>
@@ -258,14 +302,35 @@ export default function GenreReviewStudio() {
           />
         </section>
       </div>
-      {truncated || awaitingQueue > 0 ? (
-        <p className="ugc-genre-feedback is-error" role="status">
-          {truncated ? `Only the newest ${items.length} of ${queueTotal} attempts are loaded. Older attempts are not shown. ` : ''}
-          {awaitingQueue > 0 ? `${awaitingQueue} stored historical posts do not have a classification attempt yet. They are added to the queue in batches and will appear here once queued.` : ''}
-        </p>
+      {showProcessingMonitor ? (
+        <div
+          id="ugc-processing-control-center"
+          ref={monitorSectionRef}
+          className="ugc-review-monitor-shell"
+        >
+          <div className="ugc-review-monitor-bar">
+            <div className="ugc-review-monitor-heading">
+              <span className="ugc-review-monitor-title">Processing monitor</span>
+              {monitorStatus.label ? (
+                <span className={`ugc-genre-monitor-status is-${monitorStatus.tone}`}>
+                  {monitorStatus.label}
+                </span>
+              ) : null}
+            </div>
+            <button type="button" className="ugc-genre-btn" onClick={closeMonitor}>
+              Close monitor
+            </button>
+          </div>
+          {truncated || awaitingQueue > 0 ? (
+            <p className="ugc-genre-feedback is-error" role="status">
+              {truncated ? `Only the newest ${items.length} of ${queueTotal} attempts are loaded. Older attempts are not shown. ` : ''}
+              {awaitingQueue > 0 ? `${awaitingQueue} stored historical posts do not have a classification attempt yet. They are added to the queue in batches and will appear here once queued.` : ''}
+            </p>
+          ) : null}
+          <PipelineNotice pipeline={queueInfo?.pipeline} />
+          <ClassificationMonitor items={items} monitor={monitor} sample={data?.sample || null} onRefresh={refreshStatus} />
+        </div>
       ) : null}
-      <PipelineNotice pipeline={queueInfo?.pipeline} />
-      <ClassificationMonitor items={items} monitor={monitor} sample={data?.sample || null} onRefresh={refreshStatus} />
       <details className="ugc-genre-methodology">
         <summary>
           Classification methodology and evidence limitations

@@ -28,6 +28,34 @@ vi.mock('../../../utils/adminApi', () => ({
   getUgcAccountChanges: vi.fn(async () => ({ success: false, status: 404, message: 'Not found' })),
   getUgcContentPerformance: vi.fn(async () => ({ success: false, status: 404, message: 'Not found' })),
   listUgcContentLibrary: vi.fn(async () => ({ success: true, data: { content: { items: [] } } })),
+  getUgcCreator: vi.fn(async () => ({ success: false })),
+  listUgcInfluencers: vi.fn(async () => ({ success: true, data: { influencers: [] } })),
+  getUgcOperationsOverview: vi.fn(async () => ({ success: true, data: { accounts: [] } })),
+  getUgcOperationsHistory: vi.fn(async () => ({ success: true, data: { history: [] } })),
+  getUgcGenreQueue: vi.fn(async () => ({ success: true, data: { items: [] } })),
+  postUgcGenreReview: vi.fn(async () => ({ success: true })),
+  updateUgcCreator: vi.fn(async () => ({ success: true })),
+  archiveUgcCreator: vi.fn(async () => ({ success: true })),
+  restoreUgcCreator: vi.fn(async () => ({ success: true })),
+  createUgcCreator: vi.fn(async () => ({ success: true })),
+  createUgcCreatorAccount: vi.fn(async () => ({ success: true })),
+  updateUgcCreatorAccount: vi.fn(async () => ({ success: true })),
+  archiveUgcCreatorAccount: vi.fn(async () => ({ success: true })),
+  restoreUgcCreatorAccount: vi.fn(async () => ({ success: true })),
+  listUgcCreators: vi.fn(async () => ({ success: true, data: { creators: [] } })),
+  updateUgcInfluencer: vi.fn(async () => ({ success: true })),
+  archiveUgcInfluencer: vi.fn(async () => ({ success: true })),
+  configureUgcInfluencerSchedule: vi.fn(async () => ({ success: true })),
+  requestUgcInfluencerCollection: vi.fn(async () => ({ success: true })),
+  requestUgcInfluencerVerification: vi.fn(async () => ({ success: true })),
+  postUgcOperation: vi.fn(async () => ({ success: true })),
+  registerUgcInfluencer: vi.fn(async () => ({ success: true })),
+  getUgcInfluencerStatus: vi.fn(async () => ({ success: true, data: {} })),
+  setUgcInfluencerCollectionMode: vi.fn(async () => ({ success: true })),
+  getUgcHistoricalCollection: vi.fn(async () => ({ success: true, data: {} })),
+  prepareUgcHistoricalCollection: vi.fn(async () => ({ success: true })),
+  approveUgcHistoricalCollection: vi.fn(async () => ({ success: true })),
+  cancelUgcHistoricalCollection: vi.fn(async () => ({ success: true })),
 }))
 
 import {
@@ -149,8 +177,9 @@ describe('UGC analytics dashboard', () => {
       },
     })
     renderAt('/ugc/admin/content/post-1', <UgcContentAnalyticsPage />)
-    expect((await screen.findAllByText(/Historical growth unavailable: only one observation/)).length).toBeGreaterThan(0)
-    expect(screen.getByText('Unavailable')).toBeInTheDocument()
+    expect(await screen.findByText(/Historical growth requires additional observations/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Content intelligence', level: 2 })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /across \d+ stored observations/ })).not.toBeInTheDocument()
     cleanup()
     getUgcAnalyticsAccount.mockResolvedValue({ success: false, message: 'Analytics failed' })
     const { default: AccountPage } = await import('./AccountPage.jsx')

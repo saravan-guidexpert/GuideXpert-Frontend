@@ -152,6 +152,18 @@ function readOptions(options = {}) {
   return request;
 }
 
+export const listUgcInstagramAccounts = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/instagram/accounts${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcInstagramAnalytics = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/instagram${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcYouTubeOverview = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/analytics/overview?scope=youtube', readOptions(options), token);
+};
+
 export const getUgcAnalyticsOverview = async (token = getStoredToken(), options = {}) => {
   return adminRequest('/ugc/analytics/overview', readOptions(options), token);
 };
@@ -312,6 +324,10 @@ export const postUgcGenreReview = async (payload, token = getStoredToken()) => {
     method: 'POST',
     body: JSON.stringify(payload || {}),
   }, token);
+};
+
+export const listUgcContentStudio = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/content/studio${ugcQuery(params)}`, readOptions(options), token);
 };
 
 export const listUgcContentLibrary = async (params, token = getStoredToken(), options = {}) => {
@@ -813,6 +829,34 @@ export const getCollegeDostFormSubmissions = async (params = {}, token = getStor
   if (params.q) search.set('q', params.q);
   const query = search.toString();
   return adminRequest(`/college-dost-form-submissions${query ? `?${query}` : ''}`, { method: 'GET' }, token);
+};
+
+export const getFdpTeacherAttendance = async (params = {}, token = getStoredToken()) => {
+  const search = new URLSearchParams();
+  if (params.page != null) search.set('page', params.page);
+  if (params.limit != null) search.set('limit', params.limit);
+  if (params.from) search.set('from', params.from);
+  if (params.to) search.set('to', params.to);
+  if (params.q) search.set('q', params.q);
+  if (params.subject) search.set('subject', params.subject);
+  if (params.uniqueByMobile !== undefined) search.set('uniqueByMobile', String(params.uniqueByMobile));
+  if (params.dedupeMode) search.set('dedupeMode', params.dedupeMode);
+  const query = search.toString();
+  return adminRequest(`/fdp-teacher-attendance${query ? `?${query}` : ''}`, { method: 'GET' }, token);
+};
+
+export const getFdpTeacherFeedback = async (params = {}, token = getStoredToken()) => {
+  const search = new URLSearchParams();
+  if (params.page != null) search.set('page', params.page);
+  if (params.limit != null) search.set('limit', params.limit);
+  if (params.from) search.set('from', params.from);
+  if (params.to) search.set('to', params.to);
+  if (params.q) search.set('q', params.q);
+  if (params.subject) search.set('subject', params.subject);
+  if (params.uniqueByMobile !== undefined) search.set('uniqueByMobile', String(params.uniqueByMobile));
+  if (params.dedupeMode) search.set('dedupeMode', params.dedupeMode);
+  const query = search.toString();
+  return adminRequest(`/fdp-teacher-feedback${query ? `?${query}` : ''}`, { method: 'GET' }, token);
 };
 
 export const getCollegeDostMeetAttendance = async (params = {}, token = getStoredToken()) => {

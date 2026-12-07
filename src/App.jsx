@@ -22,6 +22,8 @@ import IitCounsellingMeet from './pages/IitCounsellingMeet';
 import IitCounsellingMeetHindi from './pages/IitCounsellingMeetHindi';
 import IitFirstForm from './pages/IitFirstForm';
 import CollegeDostForm from './pages/CollegeDostForm';
+import FdpTeacherAttendanceForm from './pages/FdpTeacherAttendanceForm';
+import FdpTeacherFeedbackForm from './pages/FdpTeacherFeedbackForm';
 import CdgxMeet from './pages/CdgxMeet';
 import IitSecondForm from './pages/IitSecondForm';
 import TrainingMeeting from './pages/TrainingMeeting';
@@ -44,12 +46,13 @@ const UgcLoginPage = lazy(() => import('./pages/ugc/workspace/UgcLoginPage'));
 const UgcWorkspaceLayout = lazy(() => import('./pages/ugc/workspace/UgcWorkspaceLayout'));
 const UgcLegacyRedirect = lazy(() => import('./pages/ugc/workspace/UgcLegacyRedirect'));
 const UgcOverviewPage = lazy(() => import('./pages/ugc/analytics/OverviewPage'));
-const UgcCreatorsPage = lazy(() => import('./pages/ugc/UgcCreatorsPage'));
+const UgcCreatorsRedirect = lazy(() => import('./pages/ugc/workspace/UgcCreatorsRedirect'));
 const UgcInfluencersPage = lazy(() => import('./pages/ugc/InfluencerManagement'));
 const UgcCreatorAnalyticsPage = lazy(() => import('./pages/ugc/analytics/CreatorPage'));
 const UgcAccountAnalyticsPage = lazy(() => import('./pages/ugc/analytics/AccountPage'));
 const UgcContentAnalyticsPage = lazy(() => import('./pages/ugc/analytics/ContentPage'));
 const UgcContentLibraryPage = lazy(() => import('./pages/ugc/workspace/ContentLibraryPage'));
+const UgcInstagramPage = lazy(() => import('./pages/ugc/workspace/InstagramIntelligence'));
 const UgcPlatformPage = lazy(() => import('./pages/ugc/workspace/PlatformPage'));
 const UgcPendingPages = lazy(() => import('./pages/ugc/workspace/PendingPages'));
 const UgcGenreWorkspace = lazy(() => import('./pages/ugc/analytics/GenreWorkspace'));
@@ -122,6 +125,7 @@ import CounsellorOccupations from './pages/admin/CounsellorOccupations';
 import CounsellorSupportRequests from './pages/admin/CounsellorSupportRequests';
 import TrainingFormResponses from './pages/admin/TrainingFormResponses';
 import CollegeDostFormSubmissions from './pages/admin/CollegeDostFormSubmissions';
+import FdpTeacherAttendance from './pages/admin/FdpTeacherAttendance';
 import OneOnOneCounselingLeads from './pages/admin/OneOnOneCounselingLeads';
 import JeeSessionLeads from './pages/admin/JeeSessionLeads';
 import MockTestLeads from './pages/admin/MockTestLeads';
@@ -377,6 +381,8 @@ function App() {
           <Route path="/iitfirstform" element={<IitFirstForm />} />
           <Route path="/Iitfirstform" element={<IitFirstForm />} />
           <Route path="/collegedost" element={<CollegeDostForm />} />
+          <Route path="/fdp-attendance" element={<FdpTeacherAttendanceForm />} />
+          <Route path="/fdp-feedback" element={<FdpTeacherFeedbackForm />} />
           <Route path="/cdgxmeet" element={<CdgxMeet />} />
           <Route path="/iitsecondform" element={<IitSecondForm />} />
           <Route path="/Iitsecondform" element={<IitSecondForm />} />
@@ -674,9 +680,10 @@ function App() {
           <Route path="/ugc/admin" element={<Suspense fallback={<UgcBarLoader label="Loading UGC workspace" />}><UgcWorkspaceLayout /></Suspense>}>
             <Route index element={<Suspense fallback={null}><UgcOverviewPage /></Suspense>} />
             <Route path="influencers" element={<Suspense fallback={null}><UgcInfluencersPage /></Suspense>} />
-            <Route path="creators" element={<Suspense fallback={null}><UgcCreatorsPage /></Suspense>} />
+            <Route path="influencers/:creatorId" element={<Suspense fallback={null}><UgcCreatorAnalyticsPage /></Suspense>} />
+            <Route path="creators" element={<Suspense fallback={null}><UgcCreatorsRedirect /></Suspense>} />
             <Route path="creators/:creatorId" element={<Suspense fallback={null}><UgcCreatorAnalyticsPage /></Suspense>} />
-            <Route path="instagram" element={<Suspense fallback={null}><UgcPlatformPage platform="instagram" /></Suspense>} />
+            <Route path="instagram" element={<Suspense fallback={null}><UgcInstagramPage /></Suspense>} />
             <Route path="youtube" element={<Suspense fallback={null}><UgcPlatformPage platform="youtube" /></Suspense>} />
             <Route path="accounts/:accountId" element={<Suspense fallback={null}><UgcAccountAnalyticsPage /></Suspense>} />
             <Route path="content" element={<Suspense fallback={null}><UgcContentLibraryPage /></Suspense>} />
@@ -758,6 +765,7 @@ function App() {
             <Route path="counsellor-support-requests" element={<CounsellorSupportRequests />} />
             <Route path="training-form-responses" element={<TrainingFormResponses />} />
             <Route path="college-dost" element={<CollegeDostFormSubmissions />} />
+            <Route path="fdp-teacher-attendance" element={<FdpTeacherAttendance />} />
             <Route path="one-on-one-counseling" element={<OneOnOneCounselingLeads />} />
             <Route path="jee-sessions" element={<JeeSessionLeads />} />
             <Route path="mock-test" element={<MockTestLeads />} />

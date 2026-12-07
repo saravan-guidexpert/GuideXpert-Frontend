@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 vi.mock('../../../utils/adminApi', () => ({
@@ -223,12 +223,14 @@ describe('genre workspace', () => {
     })
     render(<MemoryRouter initialEntries={['/ugc/admin/content/post-1']}><Routes><Route path="/ugc/admin/content/:contentId" element={<UgcContentAnalyticsPage />} /></Routes></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: 'Python for beginners' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Content intelligence')).toBeInTheDocument()
-    expect(screen.getByText(/Primary technology_ai/)).toBeInTheDocument()
+    expect(screen.getByLabelText('AI classification')).toBeInTheDocument()
+    // Stored enums are shown as readable labels. The stored values are not changed.
+    expect(screen.getAllByText('Technology and AI').length).toBeGreaterThan(0)
+    // Topics are free text from the stored classification and are shown exactly as stored.
     expect(screen.getByText(/Only text metadata was supplied/)).toBeInTheDocument()
     expect(screen.getByLabelText('Related content')).toBeInTheDocument()
     expect(screen.getByLabelText('Original caption')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /Show influencer caption/ }))
+    // A short original caption is shown in full, separately from the AI title.
     expect(screen.getByText('A Python tutorial')).toBeInTheDocument()
     cleanup()
     getUgcAnalyticsContent.mockResolvedValueOnce({
@@ -243,7 +245,8 @@ describe('genre workspace', () => {
       },
     })
     render(<MemoryRouter initialEntries={['/ugc/admin/content/post-2']}><Routes><Route path="/ugc/admin/content/:contentId" element={<UgcContentAnalyticsPage />} /></Routes></MemoryRouter>)
-    expect((await screen.findAllByText(/not_classified/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/Not classified/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/not_classified/)).not.toBeInTheDocument()
   })
 
   it('focuses review on /genres/review and saves without a model request', async () => {
@@ -297,7 +300,10 @@ describe('genre workspace', () => {
     )
     expect(await screen.findByLabelText('Review mode')).toBeInTheDocument()
     expect(screen.queryByLabelText('Genre filters')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /Review inbox/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Human review/i })).toBeInTheDocument()
+    expect(screen.getByText('Review content, verify genres and approve classifications.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Processing monitor/i })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: 'Processing control center' })).not.toBeInTheDocument()
     expect(screen.getAllByText('Python tip').length).toBeGreaterThan(0)
     expect(screen.getByText('Transcript')).toBeInTheDocument()
     expect(screen.getAllByText('Missing').length).toBeGreaterThan(0)
@@ -583,7 +589,7 @@ describe('genre workspace', () => {
     confirm.mockRestore()
   })
 
-  it('keeps a long review queue bounded and shows stored execution status without a provider call', async () => {
+  it('keeps a long review queue bounded and reveals stored execution status only when Processing monitor is opened', async () => {
     const posts = Array.from({ length: 41 }, (_, index) => ({
       attemptId: `review-${index}`,
       classificationId: `class-${index}`,
@@ -597,7 +603,7 @@ describe('genre workspace', () => {
       { attemptId: 'failed-1', state: 'provider_failed', contentTitle: 'Failed reel', contentType: 'reel', platform: 'instagram', attemptCount: 1, updatedAt: '2026-12-04T14:10:00.000Z', error: { code: 'provider_timeout', message: 'The status request timed out.', retryable: false } },
     )
     getUgcGenreWorkspace.mockResolvedValue(workspace)
-    getUgcGenreQueue.mockResolvedValue({ success: true, data: { geminiEnabled: false, liveInference: 'disabled', limit: 200, items: posts } })
+    getUgcGenreQueue.mockResolvedValue({ success: true, data: { geminiEnabled: false, liveInference: 'disabled', limit: 200, awaitingQueue: 4, items: posts } })
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy)
     render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
@@ -605,7 +611,16 @@ describe('genre workspace', () => {
     expect(await within(queue).findByText('Review post 40')).toBeInTheDocument()
     expect(queue.querySelector('ul.ugc-genre-queue-list')).toBeTruthy()
     expect(within(queue).queryByText('Still queued')).not.toBeInTheDocument()
-    const monitor = screen.getByRole('region', { name: 'Processing control center' })
+    expect(screen.queryByRole('region', { name: 'Processing control center' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/do not have a classification attempt yet/)).not.toBeInTheDocument()
+    const monitorToggle = screen.getByRole('button', { name: /Processing monitor/i })
+    expect(monitorToggle).toHaveTextContent('1 failed')
+    expect(monitorToggle).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(monitorToggle)
+    const monitor = await screen.findByRole('region', { name: 'Processing control center' })
+    expect(monitorToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/4 stored historical posts do not have a classification attempt yet/)).toBeInTheDocument()
     expect(queue.compareDocumentPosition(monitor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(await within(monitor).findByText('Execution idle')).toBeInTheDocument()
     expect(within(monitor).getByText('Internal processing history is unavailable.')).toBeInTheDocument()
@@ -617,7 +632,7 @@ describe('genre workspace', () => {
     vi.unstubAllGlobals()
   })
 
-  it('names the closed gate that keeps queued posts from being classified', async () => {
+  it('reveals closed-gate warnings inside Processing monitor and shows none when running', async () => {
     getUgcGenreWorkspace.mockResolvedValue(workspace)
     getUgcGenreQueue.mockResolvedValue({
       success: true,
@@ -633,18 +648,225 @@ describe('genre workspace', () => {
         },
       },
     })
-    render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    const { unmount } = render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    await screen.findByRole('heading', { name: /Human review/i })
+    expect(screen.queryByRole('status', { name: 'Classification pipeline status' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Processing monitor/i }))
     const notice = await screen.findByRole('status', { name: 'Classification pipeline status' })
     expect(within(notice).getByText('Queued posts are not being classified')).toBeInTheDocument()
     expect(within(notice).getAllByText(/UGC_MEDIA_DOWNLOAD_ENABLED/).length).toBeGreaterThan(0)
     expect(within(notice).getByText('Open')).toBeInTheDocument()
-  })
+    unmount()
 
-  it('shows no blocker notice when the pipeline is running', async () => {
-    getUgcGenreWorkspace.mockResolvedValue(workspace)
     getUgcGenreQueue.mockResolvedValue({ success: true, data: { items: [{ attemptId: 'q', state: 'queued', contentTitle: 'Waiting', contentType: 'reel', platform: 'instagram' }], pipeline: { running: true, blocking: null, gates: [] } } })
     render(<MemoryRouter initialEntries={['/ugc/admin/genres/review']}><Routes><Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /Processing monitor/i }))
     await screen.findByRole('region', { name: 'Processing control center' })
     expect(screen.queryByRole('status', { name: 'Classification pipeline status' })).not.toBeInTheDocument()
+  })
+
+  it('supports top toolbar filtering with single-month publication calendar, creator, platform, genre, status, and reset', async () => {
+    getUgcGenreWorkspace.mockResolvedValue({
+      ...workspace,
+      data: {
+        ...workspace.data,
+        eligible: 12,
+        newPosts: 4,
+        pending: 2,
+        queued: 5,
+        reviewRequired: 3,
+        failed: 1,
+        sample: { content: 12, newPosts: 4, classified: 6, unclassified: 1, pending: 2, queued: 5, failed: 1, reviewRequired: 3 },
+      },
+    })
+    getUgcGenreQueue.mockResolvedValue({ success: true, data: { items: [] } })
+    getUgcGenreDiscovery.mockResolvedValue({ success: true, data: { influencers: [] } })
+
+    render(<MemoryRouter initialEntries={['/ugc/admin/genres']}><Routes><Route path="/ugc/admin/genres" element={<GenreWorkspace />} /></Routes></MemoryRouter>)
+    const kpiBar = await screen.findByRole('region', { name: 'Classification coverage' })
+    expect(within(kpiBar).getByText('New posts')).toBeInTheDocument()
+    expect(within(kpiBar).getByText('4')).toBeInTheDocument()
+    expect(within(kpiBar).getByText('Queued')).toBeInTheDocument()
+    expect(within(kpiBar).getByText('5')).toBeInTheDocument()
+    expect(within(kpiBar).getByText('Classified')).toBeInTheDocument()
+    expect(within(kpiBar).getByText('6')).toBeInTheDocument()
+    expect(within(kpiBar).getByText('Total in view')).toBeInTheDocument()
+    expect(within(kpiBar).getByText('12')).toBeInTheDocument()
+
+    // Failed bar appears when supported & non-zero in data contract
+    const overview = screen.getByRole('region', { name: 'Classification overview' })
+    expect(within(overview).getByText('Failed')).toBeInTheDocument()
+
+    // Single-month calendar popover opens cleanly with single date & range shortcuts
+    const dateBtn = screen.getByRole('button', { name: 'Date range' })
+    expect(dateBtn).toHaveTextContent('All time')
+    fireEvent.click(dateBtn)
+    const calPop = screen.getByRole('dialog', { name: 'Publication date range' })
+    expect(within(calPop).getByRole('button', { name: 'Today' })).toBeInTheDocument()
+    expect(within(calPop).getByRole('button', { name: 'Last 7 days' })).toBeInTheDocument()
+    expect(within(calPop).getByRole('button', { name: 'Last 30 days' })).toBeInTheDocument()
+
+    // Navigate previous month and select single date + apply
+    fireEvent.click(within(calPop).getByRole('button', { name: 'Previous month' }))
+    const dayButtons = calPop.querySelectorAll('.ugc-genre-cal-day:not(.is-outside)')
+    const pickedDay = dayButtons[4].getAttribute('data-date')
+    fireEvent.click(dayButtons[4])
+    fireEvent.click(within(calPop).getByRole('button', { name: 'Apply' }))
+
+    expect(getUgcGenreWorkspace).toHaveBeenLastCalledWith(expect.objectContaining({
+      publishedFrom: expect.any(String),
+      publishedTo: expect.any(String),
+    }))
+    expect(getUgcGenreDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({
+      publishedFrom: expect.any(String),
+      publishedTo: expect.any(String),
+    }))
+    expect(pickedDay).toBeTruthy()
+
+    // Primary dropdowns: Creator, Platform, Genre, Status
+    fireEvent.change(screen.getByLabelText('Creator'), { target: { value: 'creator-1' } })
+    fireEvent.change(screen.getByLabelText('Platform'), { target: { value: 'instagram' } })
+    fireEvent.change(screen.getByLabelText('Genre'), { target: { value: 'technology_ai' } })
+    fireEvent.change(screen.getByLabelText('Classification status'), { target: { value: 'classified' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Apply filters' })[0])
+
+    expect(getUgcGenreWorkspace).toHaveBeenLastCalledWith(expect.objectContaining({
+      creatorId: 'creator-1',
+      platform: 'instagram',
+      genre: 'technology_ai',
+      status: 'classified',
+    }))
+    expect(getUgcGenreDiscovery).toHaveBeenLastCalledWith(expect.objectContaining({
+      creatorId: 'creator-1',
+      platform: 'instagram',
+      genre: 'technology_ai',
+      status: 'classified',
+    }))
+
+    // Reset clears all filters back to All time
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.getByRole('button', { name: 'Date range' })).toHaveTextContent('All time')
+  })
+
+  it('caps visible genre distribution rows initially and allows expanding all genres', async () => {
+    const manyGenres = [
+      ['education_learning', 'Education and Learning', 10],
+      ['technology_ai', 'Technology and AI', 8],
+      ['career_placements', 'Career and Placements', 7],
+      ['business_finance', 'Business and Finance', 6],
+      ['lifestyle', 'Lifestyle', 5],
+      ['fitness_wellness', 'Fitness and Wellness', 4],
+      ['food_cooking', 'Food and Cooking', 3],
+      ['travel', 'Travel', 2],
+      ['gaming', 'Gaming', 1],
+    ].map(([genre, name, count]) => ({ genre, name, count }))
+
+    getUgcGenreWorkspace.mockResolvedValue({
+      ...workspace,
+      data: {
+        ...workspace.data,
+        eligible: 46,
+        sample: { content: 46, classified: 46, unclassified: 0, pending: 0, reviewRequired: 0 },
+        distribution: manyGenres,
+      },
+    })
+    getUgcGenreQueue.mockResolvedValue({ success: true, data: { items: [] } })
+
+    render(<MemoryRouter><GenreWorkspace /></MemoryRouter>)
+    const dist = await screen.findByRole('region', { name: 'Genre distribution' })
+    expect(within(dist).getByText('Education and Learning')).toBeInTheDocument()
+    expect(within(dist).queryByText('Gaming')).not.toBeInTheDocument()
+    fireEvent.click(within(dist).getByRole('button', { name: 'Show all (9)' }))
+    expect(within(dist).getByText('Gaming')).toBeInTheDocument()
+  })
+
+  it('preserves review state, returns focus on Close monitor, and only polls status while monitor is expanded', async () => {
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          {
+            attemptId: 'att-1',
+            classificationId: 'cls-1',
+            state: 'review_required',
+            primaryGenre: 'technology_ai',
+            contentTitle: 'First study tip',
+            contentType: 'reel',
+            platform: 'instagram',
+            confidenceIndicator: 'low',
+          },
+          {
+            attemptId: 'att-2',
+            classificationId: 'cls-2',
+            state: 'review_required',
+            primaryGenre: 'education_learning',
+            contentTitle: 'Second campus guide',
+            contentType: 'reel',
+            platform: 'instagram',
+            confidenceIndicator: 'medium',
+          },
+          {
+            attemptId: 'att-q',
+            state: 'queued',
+            contentTitle: 'Queued item',
+            contentType: 'reel',
+            platform: 'instagram',
+          },
+        ],
+      },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/ugc/admin/genres/review']}>
+        <Routes>
+          <Route path="/ugc/admin/genres/review" element={<GenreWorkspace />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('Second campus guide')
+    const queueCallsAfterLoad = getUgcGenreQueue.mock.calls.length
+
+    vi.useFakeTimers()
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10000)
+      })
+      expect(getUgcGenreQueue.mock.calls.length).toBe(queueCallsAfterLoad)
+
+      const search = screen.getByLabelText('Search loaded posts')
+      fireEvent.change(search, { target: { value: 'Second' } })
+      fireEvent.click(screen.getByRole('button', { name: /Second campus guide/ }))
+      const noteInput = screen.getByLabelText('Review note')
+      fireEvent.change(noteInput, { target: { value: 'Keep my note across toggle' } })
+
+      const trigger = screen.getByRole('button', { name: /Processing monitor/i })
+      expect(trigger).toHaveTextContent('Idle')
+      await act(async () => {
+        fireEvent.click(trigger)
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(screen.getByRole('region', { name: 'Processing control center' })).toBeInTheDocument()
+      const afterOpenCalls = getUgcGenreQueue.mock.calls.length
+      expect(afterOpenCalls).toBeGreaterThan(queueCallsAfterLoad)
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4500)
+      })
+      expect(getUgcGenreQueue.mock.calls.length).toBeGreaterThan(afterOpenCalls)
+
+      const closeBtn = screen.getByRole('button', { name: 'Close monitor' })
+      fireEvent.click(closeBtn)
+      expect(screen.queryByRole('region', { name: 'Processing control center' })).not.toBeInTheDocument()
+      expect(trigger).toHaveAttribute('aria-expanded', 'false')
+      expect(document.activeElement).toBe(trigger)
+      expect(screen.getByLabelText('Search loaded posts')).toHaveValue('Second')
+      expect(screen.getByRole('button', { name: /Second campus guide/ })).toHaveAttribute('data-selected', 'true')
+      expect(screen.getByLabelText('Review note')).toHaveValue('Keep my note across toggle')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

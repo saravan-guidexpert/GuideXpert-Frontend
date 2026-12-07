@@ -18,12 +18,30 @@ vi.mock('../../utils/adminApi', () => ({
   getUgcStatus: vi.fn(async () => ({ success: true, data: { enabled: true, mode: 'metadata-only' } })),
   listUgcInfluencers: (...args) => listUgcInfluencers(...args),
   listUgcAnalyticsCreators: (...args) => listUgcAnalyticsCreators(...args),
+  listUgcCreators: vi.fn(async () => ({ success: true, data: { creators: [], total: 0 } })),
+  getUgcAnalyticsOverview: vi.fn(async () => ({ success: false })),
+  getUgcOperationsOverview: vi.fn(async () => ({ success: true, data: { accounts: [] } })),
+  getUgcOperationsHistory: vi.fn(async () => ({ success: true, data: { history: [] } })),
+  getUgcAutomationOverview: vi.fn(async () => ({ success: false })),
+  getUgcGenreWorkspace: vi.fn(async () => ({ success: false })),
   requestUgcInfluencerCollection: (...args) => requestUgcInfluencerCollection(...args),
   requestUgcInfluencerVerification: (...args) => requestUgcInfluencerVerification(...args),
   postUgcOperation: (...args) => postUgcOperation(...args),
   configureUgcInfluencerSchedule: (...args) => configureUgcInfluencerSchedule(...args),
   updateUgcInfluencer: vi.fn(),
   archiveUgcInfluencer: vi.fn(),
+  archiveUgcCreator: vi.fn(),
+  restoreUgcCreator: vi.fn(),
+  archiveUgcCreatorAccount: vi.fn(),
+  restoreUgcCreatorAccount: vi.fn(),
+  createUgcCreator: vi.fn(),
+  createUgcCreatorAccount: vi.fn(),
+  updateUgcCreator: vi.fn(),
+  setUgcInfluencerCollectionMode: vi.fn(),
+  getUgcHistoricalCollection: vi.fn(),
+  prepareUgcHistoricalCollection: vi.fn(),
+  approveUgcHistoricalCollection: vi.fn(),
+  cancelUgcHistoricalCollection: vi.fn(),
   registerUgcInfluencer: (...args) => registerUgcInfluencer(...args),
   getUgcInfluencerStatus: (...args) => getUgcInfluencerStatus(...args),
 }))
@@ -116,14 +134,14 @@ describe('influencer management', () => {
     expect(screen.getByRole('heading', { name: 'Influencers' })).toBeInTheDocument()
     expect(await screen.findByText('@___venkat.__.32 · instagram')).toBeInTheDocument()
     expect(screen.getByText('@sushma_journal · instagram')).toBeInTheDocument()
-    expect(screen.getByText(/642 followers/)).toBeInTheDocument()
-    expect(screen.getByText(/9,087 followers/)).toBeInTheDocument()
+    expect(screen.getByText((_, node) => node?.classList?.contains('ugc-aud-item') && node.textContent === '642 followers')).toBeInTheDocument()
+    expect(screen.getByText((_, node) => node?.classList?.contains('ugc-aud-item') && node.textContent === '9,087 followers')).toBeInTheDocument()
     expect(screen.getByText('Collected')).toBeInTheDocument()
     expect(screen.getByText('Pending initial collection')).toBeInTheDocument()
     expect(screen.queryByText(/pilot|authoriz|provider day/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText('Collecting historical posts')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for sushma kaka' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Account actions for sushma kaka' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'View analytics' }))
     expect(await screen.findByRole('heading', { name: 'Creator analytics' })).toBeInTheDocument()
   })
@@ -148,7 +166,8 @@ describe('influencer management', () => {
     })
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
     renderPage()
-    expect(await screen.findByText('Collecting historical posts')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Historical collecting' }))
+    expect(screen.getByText('Collecting historical posts')).toBeInTheDocument()
     expect(screen.getByText('0 stored of 34 reported. The provider batch is still running.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'View collection progress' }))
     expect(await screen.findByRole('heading', { name: 'Creator analytics' })).toBeInTheDocument()
@@ -160,13 +179,52 @@ describe('influencer management', () => {
     requestUgcInfluencerCollection.mockResolvedValue({ success: true, data: {}, message: 'Collection started.' })
     renderPage()
     await screen.findByText('@sushma_journal · instagram')
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Validation creator' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Account actions for Validation creator' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account operations' }))
     expect(screen.getByRole('menuitem', { name: 'Initial collection' })).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for sushma kaka' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Account actions for sushma kaka' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account operations' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Initial collection' }))
     expect(await screen.findByText('Collection started.')).toBeInTheDocument()
     expect(requestUgcInfluencerCollection).toHaveBeenCalledWith('sushma-account')
     expect(screen.queryByText(/Next eligible time|financial eligibility/)).not.toBeInTheDocument()
+  })
+
+  it('explains disabled operations and keeps blocked requests from running', async () => {
+    listUgcInfluencers.mockResolvedValue({
+      ...directory,
+      data: {
+        ...directory.data,
+        collectionAdmission: { eligible: false, message: 'Collection capacity has been reached.' },
+      },
+    })
+    listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
+    renderPage()
+
+    const trigger = await screen.findByRole('button', { name: 'Account actions for sushma kaka' })
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+    expect(screen.getByRole('menuitem', { name: 'Inspect details' })).toHaveFocus()
+    expect(screen.queryByRole('menuitem', { name: 'Initial collection' })).not.toBeInTheDocument()
+
+    const operations = screen.getByRole('menuitem', { name: 'Account operations' })
+    fireEvent.click(operations)
+    const back = screen.getByRole('menuitem', { name: 'Back to account actions' })
+    expect(back).toHaveFocus()
+    fireEvent.keyDown(back, { key: 'ArrowDown' })
+    const verify = screen.getByRole('menuitem', { name: 'Verify account' })
+    expect(verify).toHaveFocus()
+    expect(verify).toHaveAccessibleDescription('This identity is already verified.')
+
+    const collect = screen.getByRole('menuitem', { name: 'Initial collection' })
+    expect(collect).toHaveAttribute('aria-disabled', 'true')
+    expect(collect).toHaveAccessibleDescription('Collection capacity has been reached.')
+    fireEvent.click(collect)
+    expect(requestUgcInfluencerCollection).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(verify, { key: 'Escape' })
+    expect(screen.getByRole('menuitem', { name: 'Account operations' })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' })
+    expect(trigger).toHaveFocus()
   })
 
   it('turns automatic collection on from the schedule dialog with no authorization', async () => {
@@ -174,7 +232,8 @@ describe('influencer management', () => {
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
     renderPage()
     await screen.findByText('@sushma_journal · instagram')
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for sushma kaka' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Account actions for sushma kaka' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account operations' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Configure schedule' }))
     const toggle = await screen.findByRole('checkbox', { name: 'Collect automatically' })
     expect(screen.queryByText(/authoriz/i)).not.toBeInTheDocument()
@@ -189,7 +248,8 @@ describe('influencer management', () => {
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
     renderPage()
     await screen.findByText('@___venkat.__.32 · instagram')
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Validation creator' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Account actions for Validation creator' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account operations' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pause automatic tracking' }))
     await screen.findByText('Automatic collection is on.')
     expect(configureUgcInfluencerSchedule).toHaveBeenCalledWith('first-account', { cadence: 'twice_daily_ist', enabled: true, paused: true })

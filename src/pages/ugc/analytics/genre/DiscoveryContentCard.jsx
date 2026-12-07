@@ -58,6 +58,24 @@ function statusTone(status) {
   return 'is-neutral';
 }
 
+function CaptionBlock({ caption }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ugc-discovery-captionbox">
+      <p className={`ugc-discovery-caption${open ? ' is-open' : ''}`}>{caption}</p>
+      <button
+        type="button"
+        className="ugc-discovery-captiontoggle"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+        <span>{open ? 'Hide caption' : 'Full caption'}</span>
+      </button>
+    </div>
+  );
+}
+
 export function DiscoveryMedia({ post }) {
   const src = resolveThumbnail(post.thumbnail);
   const [broken, setBroken] = useState('');
@@ -121,13 +139,7 @@ export default function DiscoveryContentCard({ post }) {
         {post.titleSource === 'classification' ? (
           <p className="ugc-discovery-source">Stored classification title, not the original provider title.</p>
         ) : null}
-        {showCaption ? <p className="ugc-discovery-caption">{caption}</p> : null}
-        {showCaption ? (
-          <details className="ugc-discovery-fulltext">
-            <summary>Full caption</summary>
-            <p>{caption}</p>
-          </details>
-        ) : null}
+        {showCaption ? <CaptionBlock caption={caption} /> : null}
         <div className="ugc-discovery-metrics" aria-label="Observed content metrics">
           {[['Likes', likes], ['Comments', comments], ['Views', views]].map(([name, cell]) => (
             <div className="ugc-discovery-metric" key={name} aria-label={`${name}, ${cell.title}`}>
@@ -140,13 +152,23 @@ export default function DiscoveryContentCard({ post }) {
           {post.observedLabel ? `Observed ${post.observedLabel}. Not a live count.` : 'Observed content metrics. Not a live count.'}
         </p>
       </div>
-      <div className="ugc-discovery-intel">
-        <p className="ugc-discovery-kicker">Genre intelligence</p>
-        <p className="ugc-discovery-genre">{post.genreLabel}</p>
-        <p className={`ugc-discovery-status ${statusTone(post.status)}`}>
-          <span aria-hidden="true" />
-          {post.statusLabel}
-        </p>
+      <div className={`ugc-discovery-intel${post.assigned ? ' is-assigned' : ''}`}>
+        <div className="ugc-discovery-intel-head">
+          <p className="ugc-discovery-kicker">Genre <span>intelligence</span></p>
+          <p className={`ugc-discovery-status ${statusTone(post.status)}`}>
+            <span aria-hidden="true" />
+            {post.statusLabel}
+          </p>
+        </div>
+        <div className="ugc-discovery-taxonomy">
+          <p className="ugc-discovery-genre">{post.genreLabel}</p>
+          {post.subgenreLabel ? (
+            <p className="ugc-discovery-subgenre">
+              <span>Subgenre</span>
+              <strong>{post.subgenreLabel}</strong>
+            </p>
+          ) : null}
+        </div>
         <dl>
           <div>
             <dt>Format</dt>

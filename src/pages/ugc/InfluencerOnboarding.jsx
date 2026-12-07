@@ -4,11 +4,15 @@ import { Link } from 'react-router-dom';
 import { LuCheck, LuX } from 'react-icons/lu';
 import {
   configureUgcInfluencerSchedule,
+  createUgcCreator,
+  createUgcCreatorAccount,
   getUgcInfluencerStatus,
+  listUgcCreators,
   registerUgcInfluencer,
   requestUgcInfluencerCollection,
   requestUgcInfluencerVerification,
   setUgcInfluencerCollectionMode,
+  updateUgcCreator,
 } from '../../utils/adminApi';
 import HistoricalCollection from './HistoricalCollection';
 
@@ -64,6 +68,43 @@ function normalizeIdentity(value) {
   }
 }
 
+function normalizeYouTubeChannel(value) {
+  const raw = String(value || '').trim();
+  if (!raw || /[\s\\]/.test(raw) || raw.length > 500) return null;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https:\/\//i.test(raw)) return null;
+  let candidate = raw;
+  if (!/^https:\/\//i.test(raw)) {
+    const handle = raw.replace(/^@/, '');
+    if (!/^[A-Za-z0-9._-]{3,30}$/.test(handle)) return null;
+    candidate = `https://www.youtube.com/@${handle}`;
+  }
+  try {
+    const url = new URL(candidate);
+    const host = url.hostname.toLowerCase();
+    if (url.username || url.password || url.protocol !== 'https:') return null;
+    if (!['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host)) return null;
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (!parts.length) return null;
+    const head = parts[0];
+    const headKey = head.toLowerCase();
+    if (['watch', 'shorts', 'short', 'live', 'embed', 'playlist', 'feed', 'results', 'clip', 'post', 'hashtag', 'premium'].includes(headKey)) {
+      return null;
+    }
+    if (head.startsWith('@') && parts.length === 1 && /^[A-Za-z0-9._-]{3,30}$/.test(head.slice(1))) {
+      return { url: `https://www.youtube.com/@${head.slice(1).toLowerCase()}`, handle: `@${head.slice(1).toLowerCase()}` };
+    }
+    if (headKey === 'channel' && parts.length === 2 && /^UC[A-Za-z0-9_-]{22}$/.test(parts[1])) {
+      return { url: `https://www.youtube.com/channel/${parts[1]}`, handle: parts[1] };
+    }
+    if ((headKey === 'c' || headKey === 'user') && parts.length === 2 && /^[A-Za-z0-9._-]{1,80}$/.test(parts[1])) {
+      return { url: `https://www.youtube.com/${headKey}/${parts[1].toLowerCase()}`, handle: parts[1].toLowerCase() };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function whenStamp(value) {
   if (!value) return '';
   const date = new Date(value);
@@ -114,17 +155,35 @@ function useDialogKey(onRequestClose) {
   return ref;
 }
 
-export default function InfluencerOnboarding({ onClose, admission = null }) {
+function creatorOptionLabel(creator) {
+  const org = creator.organizationName ? ` · ${creator.organizationName}` : '';
+  const handles = (creator.accounts || [])
+    .map((a) => `${a.platform === 'youtube' ? 'YT' : 'IG'} @${a.username || a.handle || 'account'}`)
+    .slice(0, 3)
+    .join(', ');
+  return `${creator.displayName}${org}${handles ? ` (${handles})` : ''}`;
+}
+
+export default function InfluencerOnboarding({ onClose, admission = null, existingCreators = null, initialCreator = null }) {
+  const [creatorMode, setCreatorMode] = useState(initialCreator ? 'existing' : 'new');
+  const [selectedCreatorId, setSelectedCreatorId] = useState(initialCreator?.id || '');
+  const [creatorSearch, setCreatorSearch] = useState('');
+  const [fetchedCreators, setFetchedCreators] = useState(null);
+  const [accountlessMode, setAccountlessMode] = useState(false);
+
   const [step, setStep] = useState(0);
   const [platform, setPlatform] = useState('instagram');
   const [identity, setIdentity] = useState('');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [organizationName, setOrganizationName] = useState('');
   const [tags, setTags] = useState('');
   const [priority, setPriority] = useState('normal');
   const [notes, setNotes] = useState('');
   const [autoSync, setAutoSync] = useState(true);
   const [error, setError] = useState('');
   const [registration, setRegistration] = useState(null);
+  const [simpleOutcome, setSimpleOutcome] = useState(null); // For YouTube or accountless creator completion
   const [status, setStatus] = useState(null);
   const [collectionMode, setCollectionMode] = useState('latest_five');
   const [savedMode, setSavedMode] = useState(null);
@@ -133,11 +192,31 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const parsed = normalizeIdentity(identity);
+  const parsedYouTube = normalizeYouTubeChannel(youtubeUrl);
+
+  const creatorOptions = existingCreators || fetchedCreators || [];
+  const filteredCreatorOptions = creatorSearch.trim()
+    ? creatorOptions.filter((c) => creatorOptionLabel(c).toLowerCase().includes(creatorSearch.trim().toLowerCase()))
+    : creatorOptions;
+  const selectedCreator = creatorOptions.find((c) => c.id === selectedCreatorId) || initialCreator || null;
+
+  useEffect(() => {
+    if (creatorMode !== 'existing' || existingCreators || fetchedCreators !== null) return undefined;
+    let active = true;
+    listUgcCreators({ status: 'active', page: '1', limit: '100' }).then((res) => {
+      if (!active) return;
+      setFetchedCreators(res?.success ? (res.data?.creators || []) : []);
+    });
+    return () => { active = false; };
+  }, [creatorMode, existingCreators, fetchedCreators]);
 
   function requestClose() {
-    const dirty = !registration && Boolean(
+    const committed = Boolean(registration || simpleOutcome?.creatorId);
+    const dirty = !committed && Boolean(
       identity.trim()
+      || youtubeUrl.trim()
       || displayName.trim()
+      || organizationName.trim()
       || tags.trim()
       || notes.trim()
       || priority !== 'normal'
@@ -146,7 +225,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
       || step > 0,
     );
     if (dirty && !window.confirm('Close onboarding? Unsaved account details will be discarded.')) return;
-    onClose(Boolean(registration));
+    onClose(committed);
   }
 
   const dialogRef = useDialogKey(requestClose);
@@ -201,16 +280,116 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
 
   function reviewAccount(event) {
     event.preventDefault();
-    if (platform === 'youtube') {
-      setError('YouTube onboarding stays restricted until the operational compliance requirements are satisfied.');
+    if (creatorMode === 'existing' && !selectedCreatorId) {
+      setError('Select an existing creator before continuing.');
       return;
     }
     if (!parsed || parsed.youtube) {
-      setError(parsed?.youtube ? 'YouTube onboarding stays restricted.' : 'Enter an Instagram username or HTTPS profile URL.');
+      setError(parsed?.youtube ? 'Select YouTube as the platform above to link a YouTube channel.' : 'Enter an Instagram username or HTTPS profile URL.');
       return;
     }
     setError('');
     setStep(1);
+  }
+
+  async function submitAccountlessCreator(event) {
+    event.preventDefault();
+    const name = displayName.trim();
+    if (!name) {
+      setError('Display name is required.');
+      return;
+    }
+    if (name.length > 120) {
+      setError('Display name is too long.');
+      return;
+    }
+    const response = await guard(() => createUgcCreator({
+      displayName: name,
+      organizationName: organizationName.trim(),
+      notes: notes.trim(),
+    }));
+    if (!response) return;
+    if (!response.success) {
+      setError(response.message || 'The creator could not be saved.');
+      return;
+    }
+    const creator = response.data.creator;
+    setSimpleOutcome({
+      kind: 'creator_only',
+      creatorId: creator.id,
+      displayName: creator.displayName,
+      organizationName: creator.organizationName,
+      message: 'Creator record saved without a linked social account. You can link Instagram or YouTube accounts anytime.',
+    });
+  }
+
+  async function submitYouTube(event) {
+    event.preventDefault();
+    if (creatorMode === 'existing' && !selectedCreatorId) {
+      setError('Select an existing creator before linking this YouTube channel.');
+      return;
+    }
+    if (creatorMode === 'new' && !displayName.trim()) {
+      setError('Display name is required for a new creator.');
+      return;
+    }
+    if (!parsedYouTube) {
+      setError('Enter a valid YouTube channel URL (e.g. https://www.youtube.com/@channel) or @handle.');
+      return;
+    }
+    const result = await guard(async () => {
+      let targetCreatorId = selectedCreatorId;
+      let targetName = selectedCreator?.displayName || displayName.trim();
+      if (creatorMode === 'new') {
+        const created = await createUgcCreator({
+          displayName: displayName.trim(),
+          organizationName: organizationName.trim(),
+          notes: notes.trim(),
+        });
+        if (!created?.success) {
+          return { ok: false, message: created?.message || 'The creator could not be saved.' };
+        }
+        targetCreatorId = created.data.creator.id;
+        targetName = created.data.creator.displayName;
+      }
+      const linked = await createUgcCreatorAccount(targetCreatorId, { profileUrl: parsedYouTube.url });
+      if (!linked?.success) {
+        return {
+          ok: false,
+          partialCreatorId: creatorMode === 'new' ? targetCreatorId : null,
+          partialName: targetName,
+          message: linked?.message || 'The YouTube channel could not be linked.',
+        };
+      }
+      return {
+        ok: true,
+        creatorId: targetCreatorId,
+        displayName: targetName,
+        account: linked.data?.account,
+      };
+    });
+    if (!result) return;
+    if (!result.ok) {
+      if (result.partialCreatorId) {
+        setSimpleOutcome({
+          kind: 'youtube_partial',
+          creatorId: result.partialCreatorId,
+          displayName: result.partialName,
+          message: `Creator "${result.partialName}" was created, but linking the YouTube channel failed: ${result.message}`,
+        });
+      } else {
+        setError(result.message);
+      }
+      return;
+    }
+    setSimpleOutcome({
+      kind: 'youtube_linked',
+      creatorId: result.creatorId,
+      accountId: result.account?.id,
+      displayName: result.displayName,
+      url: parsedYouTube.url,
+      message: `YouTube channel ${parsedYouTube.handle} was linked under "${result.displayName}" as pending verification.`,
+    });
   }
 
   async function submitRegistration() {
@@ -218,13 +397,17 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
       setError('Enter an Instagram username or HTTPS profile URL.');
       return;
     }
-    const response = await guard(() => registerUgcInfluencer({
+    const payload = {
       identity,
-      displayName,
+      displayName: creatorMode === 'existing' ? (selectedCreator?.displayName || displayName) : displayName,
       notes,
       priority,
       tags: tags.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean),
-    }));
+    };
+    if (creatorMode === 'existing' && selectedCreatorId) {
+      payload.creatorId = selectedCreatorId;
+    }
+    const response = await guard(() => registerUgcInfluencer(payload));
     if (!response) return;
     if (!response.success) {
       setRegistration(null);
@@ -233,8 +416,12 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
         : (response.message || 'The influencer was not registered.'));
       return;
     }
-    setRegistration(response.data.account);
-    await refreshStatus(response.data.account.id);
+    const account = response.data.account;
+    if (creatorMode === 'new' && organizationName.trim() && account?.creatorId) {
+      await updateUgcCreator(account.creatorId, { organizationName: organizationName.trim() });
+    }
+    setRegistration(account);
+    await refreshStatus(account.id);
     setStep(2);
   }
 
@@ -302,7 +489,6 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   }
 
   function stepVisual(index) {
-    if (platform === 'youtube' && index > 0 && step === 0) return 'blocked';
     if (index === step) return 'current';
     if (index > step) return 'upcoming';
     if (index === 2 && !verified) return 'pending';
@@ -311,6 +497,7 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
   }
   const operation = status?.operation?.status || 'not_started';
   const running = ['submitting', 'submitted', 'running', 'verifying'].includes(operation);
+  const simpleFlow = accountlessMode || platform === 'youtube';
 
   const dialog = (
     <div className="ugc-inf-modal" ref={dialogRef}>
@@ -324,8 +511,13 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
       >
         <header className="ugc-inf-dialog-head">
           <div>
-            <p className="ugc-inf-kicker">Influencer onboarding</p>
-            <h2 id="ugc-onboard-title">Add influencer<span className="ugc-inf-period" aria-hidden="true">.</span></h2>
+            <p className="ugc-inf-kicker">
+              {initialCreator ? `Link account to ${initialCreator.displayName}` : 'Influencer onboarding'}
+            </p>
+            <h2 id="ugc-onboard-title">
+              {initialCreator ? 'Link platform account' : 'Add influencer'}
+              <span className="ugc-inf-period" aria-hidden="true">.</span>
+            </h2>
           </div>
           <button type="button" className="ugc-inf-icon-btn" aria-label="Close" onClick={requestClose}>
             <LuX size={16} aria-hidden="true" />
@@ -334,69 +526,230 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
 
         <div className="ugc-inf-dialog-body">
           <aside className="ugc-inf-stepper" aria-label="Onboarding progress">
-            <p className="ugc-inf-kicker">Your progress</p>
-            <ol className="ugc-inf-steps">
-              {STEPS.map(([label, detail], index) => {
-                const visual = stepVisual(index);
-                return (
-                  <li key={label} className={`ugc-inf-step is-${visual}`} aria-current={visual === 'current' ? 'step' : undefined}>
-                    <span className="ugc-inf-rail">
-                      <span className="ugc-inf-node" aria-hidden="true">
-                        {visual === 'done' ? <LuCheck size={14} /> : index + 1}
+            <p className="ugc-inf-kicker">{simpleFlow ? 'Registration flow' : 'Your progress'}</p>
+            {simpleFlow ? (
+              <div className="ugc-inf-simple-aside">
+                <p>
+                  {accountlessMode
+                    ? 'Create a creator profile first without connecting a social account. You can link Instagram or YouTube accounts later.'
+                    : 'YouTube channels register directly under the creator record. Live YouTube automation remains restricted.'}
+                </p>
+              </div>
+            ) : (
+              <ol className="ugc-inf-steps">
+                {STEPS.map(([label, detail], index) => {
+                  const visual = stepVisual(index);
+                  return (
+                    <li key={label} className={`ugc-inf-step is-${visual}`} aria-current={visual === 'current' ? 'step' : undefined}>
+                      <span className="ugc-inf-rail">
+                        <span className="ugc-inf-node" aria-hidden="true">
+                          {visual === 'done' ? <LuCheck size={14} /> : index + 1}
+                        </span>
                       </span>
-                    </span>
-                    <span className="ugc-inf-step-copy"><strong>{label}</strong></span>
-                    <p>{detail}</p>
-                  </li>
-                );
-              })}
-            </ol>
+                      <span className="ugc-inf-step-copy"><strong>{label}</strong></span>
+                      <p>{detail}</p>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
             <p className="ugc-inf-step-foot" id="ugc-onboard-note">Registration, verification, collection and automatic collection are separate steps. Moving to the next stage does not complete a provider operation.</p>
           </aside>
 
           <div className="ugc-inf-stage">
             <div className="ugc-inf-stage-head">
-              <p className="ugc-inf-kicker">Step {String(step + 1).padStart(2, '0')} / 06</p>
-              <h3 tabIndex={-1} data-stage-title>{STAGE_TITLES[step]}</h3>
+              <p className="ugc-inf-kicker">
+                {simpleOutcome ? 'Complete' : (simpleFlow ? (accountlessMode ? 'Creator profile' : 'YouTube registration') : `Step ${String(step + 1).padStart(2, '0')} / 06`)}
+              </p>
+              <h3 tabIndex={-1} data-stage-title>
+                {simpleOutcome
+                  ? (simpleOutcome.kind === 'youtube_partial' ? 'Creator created with account warning' : 'Registration saved')
+                  : (accountlessMode ? 'Create creator without social account' : (platform === 'youtube' ? 'YouTube channel registration' : STAGE_TITLES[step]))}
+              </h3>
             </div>
-            <div className="ugc-inf-stage-body" key={step}>
-              {step === 0 ? (
-                <form id="ugc-onboard-account" className="ugc-inf-form" onSubmit={reviewAccount}>
-                  <label className="ugc-field-block"><span>Platform</span>
-                    <select aria-label="Platform" value={platform} onChange={(event) => setPlatform(event.target.value)}>
-                      <option value="instagram">Instagram</option>
-                      <option value="youtube">YouTube — restricted</option>
-                    </select>
-                  </label>
-                  {platform === 'youtube' ? <p className="ugc-inf-callout" role="status">YouTube onboarding stays restricted until the operational compliance requirements are satisfied.</p> : null}
-                  <label className="ugc-field-block is-required"><span>Instagram username or profile URL</span>
-                    <input data-autofocus value={identity} onChange={(event) => setIdentity(event.target.value)} placeholder="@username or https://www.instagram.com/username/" required={platform === 'instagram'} disabled={platform === 'youtube'} />
-                  </label>
-                  <div className="ugc-inf-split">
-                    <label className="ugc-field-block"><span>Display name</span><input value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
-                    <label className="ugc-field-block"><span>Priority</span>
-                      <select aria-label="Priority" value={priority} onChange={(event) => setPriority(event.target.value)}>
-                        <option value="low">Low</option>
-                        <option value="normal">Normal</option>
-                        <option value="high">High</option>
-                      </select>
-                    </label>
+            <div className="ugc-inf-stage-body" key={`${step}-${accountlessMode}-${platform}-${simpleOutcome ? 'done' : 'form'}`}>
+              {simpleOutcome ? (
+                <div className="ugc-inf-stage-stack">
+                  <div className={`ugc-inf-statusblock ${simpleOutcome.kind === 'youtube_partial' ? 'is-wait' : 'is-ok'}`}>
+                    <strong>{simpleOutcome.kind === 'youtube_partial' ? 'Partial registration' : 'Record stored'}</strong>
+                    <p>{simpleOutcome.message}</p>
                   </div>
-                  <label className="ugc-field-block"><span>Tags</span><input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="launch, beauty" /></label>
-                  <label className="ugc-hist-check">
-                    <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} aria-label="Automatically synchronize new posts" />
-                    <span><strong>Automatically synchronize new posts</strong> once the account is verified.</span>
-                  </label>
-                  <p className="ugc-inf-hint" id="ugc-sync-schedule">Sync schedule: 6:00 AM IST and 4:00 PM IST, every day. This does not depend on historical collection.</p>
-                  <details className="ugc-inf-notes">
-                    <summary>Internal notes</summary>
-                    <label className="ugc-field-block"><span>Internal notes</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
-                  </details>
-                </form>
+                  <dl className="ugc-inf-facts">
+                    <div><dt>Creator</dt><dd>{simpleOutcome.displayName}</dd></div>
+                    {simpleOutcome.organizationName ? <div><dt>Organization</dt><dd>{simpleOutcome.organizationName}</dd></div> : null}
+                    {simpleOutcome.url ? <div><dt>YouTube channel</dt><dd>{simpleOutcome.url}</dd></div> : null}
+                  </dl>
+                </div>
               ) : null}
 
-              {step === 1 && parsed && !parsed.youtube ? (
+              {!simpleOutcome && step === 0 ? (
+                <>
+                  {!initialCreator && !accountlessMode ? (
+                    <div className="ugc-onboard-mode" role="group" aria-label="Creator selection mode">
+                      <button
+                        type="button"
+                        className={`ugc-view-tab${creatorMode === 'new' ? ' is-active' : ''}`}
+                        aria-pressed={creatorMode === 'new'}
+                        onClick={() => { setCreatorMode('new'); setError(''); }}
+                      >
+                        New creator
+                      </button>
+                      <button
+                        type="button"
+                        className={`ugc-view-tab${creatorMode === 'existing' ? ' is-active' : ''}`}
+                        aria-pressed={creatorMode === 'existing'}
+                        onClick={() => { setCreatorMode('existing'); setError(''); }}
+                      >
+                        Existing creator
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {accountlessMode ? (
+                    <form id="ugc-onboard-creator-only" className="ugc-inf-form" onSubmit={submitAccountlessCreator}>
+                      <label className="ugc-field-block is-required"><span>Display name</span>
+                        <input data-autofocus required value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Creator or brand name" />
+                      </label>
+                      <label className="ugc-field-block"><span>Organization or brand</span>
+                        <input value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} placeholder="Optional organization" />
+                      </label>
+                      <label className="ugc-field-block"><span>Internal notes</span>
+                        <input value={notes} onChange={(event) => setNotes(event.target.value)} />
+                      </label>
+                    </form>
+                  ) : (
+                    <form
+                      id={platform === 'youtube' ? 'ugc-onboard-youtube' : 'ugc-onboard-account'}
+                      className="ugc-inf-form"
+                      onSubmit={platform === 'youtube' ? submitYouTube : reviewAccount}
+                    >
+                      {creatorMode === 'existing' ? (
+                        <div className="ugc-inf-existing-box">
+                          {initialCreator ? (
+                            <p className="ugc-inf-callout">
+                              Linking to existing creator: <strong>{initialCreator.displayName}</strong>
+                              {initialCreator.organizationName ? ` (${initialCreator.organizationName})` : ''}
+                            </p>
+                          ) : (
+                            <>
+                              <label className="ugc-field-block"><span>Filter creators</span>
+                                <input value={creatorSearch} onChange={(event) => setCreatorSearch(event.target.value)} placeholder="Search existing creator by name or handle" />
+                              </label>
+                              <label className="ugc-field-block is-required"><span>Select existing creator</span>
+                                <select
+                                  aria-label="Existing creator"
+                                  value={selectedCreatorId}
+                                  onChange={(event) => setSelectedCreatorId(event.target.value)}
+                                  required
+                                >
+                                  <option value="">Choose a creator…</option>
+                                  {filteredCreatorOptions.map((c) => (
+                                    <option key={c.id} value={c.id}>{creatorOptionLabel(c)}</option>
+                                  ))}
+                                </select>
+                              </label>
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="ugc-inf-split">
+                          <label className={`ugc-field-block${platform === 'youtube' ? ' is-required' : ''}`}><span>Display name</span>
+                            <input
+                              value={displayName}
+                              onChange={(event) => setDisplayName(event.target.value)}
+                              required={platform === 'youtube'}
+                              placeholder="Creator or influencer name"
+                            />
+                          </label>
+                          <label className="ugc-field-block"><span>Organization or brand</span>
+                            <input value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} placeholder="Optional organization" />
+                          </label>
+                        </div>
+                      )}
+
+                      <label className="ugc-field-block"><span>Platform</span>
+                        <select aria-label="Platform" value={platform} onChange={(event) => { setPlatform(event.target.value); setError(''); }}>
+                          <option value="instagram">Instagram</option>
+                          <option value="youtube">YouTube</option>
+                        </select>
+                      </label>
+
+                      {platform === 'youtube' ? (
+                        <>
+                          <p className="ugc-inf-callout" role="status">
+                            YouTube channels are registered under the creator record in pending verification. Automatic synchronization and live provider collection remain restricted.
+                          </p>
+                          <label className="ugc-field-block is-required"><span>YouTube channel URL</span>
+                            <input
+                              data-autofocus
+                              value={youtubeUrl}
+                              onChange={(event) => setYoutubeUrl(event.target.value)}
+                              placeholder="https://www.youtube.com/@channel"
+                              required
+                            />
+                          </label>
+                          {creatorMode === 'new' ? (
+                            <details className="ugc-inf-notes">
+                              <summary>Internal notes</summary>
+                              <label className="ugc-field-block"><span>Internal notes</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+                            </details>
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          <label className="ugc-field-block is-required"><span>Instagram username or profile URL</span>
+                            <input data-autofocus value={identity} onChange={(event) => setIdentity(event.target.value)} placeholder="@username or https://www.instagram.com/username/" required />
+                          </label>
+                          <div className="ugc-inf-split">
+                            <label className="ugc-field-block"><span>Priority</span>
+                              <select aria-label="Priority" value={priority} onChange={(event) => setPriority(event.target.value)}>
+                                <option value="low">Low</option>
+                                <option value="normal">Normal</option>
+                                <option value="high">High</option>
+                              </select>
+                            </label>
+                            <label className="ugc-field-block"><span>Tags</span>
+                              <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="launch, beauty" />
+                            </label>
+                          </div>
+                          <label className="ugc-hist-check">
+                            <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} aria-label="Automatically synchronize new posts" />
+                            <span><strong>Automatically synchronize new posts</strong> once the account is verified.</span>
+                          </label>
+                          <p className="ugc-inf-hint" id="ugc-sync-schedule">Sync schedule: 6:00 AM IST and 4:00 PM IST, every day. This does not depend on historical collection.</p>
+                          <details className="ugc-inf-notes">
+                            <summary>Internal notes</summary>
+                            <label className="ugc-field-block"><span>Internal notes</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
+                          </details>
+                        </>
+                      )}
+                    </form>
+                  )}
+
+                  {!initialCreator && creatorMode === 'new' ? (
+                    <div className="ugc-onboard-secondary">
+                      <button
+                        type="button"
+                        className="ugc-ci-link"
+                        onClick={() => { setAccountlessMode((v) => !v); setError(''); }}
+                      >
+                        {accountlessMode ? 'Back to social account onboarding' : 'Create creator without social account'}
+                      </button>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+
+              {!simpleOutcome && step === 1 && parsed && !parsed.youtube ? (
                 <div className="ugc-inf-review-list">
+                  <section className="ugc-inf-review">
+                    <h3>Creator identity</h3>
+                    <dl>
+                      <div><dt>Target</dt><dd>{creatorMode === 'existing' ? `Existing creator: ${selectedCreator?.displayName || selectedCreatorId}` : 'New creator'}</dd></div>
+                      <div><dt>Display name</dt><dd>{creatorMode === 'existing' ? (selectedCreator?.displayName || 'Existing creator') : (displayName.trim() || 'Defaults to username')}</dd></div>
+                      {creatorMode === 'new' && organizationName.trim() ? <div><dt>Organization</dt><dd>{organizationName.trim()}</dd></div> : null}
+                    </dl>
+                  </section>
                   <section className="ugc-inf-review">
                     <h3>Account identity</h3>
                     <dl>
@@ -406,17 +759,11 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
                     </dl>
                   </section>
                   <section className="ugc-inf-review">
-                    <h3>Administrative information</h3>
-                    <dl>
-                      <div><dt>Display name</dt><dd>{displayName.trim() || 'Not provided'}</dd></div>
-                      <div><dt>Internal notes</dt><dd>{notes.trim() || 'None'}</dd></div>
-                    </dl>
-                  </section>
-                  <section className="ugc-inf-review">
-                    <h3>Tags and priority</h3>
+                    <h3>Tags, priority and notes</h3>
                     <dl>
                       <div><dt>Tags</dt><dd>{tags.trim() || 'None'}</dd></div>
                       <div><dt>Priority</dt><dd>{priority}</dd></div>
+                      <div><dt>Internal notes</dt><dd>{notes.trim() || 'None'}</dd></div>
                     </dl>
                   </section>
                   <section className="ugc-inf-review">
@@ -534,14 +881,34 @@ export default function InfluencerOnboarding({ onClose, admission = null }) {
 
         <footer className="ugc-inf-foot">
           <p className="ugc-inf-progress">
-            <span className="ugc-inf-meter" aria-hidden="true">
-              {STEPS.map(([label], index) => <i key={label} className={index === step ? 'is-current' : index < step ? 'is-reached' : ''} />)}
-            </span>
-            <span>Step {step + 1} of 6</span>
+            {simpleFlow || simpleOutcome ? (
+              <span>{simpleOutcome ? 'Complete' : (accountlessMode ? 'Creator only' : 'YouTube channel')}</span>
+            ) : (
+              <>
+                <span className="ugc-inf-meter" aria-hidden="true">
+                  {STEPS.map(([label], index) => <i key={label} className={index === step ? 'is-current' : index < step ? 'is-reached' : ''} />)}
+                </span>
+                <span>Step {step + 1} of 6</span>
+              </>
+            )}
           </p>
           <div className="ugc-inf-foot-actions">
-            {step === 0 ? <button type="button" className="ugc-btn" onClick={requestClose}>Cancel</button> : null}
-            {step === 0 ? <button type="submit" form="ugc-onboard-account" className="ugc-btn is-primary">Review account</button> : null}
+            {simpleOutcome ? (
+              <>
+                {simpleOutcome.creatorId ? <Link className="ugc-btn is-primary" to={`/ugc/admin/creators/${simpleOutcome.creatorId}`}>Open influencer</Link> : null}
+                <button type="button" className="ugc-btn" onClick={() => onClose(true)}>Return to directory</button>
+              </>
+            ) : null}
+            {!simpleOutcome && step === 0 ? <button type="button" className="ugc-btn" onClick={requestClose}>Cancel</button> : null}
+            {!simpleOutcome && step === 0 && accountlessMode ? (
+              <button type="submit" form="ugc-onboard-creator-only" className="ugc-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Create creator'}</button>
+            ) : null}
+            {!simpleOutcome && step === 0 && !accountlessMode && platform === 'youtube' ? (
+              <button type="submit" form="ugc-onboard-youtube" className="ugc-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Register YouTube channel'}</button>
+            ) : null}
+            {!simpleOutcome && step === 0 && !accountlessMode && platform === 'instagram' ? (
+              <button type="submit" form="ugc-onboard-account" className="ugc-btn is-primary">Review account</button>
+            ) : null}
             {step === 1 ? <button type="button" className="ugc-btn" onClick={() => { setError(''); setStep(0); }}>Back</button> : null}
             {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={submitRegistration} disabled={saving}>{saving ? 'Checking…' : 'Register influencer'}</button> : null}
             {step === 2 ? <button type="button" className="ugc-btn" onClick={requestVerification} disabled={saving || verified}>{saving ? 'Checking…' : 'Request verification'}</button> : null}

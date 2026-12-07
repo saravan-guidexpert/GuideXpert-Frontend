@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import * as adminApi from '../../../../utils/adminApi';
 import { getUgcGenreDiscovery, getUgcGenreQueue, getUgcGenreWorkspace, postUgcGenreReview } from '../../../../utils/adminApi';
+import { dayBoundary } from '../../workspace/contentStudioDates';
 import { EMPTY_FILTERS, FALLBACK_GENRES, listField, readFilters } from './constants';
 
-export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
+export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = false } = {}) {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
+  const timezone = params.get('tz') || 'Asia/Kolkata';
   const [workspace, setWorkspace] = useState(null);
   const [queue, setQueue] = useState(null);
   const [discovery, setDiscovery] = useState(null);
+  const [directoryCreators, setDirectoryCreators] = useState([]);
   const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState('');
   const [saving, setSaving] = useState(false);
@@ -30,14 +34,56 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     });
   }, []);
 
+  const workspaceQuery = useCallback((filtersForRead) => ({
+    creatorId: filtersForRead.creatorId || undefined,
+    platform: filtersForRead.platform || undefined,
+    genre: filtersForRead.genre || undefined,
+    status: filtersForRead.status || undefined,
+    publishedFrom: dayBoundary(filtersForRead.publishedFrom, timezone),
+    publishedTo: dayBoundary(filtersForRead.publishedTo || filtersForRead.publishedFrom, timezone, true),
+    evidenceLevel: filtersForRead.evidenceLevel || undefined,
+  }), [timezone]);
+
+  const discoveryQuery = useCallback((filtersForRead) => ({
+    creatorId: filtersForRead.creatorId || undefined,
+    platform: filtersForRead.platform || undefined,
+    genre: filtersForRead.genre || undefined,
+    status: filtersForRead.status || undefined,
+    publishedFrom: dayBoundary(filtersForRead.publishedFrom, timezone),
+    publishedTo: dayBoundary(filtersForRead.publishedTo || filtersForRead.publishedFrom, timezone, true),
+    evidenceLevel: filtersForRead.evidenceLevel || undefined,
+    dominantGenre: filtersForRead.dominantGenre || undefined,
+    secondaryGenre: filtersForRead.secondaryGenre || undefined,
+    followerMin: filtersForRead.followerMin || undefined,
+    followerMax: filtersForRead.followerMax || undefined,
+    engagementMin: filtersForRead.engagementMin || undefined,
+    coverageMin: filtersForRead.coverageMin || undefined,
+    freshnessHours: filtersForRead.freshnessHours || undefined,
+    topic: filtersForRead.topic || undefined,
+    keyword: filtersForRead.keyword || undefined,
+    contentFormat: filtersForRead.contentFormat || undefined,
+    language: filtersForRead.language || undefined,
+    contentIntent: filtersForRead.contentIntent || undefined,
+  }), [timezone]);
+
+  useEffect(() => {
+    const fetchCreators = Object.prototype.hasOwnProperty.call(adminApi, 'listUgcCreators') ? adminApi['listUgcCreators'] : null;
+    if (!loadDiscovery || typeof fetchCreators !== 'function') return undefined;
+    let active = true;
+    Promise.resolve(fetchCreators({ limit: 100 })).then((result) => {
+      if (!active || !result?.success) return;
+      const list = result.data?.creators || result.creators || [];
+      if (Array.isArray(list)) setDirectoryCreators(list);
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [loadDiscovery]);
+
   useEffect(() => {
     let active = true;
-    const query = {
-      platform: filters.platform || undefined,
-      genre: filters.genre || undefined,
-      evidenceLevel: filters.evidenceLevel || undefined,
-    };
-    getUgcGenreWorkspace(query).then((result) => {
+    setLoadingWorkspace(true);
+    getUgcGenreWorkspace(workspaceQuery(filters)).then((result) => {
       if (!active) return;
       setWorkspace(result);
       setLoadingWorkspace(false);
@@ -45,7 +91,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     return () => {
       active = false;
     };
-  }, [filters.platform, filters.genre, filters.evidenceLevel]);
+  }, [filters, workspaceQuery]);
 
   function applyQueueResult(result, seq) {
     if (pollSeq.current !== seq) return;
@@ -85,14 +131,9 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     const seq = pollSeq.current + 1;
     pollSeq.current = seq;
     setMonitor((current) => ({ ...current, refreshing: current.phase !== 'loading' }));
-    const query = {
-      platform: filtersForRead.platform || undefined,
-      genre: filtersForRead.genre || undefined,
-      evidenceLevel: filtersForRead.evidenceLevel || undefined,
-    };
     return Promise.all([
       getUgcGenreQueue(),
-      getUgcGenreWorkspace(query),
+      getUgcGenreWorkspace(workspaceQuery(filtersForRead)),
     ]).then(([queueResult, workspaceResult]) => {
       if (pollSeq.current !== seq) return null;
       if (workspaceResult && workspaceResult.success !== false) setWorkspace(workspaceResult);
@@ -104,7 +145,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     }).finally(() => {
       pollBusy.current = false;
     });
-  }, []);
+  }, [workspaceQuery]);
 
   useEffect(() => {
     let active = true;
@@ -127,7 +168,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     || Number(workspaceData?.sample?.pending) > 0;
 
   useEffect(() => {
-    if (!classificationMoving || authStopped.current) return undefined;
+    if (!pollMonitor || !classificationMoving || authStopped.current) return undefined;
     let timer;
     let stopped = false;
     const wait = monitor.phase === 'reconnecting' || monitor.phase === 'unavailable' ? 16000 : 4000;
@@ -146,7 +187,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [classificationMoving, filters, monitor.phase, quietRefresh]);
+  }, [pollMonitor, classificationMoving, filters, monitor.phase, quietRefresh]);
 
   useEffect(() => {
     if (!loadDiscovery) return undefined;
@@ -155,27 +196,13 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     const seq = discoverySeq.current + 1;
     discoverySeq.current = seq;
     let active = true;
-    getUgcGenreDiscovery({
-      platform: filters.platform || undefined,
-      dominantGenre: filters.dominantGenre || undefined,
-      secondaryGenre: filters.secondaryGenre || undefined,
-      followerMin: filters.followerMin || undefined,
-      followerMax: filters.followerMax || undefined,
-      engagementMin: filters.engagementMin || undefined,
-      coverageMin: filters.coverageMin || undefined,
-      freshnessHours: filters.freshnessHours || undefined,
-      topic: filters.topic || undefined,
-      keyword: filters.keyword || undefined,
-      contentFormat: filters.contentFormat || undefined,
-      language: filters.language || undefined,
-      contentIntent: filters.contentIntent || undefined,
-    }).then((result) => {
+    getUgcGenreDiscovery(discoveryQuery(filters)).then((result) => {
       if (active && discoverySeq.current === seq) setDiscovery(result);
     });
     return () => {
       active = false;
     };
-  }, [loadDiscovery, filters]);
+  }, [loadDiscovery, filters, discoveryQuery]);
 
   function applyFilters(nextFilters) {
     const next = new URLSearchParams(params);
@@ -184,24 +211,16 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
       if (value) next.set(key, value);
       else next.delete(key);
     });
+    next.delete('page');
     setParams(next);
     const seq = discoverySeq.current + 1;
     discoverySeq.current = seq;
-    getUgcGenreDiscovery({
-      platform: nextFilters.platform || undefined,
-      dominantGenre: nextFilters.dominantGenre || undefined,
-      secondaryGenre: nextFilters.secondaryGenre || undefined,
-      followerMin: nextFilters.followerMin || undefined,
-      followerMax: nextFilters.followerMax || undefined,
-      engagementMin: nextFilters.engagementMin || undefined,
-      coverageMin: nextFilters.coverageMin || undefined,
-      freshnessHours: nextFilters.freshnessHours || undefined,
-      topic: nextFilters.topic || undefined,
-      keyword: nextFilters.keyword || undefined,
-      contentFormat: nextFilters.contentFormat || undefined,
-      language: nextFilters.language || undefined,
-      contentIntent: nextFilters.contentIntent || undefined,
-    }).then((result) => {
+    const hasAny = Object.values(nextFilters).some((v) => String(v || '').trim() !== '');
+    if (!hasAny) {
+      setDiscovery(null);
+      return;
+    }
+    getUgcGenreDiscovery(discoveryQuery(nextFilters)).then((result) => {
       if (discoverySeq.current === seq) setDiscovery(result);
     });
   }
@@ -209,6 +228,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
   function resetFilters() {
     const next = new URLSearchParams(params);
     Object.keys(EMPTY_FILTERS).forEach((key) => next.delete(key));
+    next.delete('page');
     discoverySeq.current += 1;
     setParams(next);
     setDiscovery(null);
@@ -261,8 +281,25 @@ export function useGenreWorkspaceData({ loadDiscovery = false } = {}) {
     || null;
   const taxonomy = data?.taxonomy || FALLBACK_GENRES.map(([id, name]) => ({ id, name }));
 
+  const creators = useMemo(() => {
+    const byId = new Map();
+    for (const item of directoryCreators) {
+      const id = String(item.id || item._id || item.creatorId || '');
+      if (id) byId.set(id, item.displayName || item.name || id);
+    }
+    for (const item of data?.influencers || []) {
+      const id = String(item.id || '');
+      if (id && !byId.has(id)) byId.set(id, item.label || id);
+    }
+    return [...byId.entries()]
+      .map(([id, label]) => ({ id, label }))
+      .sort((a, b) => String(a.label).localeCompare(String(b.label)));
+  }, [directoryCreators, data?.influencers]);
+
   return {
     filters,
+    timezone,
+    creators,
     workspace,
     queue,
     discovery,

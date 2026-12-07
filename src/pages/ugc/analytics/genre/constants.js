@@ -21,8 +21,12 @@ export const FALLBACK_GENRES = [
 ];
 
 export const EMPTY_FILTERS = {
+  creatorId: '',
   platform: '',
   genre: '',
+  status: '',
+  publishedFrom: '',
+  publishedTo: '',
   evidenceLevel: '',
   dominantGenre: '',
   secondaryGenre: '',
@@ -38,9 +42,11 @@ export const EMPTY_FILTERS = {
   contentIntent: '',
 };
 
-export const PRIMARY_FILTER_KEYS = ['keyword', 'platform', 'genre', 'evidenceLevel'];
+export const PRIMARY_FILTER_KEYS = ['publishedFrom', 'publishedTo', 'creatorId', 'platform', 'genre', 'status'];
 
 export const ADVANCED_FILTER_KEYS = [
+  'keyword',
+  'evidenceLevel',
   'dominantGenre',
   'secondaryGenre',
   'topic',

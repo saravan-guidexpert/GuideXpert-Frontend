@@ -310,7 +310,7 @@ export default function WebsiteChatWidget() {
     }
   };
 
-  if (pathname.startsWith('/admin') || pathname.startsWith('/crm') || pathname.startsWith('/ugc') || pathname.startsWith('/terms-and-conditions')) return null;
+  if (pathname.startsWith('/admin') || pathname.startsWith('/crm') || pathname.startsWith('/ugc') || pathname.startsWith('/terms-and-conditions') || pathname.startsWith('/fdp-attendance') || pathname.startsWith('/fdp-feedback')) return null;
 
   return (
     <div className="font-sw-body">

@@ -250,7 +250,7 @@ export default function UgcOverviewPage() {
           <h1>Creator intelligence</h1>
           <p>Monitor creator activity, audience engagement and content performance.</p>
         </div>
-        <Link className="ugc-btn" to="/ugc/admin/creators">View creators <LuArrowUpRight size={14} aria-hidden="true" /></Link>
+        <Link className="ugc-btn" to="/ugc/admin/influencers">View influencers <LuArrowUpRight size={14} aria-hidden="true" /></Link>
       </header>
 
       <section className="ugc-strip" aria-label="Primary metrics">
@@ -320,7 +320,7 @@ export default function UgcOverviewPage() {
             {filtersActive ? (
               <button type="button" className="ugc-btn" onClick={() => { setDraft(''); update({ platform: '', q: '' }); }}>Clear filters</button>
             ) : null}
-            <Link className="ugc-btn" to="/ugc/admin/creators">View all creators <LuArrowUpRight size={14} aria-hidden="true" /></Link>
+            <Link className="ugc-btn" to="/ugc/admin/influencers">View all influencers <LuArrowUpRight size={14} aria-hidden="true" /></Link>
           </div>
         </div>
         {workspace ? null : (

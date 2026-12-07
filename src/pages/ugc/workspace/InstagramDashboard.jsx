@@ -153,42 +153,45 @@ function Panel({ title, detail, children, action, className = '', tone = '' }) {
 function AccountList({ rows, selectedId, onSelect }) {
   if (rows.length < 2) return null;
   return (
-    <div className="ugc-ig-accounts">
-      <label>
-        <span className="ugc-sr">Instagram account</span>
-        <select value={selectedId || ''} onChange={(event) => onSelect(event.target.value)}>
-          {rows.map((row) => (
-            <option key={row.account.accountId} value={row.account.accountId}>
-              {row.creator.displayName} · {metricText(row.account.handle)}
-            </option>
-          ))}
-        </select>
-      </label>
+    <section className="ugc-ig-accounts" aria-label="Instagram accounts">
+      <header className="ugc-ig-accounts-head">
+        <h2>Accounts</h2>
+        <span>{rows.length} connected</span>
+      </header>
       <ul>
         {rows.map((row) => {
           const active = row.account.accountId === selectedId;
           const followers = presentNumber(row.account.followers);
           const engagement = row.account.averageEngagement?.value;
+          const handle = metricText(row.account.handle).replace(/^@/, '');
           return (
             <li key={row.account.accountId}>
               <button type="button" className={active ? 'is-selected' : ''} onClick={() => onSelect(row.account.accountId)} aria-pressed={active}>
                 <span className="ugc-avatar" aria-hidden="true">{initials(row.creator.displayName)}</span>
-                <span>
+                <span className="ugc-ig-acc-id">
                   <strong>{row.creator.displayName}</strong>
-                  <em>@{metricText(row.account.handle).replace(/^@/, '')}</em>
+                  <em>@{handle}</em>
                 </span>
-                <span>
-                  {followers == null ? metricText(row.account.followers) : `${formatNumber(followers)} followers`}
-                  {' · '}
-                  {row.account.collected ?? 'Unavailable'} collected / {metricText(row.account.providerReportedContentCount)} reported
-                  {typeof engagement === 'number' ? ` · ${formatPercent(engagement)} mean` : ''}
+                <span className="ugc-ig-acc-stats">
+                  <span>
+                    <small>Followers</small>
+                    <b>{followers == null ? metricText(row.account.followers) : formatNumber(followers)}</b>
+                  </span>
+                  <span>
+                    <small>Collected / reported</small>
+                    <b>{row.account.collected ?? 'Unavailable'} / {metricText(row.account.providerReportedContentCount)}</b>
+                  </span>
+                  <span>
+                    <small>Mean engagement</small>
+                    <b>{typeof engagement === 'number' ? formatPercent(engagement) : '—'}</b>
+                  </span>
                 </span>
               </button>
             </li>
           );
         })}
       </ul>
-    </div>
+    </section>
   );
 }
 

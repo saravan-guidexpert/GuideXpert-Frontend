@@ -94,8 +94,11 @@ export default function OriginalLinkActions({
     return (
       <span className={`ugc-orig-text ${className}`.trim()}>
         {anchor}
-        <button type="button" onClick={copy}>{copyText}</button>
-        {state === 'failed' ? <span role="status">Could not copy the link.</span> : null}
+        <button type="button" onClick={copy} data-state={state} aria-label={copyText} title={copyText}>
+          {state === 'copied' ? <LuCheck size={12} aria-hidden="true" /> : <LuCopy size={12} aria-hidden="true" />}
+          <span aria-hidden="true">{state === 'copied' ? 'Copied' : 'Copy link'}</span>
+        </button>
+        {state === 'failed' ? <span className="ugc-orig-text-error" role="status">Could not copy the link.</span> : null}
       </span>
     );
   }

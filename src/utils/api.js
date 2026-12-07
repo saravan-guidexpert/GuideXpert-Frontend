@@ -688,6 +688,39 @@ export const submitCollegeDostForm = async (
 };
 
 /**
+ * FDP teacher attendance form (public, no OTP).
+ * @param {{ name: string, mobileNumber: string, teachingSubject: string, schoolOrCollege: string, city: string }} payload
+ */
+export const submitFdpTeacherAttendance = async (payload) => {
+  return apiRequest('/fdp-teacher-attendance/submit', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+};
+
+/**
+ * FDP feedback form: look up a teacher's FDP attendance details by mobile number (for pre-fill).
+ * Resolves to `{ success, data: { found, data? } }`.
+ * @param {string} mobileNumber - 10 digits
+ */
+export const lookupFdpTeacher = async (mobileNumber) => {
+  return apiRequest(`/fdp-teacher-feedback/lookup?mobileNumber=${encodeURIComponent(mobileNumber)}`, {
+    method: 'GET',
+  });
+};
+
+/**
+ * FDP feedback form submit (public, no OTP).
+ * @param {{ name: string, mobileNumber: string, email?: string, teachingSubject: string, schoolOrCollege: string, city: string, rating: number, feedback?: string }} payload
+ */
+export const submitFdpTeacherFeedback = async (payload) => {
+  return apiRequest('/fdp-teacher-feedback/submit', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+};
+
+/**
  * NAT campaign form: after OTP, submit name, mobile, and college preferences.
  * @param {string} name
  * @param {string} mobileNumber - 10 digits

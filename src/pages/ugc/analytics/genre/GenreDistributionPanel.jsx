@@ -1,16 +1,33 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LuArrowUpRight } from 'react-icons/lu';
 import { formatNumber } from '../format';
 
+const VISIBLE_GENRE_LIMIT = 7;
+
 export default function GenreDistributionPanel({ data, loading, unavailable }) {
-  const rows = (data?.distribution || []).filter((row) => row && row.count > 0);
+  const [expanded, setExpanded] = useState(false);
+  const rows = [...(data?.distribution || [])]
+    .filter((row) => row && row.count > 0)
+    .sort((a, b) => (b.count || 0) - (a.count || 0) || String(a.name || a.genre).localeCompare(String(b.name || b.genre)));
   const max = rows.reduce((sum, row) => Math.max(sum, row.count || 0), 0);
   const classified = data?.sample?.classified ?? 0;
+  const hasMore = rows.length > VISIBLE_GENRE_LIMIT;
+  const visibleRows = expanded || !hasMore ? rows : rows.slice(0, VISIBLE_GENRE_LIMIT);
 
   return (
     <section className="ugc-genre-analysis-pane" aria-label="Genre distribution">
       <div className="ugc-genre-panel-head">
-        <h2>Genre composition</h2>
+        <h2>Genre distribution</h2>
+        {hasMore ? (
+          <button
+            type="button"
+            className="ugc-genre-link-toggle"
+            onClick={() => setExpanded((open) => !open)}
+          >
+            {expanded ? 'Show top genres' : `Show all (${rows.length})`}
+          </button>
+        ) : null}
       </div>
 
       {loading ? (
@@ -23,23 +40,9 @@ export default function GenreDistributionPanel({ data, loading, unavailable }) {
             View review queue <LuArrowUpRight size={14} aria-hidden="true" />
           </Link>
         </div>
-      ) : rows.length === 1 ? (
-        <div className="ugc-genre-composition-single">
-          <p className="ugc-genre-eyebrow">Classified sample</p>
-          <h3>{rows[0].name || rows[0].genre}</h3>
-          <div className="ugc-genre-composition-stats">
-            <p>
-              <strong>{formatNumber(rows[0].count)}</strong>
-              {' '}
-              classified item{rows[0].count === 1 ? '' : 's'}
-            </p>
-            <p>{classified > 0 ? `${Math.round((rows[0].count / classified) * 100)}% of the classified sample` : 'Share unavailable'}</p>
-          </div>
-          <p className="ugc-genre-meta">One stored classification does not describe a creator&apos;s whole profile.</p>
-        </div>
       ) : (
-        <ul className="ugc-genre-dist-list">
-          {rows.map((row) => {
+        <ul className={`ugc-genre-dist-list${expanded ? ' is-expanded' : ''}`}>
+          {visibleRows.map((row) => {
             const share = classified > 0 ? (row.count / classified) * 100 : null;
             const width = max > 0 ? (row.count / max) * 100 : 0;
             return (
@@ -51,7 +54,7 @@ export default function GenreDistributionPanel({ data, loading, unavailable }) {
                     {share == null ? '' : ` · ${share.toFixed(0)}% of the classified sample`}
                   </strong>
                 </div>
-                <div className="ugc-genre-bar is-classified" aria-hidden="true">
+                <div className="ugc-genre-bar is-genre-violet" aria-hidden="true">
                   <i style={{ width: `${width}%` }} />
                 </div>
                 {row.evidenceNote ? <p className="ugc-genre-meta">{row.evidenceNote}</p> : null}

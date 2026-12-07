@@ -1,40 +1,31 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  LuArrowUpRight,
-  LuBadgeCheck,
   LuClapperboard,
   LuGalleryHorizontal,
   LuImage,
-  LuInstagram,
   LuVideo,
-  LuYoutube,
 } from 'react-icons/lu';
-import { availableCount, coverageCount, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
-import GenreCoverage from './GenreCoverage';
-import HistoricalCollection from '../HistoricalCollection.jsx';
+import { formatNumber, formatPercent, formatTimestamp, metricText, textValue } from './format';
+import {
+  CollectionSyncSection,
+  ConnectedAccountsSection,
+  CreatorSettingsSection,
+  GenreIntelligenceSection,
+} from './CreatorManagementPanels';
+import InfluencerOnboarding from '../InfluencerOnboarding';
 import OriginalLinkActions from '../OriginalLink.jsx';
 import { resolveThumbnail } from '../originalLink.js';
 import { FALLBACK_GENRES, genreName, shortDate, stateLabel } from './genre/constants';
+import ProfileFilterBar from './profile/ProfileFilterBar';
+import ProfileHeroHeader from './profile/ProfileHeroHeader';
+import ProfileNavTabs from './profile/ProfileNavTabs';
+import ProfileOverviewGrid from './profile/ProfileOverviewGrid';
 import './creatorIntelligence.css';
+import './profile/creatorProfileV3.css';
 
-const SECTIONS = [
-  ['overview', 'Overview'],
-  ['content', 'Content Performance'],
-  ['growth', 'Audience Growth'],
-  ['engagement', 'Engagement'],
-  ['posting', 'Posting Activity'],
-  ['formats', 'Content Formats'],
-  ['collection', 'Collection'],
-];
+const ANALYTICS_SECTIONS = new Set(['overview', 'content', 'growth', 'engagement', 'posting', 'formats', 'genres']);
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const FORMATS = ['image', 'carousel', 'video', 'reel'];
-
-function initials(name) {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return 'C';
-  return `${parts[0][0] || ''}${parts[1]?.[0] || ''}`.toUpperCase();
-}
 
 function formatLabel(format) {
   const label = String(format || '').replace(/[_-]+/g, ' ').trim();
@@ -115,12 +106,6 @@ function filtersModified(filters) {
   );
 }
 
-function PlatformIcon({ platform }) {
-  if (platform === 'youtube') return <LuYoutube size={14} aria-hidden="true" />;
-  if (platform === 'instagram') return <LuInstagram size={14} aria-hidden="true" />;
-  return null;
-}
-
 function FormatIcon({ format }) {
   const props = { size: 14, 'aria-hidden': true };
   if (format === 'carousel') return <LuGalleryHorizontal {...props} />;
@@ -129,172 +114,12 @@ function FormatIcon({ format }) {
   return <LuImage {...props} />;
 }
 
-function Profile({ creatorName, selected, accounts, search, onChange }) {
-  const overview = selected.accountOverview;
-  const account = overview.account;
-  const profile = overview.profile;
-  const youtube = account.platform === 'youtube';
-  const handle = textValue(profile.handle);
-  const bio = textValue(profile.biography) || textValue(profile.description);
-  const [bioOpen, setBioOpen] = useState(false);
-  const verified = account.identityStatus === 'verified';
-  return (
-    <section className="ugc-studio-profile ugc-ci-identity">
-      <Link className="ugc-ci-back" to="/ugc/admin/creators">All creators</Link>
-      <div className="ugc-studio-id">
-        <span className="ugc-studio-avatar" aria-hidden="true">{initials(creatorName)}</span>
-        <div className="ugc-studio-who">
-          <h1>{creatorName}</h1>
-          <p className={`ugc-studio-handle is-${youtube ? 'yt' : 'ig'}`}>
-            <PlatformIcon platform={account.platform} />
-            <span>{handle ? `@${handle.replace(/^@/, '')}` : 'Handle unavailable'}</span>
-            <span className="ugc-studio-verify" title="Identity verification stored in GuideXpert. This is not a platform verification badge.">
-              {verified ? <LuBadgeCheck size={14} aria-hidden="true" /> : <i className="ugc-studio-dot" aria-hidden="true" />}
-              <span>{verified ? 'Verified in GuideXpert' : account.identityStatus === 'pending_verification' ? 'Pending verification' : 'Verification unavailable'}</span>
-            </span>
-          </p>
-          {bio ? (
-            <p className={bioOpen ? 'ugc-ci-bio is-open' : 'ugc-ci-bio'}>
-              {bio}
-              {bio.length > 90 ? (
-                <button type="button" onClick={() => setBioOpen((value) => !value)}>{bioOpen ? 'Show less' : 'Show biography'}</button>
-              ) : null}
-            </p>
-          ) : <p className="ugc-ci-bio">No biography stored.</p>}
-        </div>
-        <div className="ugc-studio-actions">
-          {accounts.length > 1 ? (
-            <label>
-              <span className="ugc-sr">Account</span>
-              <select value={account.id} onChange={(event) => onChange({ account: event.target.value })}>
-                {accounts.map((item) => {
-                  const row = item.accountOverview;
-                  const name = textValue(row.profile.handle) || row.account.platform;
-                  return <option key={row.account.id} value={row.account.id}>{row.account.platform} · {name}</option>;
-                })}
-              </select>
-            </label>
-          ) : null}
-          {account.profileUrl ? <a className="ugc-studio-btn" href={account.profileUrl} target="_blank" rel="noreferrer">View platform profile <LuArrowUpRight size={14} aria-hidden="true" /></a> : null}
-          <Link className="ugc-studio-btn is-primary" to={`/ugc/admin/accounts/${account.id}${search ? `?${search}` : ''}`}>Open account</Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function MetricStrip({ report }) {
-  const overview = report.accountOverview;
-  const provider = overview.providerReported;
-  const collected = overview.collected;
-  const youtube = overview.account.platform === 'youtube';
-  const metrics = youtube
-    ? [
-      ['Subscribers', metricText(provider.subscribers), 'Provider-reported'],
-      ['Channel views', metricText(provider.totalViews), 'Provider-reported'],
-      ['Reported videos', metricText(provider.contentCount), 'Lifetime total'],
-      ['Collected content', formatNumber(collected.tracked), 'Collected sample'],
-    ]
-    : [
-      ['Followers', metricText(provider.followers), 'Provider-reported'],
-      ['Following', metricText(provider.following), 'Provider-reported'],
-      ['Reported posts', metricText(provider.contentCount), 'Lifetime total'],
-      ['Collected content', formatNumber(collected.tracked), `${formatNumber(collected.owned)} owned · ${formatNumber(collected.collaboratorAssociated)} collaborator-associated`],
-    ];
-  return (
-    <section className="ugc-studio-card ugc-ci-strip" aria-label="Account statistics">
-      <ul className="ugc-ci-kpis">
-        {metrics.map(([label, value, detail]) => (
-          <li key={label}>
-            <strong>{value}</strong>
-            <span>{label}</span>
-            <em>{detail}</em>
-          </li>
-        ))}
-      </ul>
-      <p>Audience totals are the latest stored account observation. Collected content follows the filters. These are not live counts.</p>
-    </section>
-  );
-}
-
-function Filters({ filters, onChange, onReset }) {
-  const inverted = filters.publishedFrom && filters.publishedTo && filters.publishedFrom > filters.publishedTo;
-  return (
-    <div className="ugc-studio-filters">
-      <div className="ugc-studio-toolbar">
-        <label>
-          <span>Platform</span>
-          <select aria-label="Platform" value={filters.platform} onChange={(event) => onChange({ platform: event.target.value })}>
-            <option value="">All platforms</option>
-            <option value="instagram">Instagram</option>
-            <option value="youtube">YouTube</option>
-          </select>
-        </label>
-        <label>
-          <span>Ownership</span>
-          <select aria-label="Ownership" value={filters.ownership} onChange={(event) => onChange({ ownership: event.target.value })}>
-            <option value="associated">All associated</option>
-            <option value="owned">Owned</option>
-            <option value="collaborator">Collaborator-associated</option>
-          </select>
-        </label>
-        <div className="ugc-studio-range" role="group" aria-label="Published">
-          <span>Published</span>
-          <label>
-            <span className="ugc-sr">Published from</span>
-            <input aria-label="Published from" type="date" value={filters.publishedFrom.slice(0, 10)} onChange={(event) => onChange({ publishedFrom: event.target.value })} />
-          </label>
-          <span aria-hidden="true">–</span>
-          <label>
-            <span className="ugc-sr">Published to</span>
-            <input aria-label="Published to" type="date" value={filters.publishedTo.slice(0, 10)} onChange={(event) => onChange({ publishedTo: event.target.value })} />
-          </label>
-        </div>
-        <p className="ugc-studio-zone">Timezone · {filters.timezone || 'Asia/Kolkata'}</p>
-        {filtersModified(filters) ? <button type="button" className="ugc-studio-btn" onClick={onReset}>Reset</button> : null}
-      </div>
-      {inverted ? <p className="ugc-studio-warn" role="alert">The start date is after the end date.</p> : null}
-      <details className="ugc-studio-advanced">
-        <summary>Advanced filters</summary>
-        <div>
-          <label>
-            <span>Format</span>
-            <select aria-label="Format" value={filters.format} onChange={(event) => onChange({ format: event.target.value })}>
-              <option value="">All formats</option>
-              {FORMATS.map((format) => <option key={format} value={format}>{formatLabel(format)}</option>)}
-            </select>
-          </label>
-          <label>
-            <span>Sort</span>
-            <select aria-label="Sort" value={filters.sort} onChange={(event) => onChange({ sort: event.target.value })}>
-              <option value="likes">Likes</option>
-              <option value="comments">Comments</option>
-              <option value="views">Views</option>
-              <option value="publishedAt">Publication date</option>
-            </select>
-          </label>
-          <label>
-            <span>Observation cutoff</span>
-            <input aria-label="Observation cutoff" type="date" value={filters.observedAt.slice(0, 10)} onChange={(event) => onChange({ observedAt: event.target.value })} />
-          </label>
-          <label>
-            <span>Timezone</span>
-            <input aria-label="Timezone" value={filters.timezone} onChange={(event) => onChange({ timezone: event.target.value })} />
-          </label>
-        </div>
-      </details>
-    </div>
-  );
-}
-
 function EngagementCard({ report }) {
   const follower = report.engagement?.followerBased;
   const view = report.engagement?.viewBased;
-  const views = report.dataQuality?.metrics?.views;
   const youtube = report.accountOverview.account.platform === 'youtube';
   const primary = youtube ? report.engagement?.subscriberBased : follower;
   const primaryLabel = youtube ? 'Subscriber-based mean' : 'Follower-based mean';
-  const coverage = views ? `Views available for ${availableCount(views)} of ${coverageCount(views)} collected items.` : 'View coverage is not available for this sample.';
   return (
     <section className="ugc-studio-card ugc-ci-rates">
       <h2>Engagement intelligence</h2>
@@ -309,36 +134,6 @@ function EngagementCard({ report }) {
           <span>View-based mean</span>
         </article>
       </div>
-      <p>{coverage}</p>
-    </section>
-  );
-}
-
-function Observations({ report }) {
-  const performance = report.performance || {};
-  return (
-    <section className="ugc-studio-card">
-      <h2>Content observations</h2>
-      <div className="ugc-studio-obs">
-        <article>
-          <span>Observed likes</span>
-          <strong>{formatNumber(performance.likes?.sum)}</strong>
-          <em>Average {formatNumber(performance.likes?.average)} per item</em>
-        </article>
-        <article>
-          <span>Observed comments</span>
-          <strong>{formatNumber(performance.comments?.sum)}</strong>
-          <em>Average {formatNumber(performance.comments?.average)} per item</em>
-        </article>
-        <article>
-          <span>Observed views</span>
-          <strong>{formatNumber(performance.views?.sum)}</strong>
-          <em>{performance.views?.contributingCount ? `From ${formatNumber(performance.views.contributingCount)} items with views` : 'Missing views are excluded'}</em>
-        </article>
-      </div>
-      {report.engagement?.denominatorAlignment?.aligned === false ? (
-        <p className="ugc-studio-note">The account observation time does not match the content observation time.</p>
-      ) : null}
     </section>
   );
 }
@@ -391,52 +186,6 @@ function ContentRow({ item, timezone, selected, onSelect }) {
         <span><b>{metricText(item.views)}</b><em>Views</em></span>
       </span>
     </button>
-  );
-}
-
-function Composition({ report, onChange }) {
-  const items = report.formats?.items || [];
-  const visible = items.filter((item) => item.count > 0);
-  const total = visible.reduce((sum, item) => sum + item.count, 0);
-  const stops = visible.reduce((segments, item, index) => {
-    const start = segments.cursor;
-    const next = start + (item.count / total) * 100;
-    const color = index % 2 === 0 ? '#3459e6' : '#92a5e8';
-    return { cursor: next, parts: [...segments.parts, `${color} ${start}% ${next}%`] };
-  }, { cursor: 0, parts: [] }).parts;
-  const observations = report.growth?.account?.followers?.observations ?? report.growth?.account?.subscribers?.observations ?? 0;
-  const youtube = report.accountOverview.account.platform === 'youtube';
-  const audience = youtube ? metricText(report.accountOverview.providerReported.subscribers) : metricText(report.accountOverview.providerReported.followers);
-  const audienceLabel = youtube ? 'subscribers' : 'followers';
-  return (
-    <div className="ugc-studio-stack">
-      <section className="ugc-studio-card">
-        <h2>Content composition</h2>
-        <p>{formatNumber(report.accountOverview.collected.tracked)} collected items. A format is not a genre.</p>
-        <GenreCoverage genres={report.genres} className="ugc-ci-genre" />
-        {total === 0 ? <p className="ugc-studio-empty">No collected content in this sample.</p> : (
-          <>
-            <div className="ugc-studio-segment" style={{ background: `linear-gradient(90deg, ${stops.join(', ')})` }} role="img" aria-label="Collected format distribution" />
-            <ul className="ugc-studio-legend">
-              {visible.map((item, index) => (
-                <li key={item.format}><i style={{ background: index % 2 === 0 ? '#3459e6' : '#92a5e8' }} />{formatLabel(item.format)} · {formatNumber(item.count)} · {Number.isInteger(item.percentage) ? `${item.percentage}%` : formatPercent(item.percentage)}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-      <section className="ugc-studio-card">
-        <h2>Audience history</h2>
-        {observations < 2 ? (
-          <>
-            <p>Insufficient historical observations.</p>
-            <p>Current audience: {audience} {audienceLabel}. Stored observations: {formatNumber(observations)}.</p>
-            <p>Audience growth becomes available after multiple valid account snapshots have been collected.</p>
-          </>
-        ) : <p>Multiple observations are stored. Open Audience Growth for the historical series.</p>}
-        <button type="button" className="ugc-ci-link" onClick={() => onChange?.({ section: 'growth' })}>Open audience growth</button>
-      </section>
-    </div>
   );
 }
 
@@ -560,7 +309,10 @@ function Inspector({ item, timezone }) {
       </dl>
       {note ? <p>{note}</p> : null}
       {caption ? <details><summary>Caption</summary><p>{caption}</p></details> : <p>No caption stored.</p>}
-      <OriginalLinkActions variant="pills" permalink={item.permalink} platform={item.platform} format={item.format} />
+      <div className="ugc-detail-account-actions">
+        <OriginalLinkActions variant="pills" permalink={item.permalink} platform={item.platform} format={item.format} />
+        {item.contentId ? <Link className="ugc-studio-btn" to={`/ugc/admin/content/${item.contentId}`}>Content intelligence</Link> : null}
+      </div>
     </section>
   );
 }
@@ -617,7 +369,7 @@ function Coverage({ report }) {
     <section className="ugc-studio-coverage">
       <p>{quality.partialCollection ? 'Showing collected content, not complete account history.' : 'Collected publications match the stored sample.'}</p>
       <details>
-        <summary>Data coverage & methodology</summary>
+        <summary>Data coverage &amp; methodology</summary>
         <ul>
           <li>The mean gives every contributing item equal weight. The cumulative ratio divides one summed numerator by one denominator. A cumulative ratio above 100% is not a share of unique followers.</li>
           <li>Cumulative follower-based ratio: {follower?.status === 'present' ? formatPercent(follower.value) : 'Unavailable'}{follower?.numerator != null ? ` (${formatNumber(follower.numerator)} / ${formatNumber(follower.denominator)})` : ''}.</li>
@@ -628,49 +380,6 @@ function Coverage({ report }) {
         </ul>
       </details>
     </section>
-  );
-}
-
-function TopPreview({ report, timezone, onChange }) {
-  const ranked = report.performance?.topPerforming;
-  const items = (ranked?.items || []).slice(0, 5);
-  const tracked = report.accountOverview?.collected?.tracked;
-  const countLabel = Number.isInteger(tracked) ? `Explore all ${formatNumber(tracked)} posts` : 'Explore all collected content';
-  return (
-    <section className="ugc-studio-card">
-      <div className="ugc-studio-card-head">
-        <div>
-          <h2>Top content</h2>
-          <p>Highest in this analyzed sample{Number.isInteger(ranked?.rankedCount) ? `, ${formatNumber(ranked.rankedCount)} ranked` : ''}. Not a lifetime ranking.</p>
-        </div>
-        <SortSwitch sort={ranked?.sort || 'likes'} onChange={onChange} />
-      </div>
-      {items.length ? (
-        <div className="ugc-ci-list">
-          {items.map((item, index) => (
-            <ContentRow key={item.contentId || item.platformContentId || index} item={item} timezone={timezone} selected={false} onSelect={() => onChange({ section: 'content' })} />
-          ))}
-        </div>
-      ) : <p>No collected posts match these filters.</p>}
-      <button type="button" className="ugc-ci-link" onClick={() => onChange({ section: 'content' })}>{countLabel}</button>
-    </section>
-  );
-}
-
-function Overview({ report, timezone, onChange }) {
-  return (
-    <div className="ugc-studio-overview ugc-ci-overview">
-      <MetricStrip report={report} />
-      <div className="ugc-studio-row-1">
-        <EngagementCard report={report} />
-        <Observations report={report} />
-      </div>
-      <div className="ugc-ci-insights">
-        <TopPreview report={report} timezone={timezone} onChange={onChange} />
-        <Composition report={report} onChange={onChange} />
-      </div>
-      <Coverage report={report} />
-    </div>
   );
 }
 
@@ -699,61 +408,147 @@ export default function CreatorStudio({
   loading,
   error,
   creatorName,
+  creatorRecord = null,
   accounts,
   selected,
+  influencerRows = [],
+  operationsAccounts = [],
+  syncHistory = [],
+  genreQueue = [],
   filters,
   search,
   content,
   contentError,
   onChange,
   onReset,
+  onRefresh,
 }) {
+  const [linkingAccount, setLinkingAccount] = useState(false);
   const requested = filters.section || 'overview';
-  const instagram = selected?.accountOverview?.account?.platform === 'instagram';
-  const section = requested === 'collection' && !instagram ? 'overview' : requested;
-  const sections = SECTIONS.filter(([id]) => id !== 'collection' || instagram);
+  const managementSections = new Set(['accounts', 'collection', 'settings']);
+  const canRenderWithoutAnalytics = Boolean(creatorRecord && (managementSections.has(requested) || !selected));
+  const section = (!selected && creatorRecord && !managementSections.has(requested)) ? 'accounts' : requested;
+  const effectiveName = creatorName || creatorRecord?.displayName || 'Influencer';
+
+  const sectionMeta = {
+    overview: ['Performance overview', 'Stored observations across collected posts'],
+    content: ['Performance filters', 'Filter collected content performance'],
+    growth: ['Audience filters', 'Filter audience observation snapshots'],
+    engagement: ['Engagement filters', 'Filter rate calculations'],
+    posting: ['Posting activity filters', 'Filter weekday and hourly distribution'],
+    formats: ['Format filters', 'Filter collected media format counts'],
+    genres: ['Genre filters', 'Filter classified creator content'],
+  };
+  const [filterHeading, filterSub] = sectionMeta[section] || sectionMeta.overview;
+
   return (
-    <div className="ugc-studio">
-      {loading ? <div className="ugc-studio-skel" role="status" aria-label="Loading creator analytics" /> : null}
-      {!loading && error ? (
+    <div className="ugc-studio ugc-profile-v3">
+      {loading && !creatorRecord ? (
+        <div className="ugc-p3-skel-wrap" role="status" aria-label="Loading creator analytics">
+          <div className="ugc-p3-skel-hero" />
+          <div className="ugc-p3-skel-tabs" />
+          <div className="ugc-p3-bento">
+            <div className="ugc-p3-col-7 ugc-p3-skel-box" />
+            <div className="ugc-p3-col-5 ugc-p3-skel-box" />
+          </div>
+        </div>
+      ) : null}
+      {!loading && error && !creatorRecord ? (
         <section className="ugc-studio-card" role="alert">
           <h1>Unable to load creator analytics</h1>
           <p>{error}</p>
         </section>
       ) : null}
-      {!loading && !error && !selected ? (
+      {!loading && !error && !selected && !creatorRecord ? (
         <section className="ugc-studio-card" role="alert"><h1>This creator has no active platform account.</h1></section>
       ) : null}
-      {!loading && !error && selected ? (
+      {(selected || canRenderWithoutAnalytics) ? (
         <>
-          <Profile creatorName={creatorName} selected={selected} accounts={accounts} search={search} onChange={onChange} />
-          <nav className="ugc-studio-tabs" aria-label="Creator analytics sections">
-            {sections.map(([id, label]) => (
-              <button key={id} type="button" className={section === id ? 'is-active' : ''} aria-current={section === id ? 'page' : undefined} onClick={() => onChange({ section: id })}>
-                {label}
-              </button>
-            ))}
-          </nav>
-          {section !== 'collection' ? <Filters filters={filters} onChange={onChange} onReset={onReset} /> : null}
-          {section === 'collection' ? (
-            <section aria-label="Content collection">
-              <HistoricalCollection key={selected.accountOverview.account.id} accountId={selected.accountOverview.account.id} variant="detail" />
-            </section>
+          <ProfileHeroHeader
+            creatorName={effectiveName}
+            creatorRecord={creatorRecord}
+            selected={selected}
+            accounts={accounts}
+            influencerRows={influencerRows}
+            operationsAccounts={operationsAccounts}
+            search={search}
+            onChange={onChange}
+            onLinkAccount={() => setLinkingAccount(true)}
+          />
+          <ProfileNavTabs section={section} onChange={onChange} />
+
+          {ANALYTICS_SECTIONS.has(section) && selected ? (
+            <ProfileFilterBar
+              heading={filterHeading}
+              subtitle={filterSub}
+              filters={filters}
+              modified={filtersModified(filters)}
+              onChange={onChange}
+              onReset={onReset}
+            />
           ) : null}
-          {section === 'overview' ? <Overview report={selected} timezone={filters.timezone} onChange={onChange} /> : null}
-          {section === 'content' ? (
+
+          {section === 'accounts' ? (
+            <ConnectedAccountsSection
+              creator={creatorRecord}
+              influencerRows={influencerRows}
+              operationsAccounts={operationsAccounts}
+              onLinkAccount={() => setLinkingAccount(true)}
+              onRefresh={onRefresh}
+            />
+          ) : null}
+
+          {section === 'collection' ? (
+            <CollectionSyncSection
+              creator={creatorRecord || { id: selected?.accountOverview?.account?.creatorId, displayName: effectiveName, accounts: selected ? [{ id: selected.accountOverview.account.id, platform: selected.accountOverview.account.platform, handle: textValue(selected.accountOverview.profile?.handle), identityStatus: selected.accountOverview.account.identityStatus, status: 'active' }] : [] }}
+              selectedAccountId={selected?.accountOverview?.account?.id}
+              influencerRows={influencerRows}
+              operationsAccounts={operationsAccounts}
+              syncHistory={syncHistory}
+              onRefresh={onRefresh}
+            />
+          ) : null}
+
+          {section === 'genres' ? (
+            <GenreIntelligenceSection
+              creatorId={creatorRecord?.id}
+              selected={selected}
+              content={content}
+              queueItems={genreQueue}
+              timezone={filters.timezone}
+              onReviewSaved={onRefresh}
+            />
+          ) : null}
+
+          {section === 'settings' ? (
+            <CreatorSettingsSection
+              key={creatorRecord?.id || 'settings'}
+              creator={creatorRecord}
+              onRefresh={onRefresh}
+            />
+          ) : null}
+
+          {section === 'overview' && selected ? (
+            <ProfileOverviewGrid
+              report={selected}
+              timezone={filters.timezone}
+              onChange={onChange}
+              coverageNode={<Coverage report={selected} />}
+            />
+          ) : null}
+          {section === 'content' && selected ? (
             contentError ? <p className="ugc-studio-warn" role="alert">{contentError}</p> : (
               <ContentWorkspace content={content} timezone={filters.timezone} onChange={onChange} />
             )
           ) : null}
-          {section === 'growth' ? (
+          {section === 'growth' && selected ? (
             <HistoryChart
               points={selected.accountOverview.account.platform === 'youtube' ? selected.growth?.account?.subscribers?.series : selected.growth?.account?.followers?.series}
               timezone={filters.timezone}
               label={selected.accountOverview.account.platform === 'youtube' ? 'Subscribers' : 'Followers'}
             />
           ) : null}
-          {section === 'engagement' ? (
+          {section === 'engagement' && selected ? (
             <div className="ugc-studio-stack">
               <EngagementCard report={selected} />
               <section className="ugc-studio-card">
@@ -763,12 +558,22 @@ export default function CreatorStudio({
               </section>
             </div>
           ) : null}
-          {section === 'posting' ? <Posting report={selected} timezone={filters.timezone} /> : null}
-          {section === 'formats' ? (
+          {section === 'posting' && selected ? <Posting report={selected} timezone={filters.timezone} /> : null}
+          {section === 'formats' && selected ? (
             <div className="ugc-studio-stack">
               <FormatTable report={selected} />
               <Coverage report={selected} />
             </div>
+          ) : null}
+
+          {linkingAccount && creatorRecord ? (
+            <InfluencerOnboarding
+              initialCreator={creatorRecord}
+              onClose={(committed) => {
+                setLinkingAccount(false);
+                if (committed) onRefresh?.();
+              }}
+            />
           ) : null}
         </>
       ) : null}
