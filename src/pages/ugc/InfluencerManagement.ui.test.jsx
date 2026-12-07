@@ -229,7 +229,7 @@ describe('influencer management', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/already registered/)
     registerUgcInfluencer.mockResolvedValue({ success: true, data: { account: { id: 'new-account', creatorId: 'new-creator' } } })
     fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }))
-    expect(await screen.findByText(/Verification has not started/)).toBeInTheDocument()
+    expect(await screen.findByText(/Waiting for verification/)).toBeInTheDocument()
     requestUgcInfluencerVerification.mockResolvedValue({ success: false, status: 403, message: 'Verification requires the verify_accounts grant.' })
     fireEvent.click(screen.getByRole('button', { name: 'Request verification' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/verify_accounts/)
