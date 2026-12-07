@@ -191,7 +191,7 @@ export default function JeeMainMockTestForm({ scrollContainerRef = null }) {
   const scrollToFirstError = () => {
     requestAnimationFrame(() => {
       const root = scrollContainerRef?.current || localScrollRef.current || document;
-      root.querySelector?.('[aria-invalid="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      root.querySelector?.('[aria-invalid="true"]')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     });
   };
 

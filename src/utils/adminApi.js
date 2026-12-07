@@ -70,7 +70,7 @@ async function adminRequest(endpoint, options = {}, token = getStoredToken()) {
 }
 
 
-export const adminLoginWithPhone = async (phone, token = getStoredToken()) => {
+export const adminLoginWithPhone = async (phone) => {
   return adminRequest('/login-with-phone', {
     method: 'POST',
     body: JSON.stringify({ phone: String(phone ?? '').replace(/\D/g, '').slice(-10) }),
@@ -277,6 +277,34 @@ export const processUgcDeletionRequest = async (requestKey, token = getStoredTok
     method: 'POST',
     body: '{}',
   }, token);
+};
+
+export const getUgcAccountLifecycleDashboard = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/account-lifecycle/dashboard', readOptions(options), token);
+};
+
+export const listUgcLifecycleAccounts = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/account-lifecycle/accounts${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const listUgcAccountDeletionHistory = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/account-lifecycle/deletions${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const listUgcPendingAccountDeletions = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/account-lifecycle/pending', readOptions(options), token);
+};
+
+export const createUgcAccountDeletionPreview = async (payload, token = getStoredToken()) => {
+  return adminRequest('/ugc/account-lifecycle/preview', { method: 'POST', body: JSON.stringify(payload || {}) }, token);
+};
+
+export const confirmUgcAccountDeletion = async (payload, token = getStoredToken()) => {
+  return adminRequest('/ugc/account-lifecycle/confirm', { method: 'POST', body: JSON.stringify(payload || {}) }, token);
+};
+
+export const advanceUgcAccountDeletion = async (deletionId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/account-lifecycle/deletions/${encodeURIComponent(deletionId)}/advance`, { method: 'POST', body: '{}' }, token);
 };
 
 export const getUgcComparison = async (params, token = getStoredToken(), options = {}) => {

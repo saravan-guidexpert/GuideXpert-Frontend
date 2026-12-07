@@ -63,7 +63,7 @@ const GROUPS = [
     items: [
       { to: '/ugc/admin/sync', label: 'Synchronization', icon: LuRefreshCw },
       { to: '/ugc/admin/automation', label: 'Automation', icon: LuZap },
-      { to: '/ugc/admin/deletion', label: 'Data deletion', icon: LuTrash2 },
+      { to: '/ugc/admin/deletion', label: 'Account deletion', icon: LuTrash2 },
       { to: '/ugc/admin/reports', label: 'Reports', icon: LuFileText },
       { to: '/ugc/admin/settings', label: 'Settings', icon: LuSettings },
     ],
@@ -84,7 +84,7 @@ const TITLES = [
   [/\/ugc\/admin\/genres$/, 'Genre Analytics'],
   [/\/ugc\/admin\/comparisons$/, 'Comparisons'],
   [/\/ugc\/admin\/sync$/, 'Synchronization'],
-  [/\/ugc\/admin\/deletion$/, 'Data deletion'],
+  [/\/ugc\/admin\/deletion$/, 'Account deletion'],
   [/\/ugc\/admin\/reports$/, 'Reports'],
   [/\/ugc\/admin\/automation$/, 'Automation settings'],
   [/\/ugc\/admin\/settings$/, 'Settings'],

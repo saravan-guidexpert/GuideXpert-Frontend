@@ -1,261 +1,494 @@
-import { useEffect, useState } from 'react';
-import { createUgcDeletionRequest, listUgcDeletionRequests, processUgcDeletionRequest } from '../../../utils/adminApi';
-import { formatTimestamp } from '../analytics/format';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LuArchive, LuCheck, LuChevronDown, LuCircleAlert, LuClock3, LuSearch, LuShieldCheck, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
 import {
-  OpsAlert,
-  OpsEmpty,
-  OpsNotice,
-  OpsPageHeader,
-  OpsSurface,
-  OpsTechnicalDetails,
-  ShieldIcon,
-} from './operationsUi';
-import './operationsCenter.css';
+  advanceUgcAccountDeletion,
+  archiveUgcCreatorAccount,
+  confirmUgcAccountDeletion,
+  createUgcAccountDeletionPreview,
+  getUgcAccountLifecycleDashboard,
+  getUgcStatus,
+  listUgcAccountDeletionHistory,
+  listUgcLifecycleAccounts,
+  listUgcPendingAccountDeletions,
+  restoreUgcCreatorAccount,
+} from '../../../utils/adminApi';
+import { formatNumber, formatTimestamp } from '../analytics/format';
+import { InstagramLogo, YouTubeLogo } from './platformLogos';
+import { OpsAlert, OpsEmpty, OpsPageHeader } from './operationsUi';
+import PrivacyRequestsTab from './PrivacyRequestsTab';
+import './accountDeletion.css';
 
-const STATUS = {
-  verification_required: 'Verification required',
-  pending: 'Pending',
-  processing: 'Processing',
-  completed: 'Completed',
-  failed: 'Failed',
-  overdue: 'Overdue',
-};
-
-const STATUS_TONE = {
-  verification_required: 'warning',
-  pending: 'pending',
-  processing: 'pending',
-  completed: 'ok',
-  failed: 'danger',
-  overdue: 'danger',
-};
-
-const LIFECYCLE = [
-  {
-    title: 'Request recorded',
-    copy: 'An administrator registers the intent to remove stored GuideXpert data.',
-  },
-  {
-    title: 'Independent subject verification',
-    copy: 'Ownership of the associated channel or account must be verified separately.',
-  },
-  {
-    title: 'Authorized processing',
-    copy: 'Stored GuideXpert rows are reviewed only after verification authorizes processing.',
-  },
-  {
-    title: 'Completion',
-    copy: 'Completion is recorded only when the authorized deletion of stored data succeeds.',
-  },
+const TABS = [
+  ['active', 'Active accounts'],
+  ['archived', 'Archived accounts'],
+  ['history', 'Deletion history'],
+  ['privacy', 'Privacy requests'],
 ];
 
-export default function DeletionPage() {
-  const [requests, setRequests] = useState([]);
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  const [draft, setDraft] = useState({ creatorId: '', accountId: '', requestKey: '' });
-  const [busy, setBusy] = useState(false);
+const KPI = [
+  ['activeAccounts', 'Active registered accounts', 'Live in the workspace'],
+  ['archivedAccounts', 'Archived accounts', 'Hidden from operations'],
+  ['pendingDeletions', 'Pending deletions', 'Confirmed and in progress'],
+  ['permanentlyDeleted', 'Permanently deleted', 'Removed from GuideXpert'],
+];
 
-  function load() {
-    return listUgcDeletionRequests().then((result) => {
-      if (!result.success) {
-        setError(result.message || 'Deletion requests could not be loaded.');
-        return;
-      }
-      setRequests(result.data.requests || []);
-      setNote(result.data.note || '');
-    });
-  }
+function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  return `${parts[0]?.[0] || 'A'}${parts[1]?.[0] || ''}`.toUpperCase();
+}
 
+function Avatar({ account }) {
+  const [failed, setFailed] = useState(false);
+  if (account.profileImage && !failed) return <img className="al-avatar" src={account.profileImage} alt="" onError={() => setFailed(true)} />;
+  return <span className="al-avatar al-avatar-fallback" aria-hidden="true">{initials(account.creatorName)}</span>;
+}
+
+function Platform({ value }) {
+  const Icon = value === 'youtube' ? YouTubeLogo : InstagramLogo;
+  return <span className="al-platform"><Icon size={16} /><span>{value === 'youtube' ? 'YouTube' : 'Instagram'}</span></span>;
+}
+
+function StatusPill({ tone = 'muted', children, icon }) {
+  return <span className={`al-pill is-${tone}`}>{icon}{children}</span>;
+}
+
+function SkeletonRows() {
+  return <div className="al-skeleton-list" aria-label="Loading accounts" role="status">{[0, 1, 2, 3, 4].map((row) => <div className="al-skeleton-row" key={row}><i /><span><b /><b /></span><i /><i /><i /></div>)}</div>;
+}
+
+function MetricCards({ counts, loading }) {
+  return (
+    <section className="al-metrics" aria-label="Account lifecycle counts">
+      {KPI.map(([key, label, hint], index) => (
+        <article className={`al-metric al-metric-${index}`} key={key}>
+          <span className="al-metric-label">{label}</span>
+          {loading ? <span className="al-metric-skeleton" aria-label="Loading count" /> : <strong>{formatNumber(counts?.[key] ?? 0)}</strong>}
+          <span className="al-metric-hint">{hint}</span>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function formatStatus(status) {
+  return String(status || '').replaceAll('_', ' ');
+}
+
+function impactRows(counts = {}) {
+  const willDelete = counts.willDelete || {};
+  const retained = counts.retained || {};
+  return {
+    remove: [
+      ['Content associations', willDelete.contentAssociations],
+      ['Account post metric snapshots', willDelete.accountContentMetricSnapshots],
+      ['Account metric snapshots', willDelete.accountMetricSnapshots],
+      ['Orphaned content', willDelete.orphanContent],
+      ['Orphaned classification records', willDelete.orphanClassifications],
+      ['Orphaned classification attempts', willDelete.orphanClassificationAttempts],
+      ['Media handoffs for orphaned content', willDelete.mediaHandoffs],
+      ['Historical collection records', willDelete.historicalCollections],
+      ['Provider execution records', willDelete.providerExecutions],
+      ['Ingestion and synchronization records', (willDelete.ingestions || 0) + (willDelete.synchronizations || 0)],
+      ['Account operation requests', willDelete.operationRequests],
+      ['Synchronization policies', willDelete.syncPolicies],
+      ['Account authorization records', (willDelete.operationalAuthorizations || 0) + (willDelete.retryAuthorizations || 0) + (willDelete.syncAuthorizations || 0)],
+    ],
+    keep: [
+      ['Shared content', retained.sharedContent],
+      ['Classifications used by shared content', retained.sharedClassifications],
+      ['Classification attempts for shared content', retained.sharedClassificationAttempts],
+      ['Media handoffs for shared content', retained.sharedMediaHandoffs],
+      ['Media recovery financial records', retained.mediaRecoveryRecords],
+      ['Classification financial ledger entries', retained.classificationFinancialLedgerEntries],
+      ['Privacy request records', retained.privacyRequests],
+      ['Pending collection and sync jobs to resolve', counts.pending?.collectionJobs],
+      ['In-flight classification on orphaned content', counts.pending?.classificationJobs?.orphanContent],
+      ['In-flight classification on shared content', counts.pending?.classificationJobs?.sharedContent],
+    ],
+  };
+}
+
+function ConfirmDeletionDialog({ open, preview, value, setValue, password, setPassword, error, busy, onClose, onConfirm }) {
+  const closeRef = useRef(null);
   useEffect(() => {
-    const controller = new AbortController();
-    listUgcDeletionRequests(undefined, { signal: controller.signal }).then((result) => {
-      if (result.aborted) return;
-      if (!result.success) {
-        setError(result.message || 'Deletion requests could not be loaded.');
-        return;
-      }
-      setError('');
-      setRequests(result.data.requests || []);
-      setNote(result.data.note || '');
-    });
-    return () => controller.abort();
+    if (!open) return undefined;
+    closeRef.current?.focus();
+    function onKeyDown(event) {
+      if (event.key === 'Escape' && !busy) onClose();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, busy, onClose]);
+  if (!open) return null;
+  return (
+    <div className="al-modal-backdrop">
+      <section className="al-modal al-delete-modal" role="dialog" aria-modal="true" aria-labelledby="al-delete-title" aria-describedby="al-delete-copy">
+        <button ref={closeRef} className="al-icon-button" type="button" aria-label="Close" disabled={busy} onClick={onClose}><LuX size={18} /></button>
+        <span className="al-delete-mark"><LuTrash2 size={18} /></span>
+        <p className="ops-eyebrow">Permanent GuideXpert removal</p>
+        <h2 id="al-delete-title">Delete this account’s stored data?</h2>
+        <p id="al-delete-copy">This action removes eligible data from GuideXpert for <strong>{preview?.identity?.creatorName}</strong>. It does not delete the social account or source content from Instagram or YouTube.</p>
+        <label className="ops-field al-confirm-field">
+          <span>Type DELETE to confirm</span>
+          <input value={value} onChange={(event) => setValue(event.target.value)} autoComplete="off" spellCheck="false" disabled={busy} />
+        </label>
+        <label className="ops-field al-confirm-field">
+          <span>Super Admin password</span>
+          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" disabled={busy} />
+        </label>
+        {error ? <div className="al-inline-error" role="alert">{error}</div> : null}
+        <div className="al-modal-actions">
+          <button className="ops-btn is-ghost" type="button" disabled={busy} onClick={onClose}>Cancel</button>
+          <button className="ops-btn is-danger" type="button" disabled={busy || value !== 'DELETE' || !password} onClick={onConfirm}>{busy ? 'Submitting…' : 'Confirm deletion'}</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ImpactDrawer({ preview, loading, error, onClose, onContinue }) {
+  if (!preview && !loading && !error) return null;
+  const rows = impactRows(preview?.counts);
+  return (
+    <div className="al-drawer-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <aside className="al-drawer" role="dialog" aria-modal="true" aria-labelledby="al-impact-title" aria-describedby="al-impact-copy">
+        <div className="al-drawer-head">
+          <div><p className="ops-eyebrow">Read only impact preview</p><h2 id="al-impact-title">Review account data</h2></div>
+          <button className="al-icon-button" type="button" aria-label="Close preview" onClick={onClose}><LuX size={18} /></button>
+        </div>
+        {loading ? <div className="al-drawer-loading" role="status">Counting account data…</div> : null}
+        {error ? <div className="al-inline-error" role="alert">{error}</div> : null}
+        {preview ? (
+          <>
+            <div className="al-preview-identity">
+              <Avatar account={{ profileImage: preview.identity.profileImage, creatorName: preview.identity.creatorName }} />
+              <div><strong>{preview.identity.creatorName}</strong><span>{preview.identity.username ? `@${preview.identity.username.replace(/^@+/, '')}` : 'Username unavailable'} · {preview.identity.organizationName || 'Independent creator'}</span></div>
+              <Platform value={preview.identity.platform} />
+            </div>
+            <p id="al-impact-copy" className="al-drawer-intro">These counts are recalculated on confirmation. Any change makes this preview stale and requires a new review.</p>
+            <div className="al-impact-section"><h3>Eligible for removal</h3><dl>{rows.remove.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{formatNumber(count || 0)}</dd></div>)}</dl></div>
+            <div className="al-impact-section is-retained"><h3>Retained or resolved first</h3><dl>{rows.keep.map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{formatNumber(count || 0)}</dd></div>)}</dl></div>
+            <p className="al-retention-note"><LuShieldCheck size={16} /> Other creators, connected accounts, shared content and their observations remain intact.</p>
+            <div className="al-drawer-actions"><button className="ops-btn is-ghost" type="button" onClick={onClose}>Cancel</button><button className="ops-btn is-danger" type="button" onClick={onContinue}>Continue</button></div>
+          </>
+        ) : null}
+      </aside>
+    </div>
+  );
+}
+
+function AccountDirectory({ status, accounts, page, pages, total, loading, error, canDelete, busyRow, onPage, onArchive, onRestore, onDelete }) {
+  if (loading) return <SkeletonRows />;
+  if (error) return <div className="al-directory-error" role="alert"><LuCircleAlert size={18} />{error}</div>;
+  if (!accounts.length) return <OpsEmpty>{status === 'active' ? 'No active registered accounts match these filters.' : 'No archived accounts match these filters.'}</OpsEmpty>;
+  return (
+    <>
+      <div className="ops-table-wrap al-table-wrap">
+        <table className="ops-table al-table">
+          <thead><tr><th scope="col">Creator</th><th scope="col">Platform</th><th scope="col">Verification</th><th scope="col">Collected / classified</th><th scope="col">Auto sync</th><th scope="col">Account status</th><th scope="col"><span className="al-visually-hidden">Available actions</span></th></tr></thead>
+          <tbody>{accounts.map((account) => {
+            const rowBusy = busyRow === account.id;
+            const accountArchived = account.accountStatus === 'archived';
+            return (
+              <tr key={account.id}>
+                <th scope="row" data-label="Creator"><div className="al-person"><Avatar account={account} /><span><strong>{account.creatorName}</strong><small>{account.username ? `@${account.username.replace(/^@+/, '')}` : 'Username unavailable'}{account.organizationName ? ` · ${account.organizationName}` : ''}</small></span></div></th>
+                <td data-label="Platform"><Platform value={account.platform} /></td>
+                <td data-label="Verification"><StatusPill tone={account.verificationStatus === 'verified' ? 'success' : 'warning'} icon={account.verificationStatus === 'verified' ? <LuCheck size={13} /> : null}>{account.verificationStatus === 'verified' ? 'Verified' : 'Pending'}</StatusPill></td>
+                <td data-label="Collected / classified"><span className="al-post-count"><strong>{formatNumber(account.collectedPosts || 0)}</strong><small>{formatNumber(account.classifiedPosts || 0)} classified</small></span></td>
+                <td data-label="Auto sync"><StatusPill tone={account.synchronizationStatus === 'enabled' ? 'success' : account.synchronizationStatus === 'paused' ? 'warning' : 'muted'}>{account.synchronizationStatus === 'enabled' ? 'On' : account.synchronizationStatus === 'paused' ? 'Paused' : 'Off'}</StatusPill></td>
+                <td data-label="Account status"><StatusPill tone={account.status === 'active' ? 'success' : 'muted'}>{account.status === 'active' ? 'Active' : 'Archived'}</StatusPill></td>
+                <td data-label="Actions" className="al-action-cell"><details className="al-action-menu"><summary aria-label={`Actions for ${account.creatorName}`}><LuChevronDown size={16} /><span>Actions</span></summary><div className="al-action-popover">
+                  {status === 'active' ? <button type="button" disabled={rowBusy} onClick={() => onArchive(account)}><LuArchive size={15} />{rowBusy ? 'Saving…' : 'Archive account'}</button> : null}
+                  {status === 'archived' && accountArchived ? <button type="button" disabled={rowBusy} onClick={() => onRestore(account)}><LuUndo2 size={15} />{rowBusy ? 'Saving…' : 'Restore account'}</button> : null}
+                  {status === 'archived' && !accountArchived ? <span className="al-action-help">Archived with creator</span> : null}
+                  {canDelete && !rowBusy ? <button className="is-danger" type="button" onClick={() => onDelete(account)}><LuTrash2 size={15} />Delete GuideXpert data</button> : null}
+                </div></details></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
+      <div className="al-pagination"><span>{formatNumber(total)} accounts</span><div><button type="button" className="ops-btn is-ghost" onClick={() => onPage(page - 1)} disabled={page <= 1}>Previous</button><span>Page {page} of {Math.max(1, pages)}</span><button type="button" className="ops-btn is-ghost" onClick={() => onPage(page + 1)} disabled={page >= pages}>Next</button></div></div>
+    </>
+  );
+}
+
+function DeletionHistory({ rows, loading, error, canDelete, onAdvance }) {
+  if (loading) return <SkeletonRows />;
+  if (error) return <div className="al-directory-error" role="alert"><LuCircleAlert size={18} />{error}</div>;
+  if (!rows.length) return <OpsEmpty>No account deletions recorded.</OpsEmpty>;
+  return (
+    <div className="ops-table-wrap al-table-wrap">
+      <table className="ops-table al-history-table">
+        <thead><tr><th scope="col">Reference</th><th scope="col">Platform / scope</th><th scope="col">Requested by</th><th scope="col">Requested</th><th scope="col">Completed</th><th scope="col">Status and progress</th><th scope="col">Records removed</th></tr></thead>
+        <tbody>{rows.map((row) => {
+          const totalPlanned = Object.values(row.counts?.willDelete || {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
+          const totalRemoved = Object.values(row.removedCounts || {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
+          const canResume = canDelete && ['blocked', 'failed', 'processing', 'requested', 'preparing'].includes(row.status);
+          return (
+            <tr key={row.id}>
+              <th scope="row" data-label="Reference">{row.reference}</th>
+              <td data-label="Platform / scope"><Platform value={row.platform} /><small className="al-history-scope">{row.scope}</small></td>
+              <td data-label="Requested by">{row.requestedBy || 'Administrator'}</td>
+              <td data-label="Requested">{formatTimestamp(row.requestedAt)}</td>
+              <td data-label="Completed">{row.completedAt ? formatTimestamp(row.completedAt) : '—'}</td>
+              <td data-label="Status and progress"><div className="al-history-state"><StatusPill tone={row.status === 'completed' ? 'success' : row.status === 'failed' ? 'danger' : row.status === 'blocked' ? 'warning' : 'pending'} icon={row.status === 'blocked' ? <LuClock3 size={13} /> : null}>{formatStatus(row.status)}</StatusPill>{row.failureCode ? <small>{formatStatus(row.failureCode)}</small> : null}{canResume && row.status !== 'completed' ? <button type="button" className="al-resume-button" onClick={() => onAdvance(row.id)}>Resume</button> : null}</div></td>
+              <td data-label="Records removed"><strong>{formatNumber(totalRemoved)}</strong><small>of {formatNumber(totalPlanned)} eligible</small>{row.status !== 'completed' && totalPlanned ? <progress value={Math.min(totalRemoved, totalPlanned)} max={totalPlanned} aria-label={`${totalRemoved} of ${totalPlanned} eligible records removed`} /> : null}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function DeletionPage() {
+  const [tab, setTab] = useState('active');
+  const [counts, setCounts] = useState(null);
+  const [countsLoading, setCountsLoading] = useState(true);
+  const [accounts, setAccounts] = useState([]);
+  const [directory, setDirectory] = useState({ page: 1, pages: 0, total: 0 });
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryError, setDirectoryError] = useState('');
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
+  const [pending, setPending] = useState([]);
+  const [search, setSearch] = useState('');
+  const [platform, setPlatform] = useState('');
+  const [verification, setVerification] = useState('');
+  const [sync, setSync] = useState('');
+  const [page, setPage] = useState(1);
+  const [canDelete, setCanDelete] = useState(false);
+  const [busyRow, setBusyRow] = useState('');
+  const [notice, setNotice] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmationText, setConfirmationText] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmError, setConfirmError] = useState('');
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const loadCounts = useCallback(async () => {
+    const result = await getUgcAccountLifecycleDashboard();
+    if (result.success) setCounts(result.data.counts || {});
+    setCountsLoading(false);
   }, []);
 
-  async function record(event) {
-    event.preventDefault();
-    const confirmed = window.confirm('Record a stored-data deletion request? This does not delete anything on YouTube, and processing stays blocked until the channel owner can be verified.');
-    if (!confirmed) return;
-    setBusy(true);
-    setError('');
-    const result = await createUgcDeletionRequest({ ...draft, scope: 'stored_api_data' });
-    setBusy(false);
+  const loadHistory = useCallback(async () => {
+    const result = await listUgcAccountDeletionHistory({ page: 1, limit: 50 });
+    if (result.success) {
+      setHistory(result.data.deletions || []);
+      setHistoryError('');
+    } else setHistoryError(result.message || 'Deletion history could not be loaded.');
+    setHistoryLoading(false);
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      getUgcStatus().then((result) => {
+        const role = result.data?.operator?.role || '';
+        setCanDelete(result.success && role.toLowerCase().includes('super'));
+      });
+      loadCounts();
+      loadHistory();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadCounts, loadHistory]);
+
+  useEffect(() => {
+    if (tab !== 'active' && tab !== 'archived') return undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setDirectoryLoading(true);
+      setDirectoryError('');
+      listUgcLifecycleAccounts({
+        q: search,
+        status: tab,
+        platform,
+        verification,
+        sync,
+        page,
+        limit: 20,
+      }, undefined, { signal: controller.signal }).then((result) => {
+        if (result.aborted) return;
+        if (!result.success) {
+          setDirectoryError(result.message || 'Accounts could not be loaded.');
+          setAccounts([]);
+        } else {
+          setAccounts(result.data.accounts || []);
+          setDirectory({ page: result.data.page || 1, pages: result.data.pages || 0, total: result.data.total || 0 });
+        }
+        setDirectoryLoading(false);
+      });
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tab, search, platform, verification, sync, page, refreshKey]);
+
+  useEffect(() => {
+    if (!canDelete) return undefined;
+    let stopped = false;
+    let running = false;
+    const tick = async () => {
+      if (running || stopped) return;
+      running = true;
+      const result = await listUgcPendingAccountDeletions();
+      if (!stopped && result.success) {
+        const pendingRows = result.data.deletions || [];
+        setPending(pendingRows);
+        for (const deletion of pendingRows) {
+          if (stopped) break;
+          await advanceUgcAccountDeletion(deletion.id);
+        }
+        if (!stopped && pendingRows.length) {
+          await Promise.all([loadCounts(), loadHistory()]);
+          const latest = await listUgcPendingAccountDeletions();
+          if (!stopped && latest.success) setPending(latest.data.deletions || []);
+        }
+      }
+      running = false;
+    };
+    tick();
+    const timer = setInterval(tick, 4000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [canDelete, loadCounts, loadHistory]);
+
+  const hasDirectoryFilters = useMemo(() => Boolean(search || platform || verification || sync), [search, platform, verification, sync]);
+
+  async function afterLifecycleChange(message) {
+    setNotice(message);
+    await Promise.all([loadCounts(), loadHistory()]);
+    setRefreshKey((value) => value + 1);
+    setTimeout(() => setNotice(''), 4500);
+  }
+
+  async function changeAccountStatus(account, action) {
+    setBusyRow(account.id);
+    const result = action === 'archive'
+      ? await archiveUgcCreatorAccount(account.creatorId, account.id)
+      : await restoreUgcCreatorAccount(account.creatorId, account.id);
+    setBusyRow('');
     if (!result.success) {
-      setError(result.message || 'The deletion request was not recorded.');
+      setDirectoryError(result.message || `The account could not be ${action}d.`);
       return;
     }
-    setDraft({ creatorId: '', accountId: '', requestKey: '' });
-    await load();
+    await afterLifecycleChange(action === 'archive' ? 'Account archived. Historical data is preserved.' : 'Account restored to the active workspace.');
   }
 
-  async function processRequest(requestKey) {
-    const confirmed = window.confirm('Attempt processing? Stored GuideXpert rows are deleted only after subject verification. This does not delete the YouTube channel.');
-    if (!confirmed) return;
-    setBusy(true);
-    setError('');
-    const result = await processUgcDeletionRequest(requestKey);
-    setBusy(false);
-    await load();
-    if (!result || result.success !== true) {
-      setError((result && result.message) || 'Stored data was not deleted.');
+  async function openPreview(account) {
+    setPreview(null);
+    setPreviewError('');
+    setPreviewLoading(true);
+    const result = await createUgcAccountDeletionPreview({ accountId: account.id });
+    setPreviewLoading(false);
+    if (!result.success) {
+      setPreviewError(result.message || 'A deletion impact preview could not be created.');
+      return;
     }
+    setPreview(result.data.preview);
   }
 
+  function closePreview() {
+    setPreview(null);
+    setPreviewError('');
+    setConfirmOpen(false);
+    setConfirmationText('');
+    setPassword('');
+    setConfirmError('');
+  }
+
+  async function submitDeletion() {
+    if (!preview) return;
+    setConfirmBusy(true);
+    setConfirmError('');
+    const result = await confirmUgcAccountDeletion({
+      accountId: preview.accountId,
+      confirmationKey: preview.confirmationKey,
+      typeToConfirm: confirmationText,
+      password,
+    });
+    setConfirmBusy(false);
+    if (!result.success) {
+      setConfirmError(result.message || 'The deletion was not queued.');
+      return;
+    }
+    closePreview();
+    await afterLifecycleChange(`Deletion ${result.data.deletion?.reference || ''} queued. The workspace is processing it in recoverable batches.`);
+    setTab('history');
+  }
+
+  async function resumeDeletion(id) {
+    const result = await advanceUgcAccountDeletion(id);
+    if (!result.success) setHistoryError(result.message || 'The deletion could not be resumed.');
+    await Promise.all([loadHistory(), loadCounts()]);
+  }
+
+  const activeTab = TABS.find(([id]) => id === tab)?.[1] || 'Active accounts';
   return (
-    <div className="ops">
+    <main className="ops account-lifecycle">
       <OpsPageHeader
-        eyebrow="Privacy & governance"
-        title="Data deletion"
-        description="Manage requests to remove stored GuideXpert data."
+        eyebrow="Operations · Account lifecycle"
+        title="Account deletion"
+        description="Find registered social accounts, preserve or restore their history, and remove eligible GuideXpert data with a reviewed impact preview."
+        meta={<span className="al-scope-chip"><LuShieldCheck size={14} /> GuideXpert data only</span>}
       />
 
-      <OpsNotice title="Independent subject verification required" icon={<ShieldIcon size={16} />}>
-        <p>Recording a request does not authorize deletion. Registering a creator does not establish ownership of the associated YouTube channel.</p>
-        <p>Deleting stored GuideXpert data does not delete the channel, videos, or statistics from YouTube.</p>
-      </OpsNotice>
+      <MetricCards counts={counts} loading={countsLoading} />
+      {notice ? <div className="al-toast" role="status"><LuCheck size={16} />{notice}</div> : null}
+      {pending.length ? <div className="al-work-status" role="status"><LuClock3 size={15} /> {pending.length} deletion{pending.length === 1 ? '' : 's'} in the recoverable processing queue.</div> : null}
 
-      <OpsAlert message={error} />
+      <nav className="al-tabs" role="tablist" aria-label="Account lifecycle workspace">
+        {TABS.map(([id, label]) => <button type="button" role="tab" aria-selected={tab === id} aria-controls={`account-lifecycle-panel-${id}`} id={`account-lifecycle-tab-${id}`} className={tab === id ? 'is-active' : ''} onClick={() => setTab(id)} key={id}>{label}{id === 'history' && counts?.pendingDeletions ? <span className="al-tab-count">{counts.pendingDeletions}</span> : null}</button>)}
+      </nav>
 
-      <div className="ops-grid">
-        <OpsSurface title="Record a request" meta="Does not delete immediately">
-          <form className="ops-composer" onSubmit={record}>
-            <div className="ops-fields">
-              <label className="ops-field">
-                <span>Creator ID</span>
-                <input
-                  value={draft.creatorId}
-                  onChange={(event) => setDraft({ ...draft, creatorId: event.target.value })}
-                  autoComplete="off"
-                  required
-                  disabled={busy}
-                />
-              </label>
-              <label className="ops-field">
-                <span>Account ID</span>
-                <input
-                  value={draft.accountId}
-                  onChange={(event) => setDraft({ ...draft, accountId: event.target.value })}
-                  autoComplete="off"
-                  required
-                  disabled={busy}
-                />
-              </label>
-              <label className="ops-field is-wide">
-                <span>Request key</span>
-                <input
-                  value={draft.requestKey}
-                  onChange={(event) => setDraft({ ...draft, requestKey: event.target.value })}
-                  autoComplete="off"
-                  required
-                  disabled={busy}
-                />
-              </label>
+      <section className="al-panel" role="tabpanel" id={`account-lifecycle-panel-${tab}`} aria-labelledby={`account-lifecycle-tab-${tab}`}>
+        {tab === 'active' || tab === 'archived' ? (
+          <>
+            <div className="al-directory-head"><div><h2>{activeTab}</h2><p>Search creators, usernames and organizations across Instagram and YouTube.</p></div><span className="al-result-count">{directory.total ? `${formatNumber(directory.total)} results` : 'Account directory'}</span></div>
+            <div className="al-toolbar">
+              <label className="al-search"><LuSearch size={17} /><span className="al-visually-hidden">Search accounts</span><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search creators, usernames, organizations" /></label>
+              <label className="al-select"><span className="al-visually-hidden">Platform</span><select value={platform} onChange={(event) => { setPlatform(event.target.value); setPage(1); }}><option value="">All platforms</option><option value="instagram">Instagram</option><option value="youtube">YouTube</option></select></label>
+              <label className="al-select"><span className="al-visually-hidden">Verification</span><select value={verification} onChange={(event) => { setVerification(event.target.value); setPage(1); }}><option value="">All verification</option><option value="verified">Verified</option><option value="pending">Pending</option></select></label>
+              <label className="al-select"><span className="al-visually-hidden">Automatic synchronization</span><select value={sync} onChange={(event) => { setSync(event.target.value); setPage(1); }}><option value="">All sync states</option><option value="enabled">Sync on</option><option value="paused">Paused</option><option value="disabled">Sync off</option></select></label>
+              {hasDirectoryFilters ? <button type="button" className="al-clear-filters" onClick={() => { setSearch(''); setPlatform(''); setVerification(''); setSync(''); setPage(1); }}>Clear filters</button> : null}
             </div>
-            <div className="ops-actions">
-              <button className="ops-btn" type="submit" disabled={busy}>
-                {busy ? 'Recording…' : 'Record request'}
-              </button>
-            </div>
-          </form>
-        </OpsSurface>
+            <AccountDirectory
+              status={tab}
+              accounts={accounts}
+              page={directory.page || page}
+              pages={directory.pages}
+              total={directory.total}
+              loading={directoryLoading}
+              error={directoryError}
+              canDelete={canDelete}
+              busyRow={busyRow}
+              onPage={setPage}
+              onArchive={(account) => changeAccountStatus(account, 'archive')}
+              onRestore={(account) => changeAccountStatus(account, 'restore')}
+              onDelete={openPreview}
+            />
+          </>
+        ) : null}
+        {tab === 'history' ? (
+          <>
+            <div className="al-directory-head"><div><h2>Deletion history</h2><p>Minimal audit history for internal GuideXpert account removal.</p></div></div>
+            <DeletionHistory rows={history} loading={historyLoading} error={historyError} canDelete={canDelete} onAdvance={resumeDeletion} />
+          </>
+        ) : null}
+        {tab === 'privacy' ? <PrivacyRequestsTab /> : null}
+      </section>
 
-        <OpsSurface title="Request lifecycle" meta="Explanatory workflow">
-          <ol className="ops-lifecycle">
-            {LIFECYCLE.map((step, index) => (
-              <li key={step.title}>
-                <span className="ops-step-index">{String(index + 1).padStart(2, '0')}</span>
-                <div>
-                  <strong>{step.title}</strong>
-                  <p>{step.copy}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </OpsSurface>
-      </div>
-
-      <OpsSurface title="Request register" meta={requests.length ? `${requests.length} recorded` : 'No active queue'}>
-        {requests.length === 0 ? (
-          <OpsEmpty>No deletion requests recorded</OpsEmpty>
-        ) : (
-          <div className="ops-table-wrap">
-            <table className="ops-table">
-              <thead>
-                <tr>
-                  <th scope="col">Request</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Recorded</th>
-                  <th scope="col">Deadline</th>
-                  <th scope="col">Account</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((request) => {
-                  const tone = STATUS_TONE[request.displayStatus] || 'muted';
-                  const label = STATUS[request.displayStatus] || request.displayStatus;
-                  return (
-                    <tr key={request.requestKey}>
-                      <th scope="row" data-label="Request">{request.requestKey}</th>
-                      <td data-label="Status">
-                        <span className={`ops-status is-${tone}`}>{label}</span>
-                      </td>
-                      <td data-label="Recorded">{formatTimestamp(request.recordedAt)}</td>
-                      <td data-label="Deadline">{formatTimestamp(request.dueAt)}</td>
-                      <td data-label="Account">{request.platform || 'Account'} · {request.accountId}</td>
-                      <td data-label="Action">
-                        {request.status === 'completed' ? (
-                          <span className="ops-status is-ok">Completed</span>
-                        ) : (
-                          <button
-                            className="ops-btn is-ghost"
-                            type="button"
-                            disabled={busy}
-                            onClick={() => processRequest(request.requestKey)}
-                          >
-                            Review processing
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </OpsSurface>
-
-      <OpsSurface title="Data deletion scope & verification">
-        <div className="ops-method">
-          <p>
-            Requests cover stored GuideXpert API data only. Provider platforms retain their own copies of channels, videos, and statistics.
-          </p>
-          {note ? <p>{note}</p> : (
-            <p>
-              An administrator who registered a creator is not the YouTube channel owner. Processing stays blocked until independent subject verification exists.
-            </p>
-          )}
-        </div>
-        <OpsTechnicalDetails summary="Verification limitations">
-          <ul>
-            <li>Recording a request does not authorize deletion.</li>
-            <li>Creator registration is not treated as ownership evidence.</li>
-            <li>Super Admin privileges do not bypass subject verification.</li>
-            <li>YouTube channel content is never deleted through this workspace.</li>
-          </ul>
-        </OpsTechnicalDetails>
-      </OpsSurface>
-    </div>
+      <ImpactDrawer preview={preview} loading={previewLoading} error={previewError} onClose={closePreview} onContinue={() => { setConfirmOpen(true); setConfirmError(''); }} />
+      <ConfirmDeletionDialog open={confirmOpen} preview={preview} value={confirmationText} setValue={setConfirmationText} password={password} setPassword={setPassword} error={confirmError} busy={confirmBusy} onClose={() => setConfirmOpen(false)} onConfirm={submitDeletion} />
+    </main>
   );
 }

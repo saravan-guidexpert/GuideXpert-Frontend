@@ -3,12 +3,24 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../../utils/adminApi', () => ({
+  getUgcAccountLifecycleDashboard: vi.fn(),
+  listUgcLifecycleAccounts: vi.fn(),
+  listUgcAccountDeletionHistory: vi.fn(),
+  listUgcPendingAccountDeletions: vi.fn(),
+  getUgcStatus: vi.fn(),
   listUgcDeletionRequests: vi.fn(),
   createUgcDeletionRequest: vi.fn(),
   processUgcDeletionRequest: vi.fn(),
 }))
 
-import { listUgcDeletionRequests, processUgcDeletionRequest } from '../../../utils/adminApi'
+import {
+  getUgcAccountLifecycleDashboard,
+  getUgcStatus,
+  listUgcAccountDeletionHistory,
+  listUgcDeletionRequests,
+  listUgcLifecycleAccounts,
+  processUgcDeletionRequest,
+} from '../../../utils/adminApi'
 import DeletionPage from './DeletionPage'
 
 afterEach(() => {
@@ -17,7 +29,15 @@ afterEach(() => {
 })
 
 describe('UGC deletion requests', () => {
+  function mockWorkspace() {
+    getUgcAccountLifecycleDashboard.mockResolvedValue({ success: true, data: { counts: {} } })
+    listUgcLifecycleAccounts.mockResolvedValue({ success: true, data: { accounts: [], page: 1, pages: 0, total: 0 } })
+    listUgcAccountDeletionHistory.mockResolvedValue({ success: true, data: { deletions: [] } })
+    getUgcStatus.mockResolvedValue({ success: true, data: { operator: { role: 'Administrator' } } })
+  }
+
   it('shows verification required and does not render a channel handle', async () => {
+    mockWorkspace()
     listUgcDeletionRequests.mockResolvedValue({
       success: true,
       data: {
@@ -34,13 +54,15 @@ describe('UGC deletion requests', () => {
       },
     })
     render(<MemoryRouter><DeletionPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Privacy requests' }))
     expect(await screen.findByText('Verification required')).toBeTruthy()
-    expect(screen.getByText(/does not delete the channel/i)).toBeTruthy()
+    expect(screen.getByText(/administrator who registered a creator is not the YouTube channel owner/i)).toBeTruthy()
     expect(screen.queryByText('@adityamusic')).toBeNull()
     expect(screen.queryByText('37100000')).toBeNull()
   })
 
   it('keeps processing blocked when subject verification is unresolved', async () => {
+    mockWorkspace()
     listUgcDeletionRequests.mockResolvedValue({
       success: true,
       data: { requests: [{ requestKey: 'req-1', displayStatus: 'overdue', status: 'verification_required', recordedAt: '2026-12-02T00:00:00.000Z', dueAt: '2026-12-09T00:00:00.000Z', platform: 'youtube', accountId: 'account-1' }] },
@@ -49,9 +71,10 @@ describe('UGC deletion requests', () => {
       success: false,
       message: 'The YouTube channel owner cannot be verified from the registering administrator. Stored data was not deleted.',
     })
-    window.confirm = () => true
     render(<MemoryRouter><DeletionPage /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Privacy requests' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Review processing' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Review request' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/Stored data was not deleted/)
     expect(processUgcDeletionRequest).toHaveBeenCalledWith('req-1')
   })
