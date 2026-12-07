@@ -52,6 +52,7 @@ const UgcCreatorAnalyticsPage = lazy(() => import('./pages/ugc/analytics/Creator
 const UgcAccountAnalyticsPage = lazy(() => import('./pages/ugc/analytics/AccountPage'));
 const UgcContentAnalyticsPage = lazy(() => import('./pages/ugc/analytics/ContentPage'));
 const UgcContentLibraryPage = lazy(() => import('./pages/ugc/workspace/ContentLibraryPage'));
+const UgcInstagramPage = lazy(() => import('./pages/ugc/workspace/InstagramIntelligence'));
 const UgcPlatformPage = lazy(() => import('./pages/ugc/workspace/PlatformPage'));
 const UgcPendingPages = lazy(() => import('./pages/ugc/workspace/PendingPages'));
 const UgcGenreWorkspace = lazy(() => import('./pages/ugc/analytics/GenreWorkspace'));
@@ -682,7 +683,7 @@ function App() {
             <Route path="influencers/:creatorId" element={<Suspense fallback={null}><UgcCreatorAnalyticsPage /></Suspense>} />
             <Route path="creators" element={<Suspense fallback={null}><UgcCreatorsRedirect /></Suspense>} />
             <Route path="creators/:creatorId" element={<Suspense fallback={null}><UgcCreatorAnalyticsPage /></Suspense>} />
-            <Route path="instagram" element={<Suspense fallback={null}><UgcPlatformPage platform="instagram" /></Suspense>} />
+            <Route path="instagram" element={<Suspense fallback={null}><UgcInstagramPage /></Suspense>} />
             <Route path="youtube" element={<Suspense fallback={null}><UgcPlatformPage platform="youtube" /></Suspense>} />
             <Route path="accounts/:accountId" element={<Suspense fallback={null}><UgcAccountAnalyticsPage /></Suspense>} />
             <Route path="content" element={<Suspense fallback={null}><UgcContentLibraryPage /></Suspense>} />

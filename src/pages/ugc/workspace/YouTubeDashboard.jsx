@@ -4,13 +4,16 @@ import {
   LuArrowUpRight,
   LuBadgeCheck,
   LuInfo,
-  LuLock,
   LuVideo,
   LuYoutube,
 } from 'react-icons/lu';
 import { availableCount, coverageCount, formatNumber, formatPercent, formatTimestamp, metricText, textValue } from '../analytics/format';
 import OriginalLinkActions from '../OriginalLink.jsx';
 import { resolveThumbnail } from '../originalLink.js';
+import {
+  AnalyticsAvailability, CollectionIntelligence, PlatformSummaryCharts,
+  TrackedYouTubeChannels, YouTubePlatformKpiGrid,
+} from './YouTubePlatformOverview';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -321,10 +324,11 @@ function Profile({ row, report, timezone, rows, onSelect, scoped }) {
     ['Collected videos', plainFigure(collected?.tracked)],
   ];
   return (
-    <section className="ugc-panel ugc-yt-profile">
+    <section className="ugc-panel ugc-yt-profile ytp-spotlight" aria-label="Selected channel spotlight">
       <div className="ugc-yt-id">
         <Avatar name={channelName || handle || creatorName} src={avatar} />
         <div className="ugc-yt-id-copy">
+          <p className="ytp-spotlight-label">Selected channel</p>
           <h2 title={channelName || undefined}>{title}</h2>
           <p className="ugc-yt-handle">
             <LuYoutube size={13} aria-hidden="true" />
@@ -790,55 +794,6 @@ function restrictions(report) {
   return items;
 }
 
-function Availability({ items }) {
-  if (!items.length) return null;
-  return (
-    <section className="ugc-yt-hold" aria-label="Analytics availability">
-      <LuLock size={16} aria-hidden="true" />
-      <div>
-        <h2>Detailed analytics pending approval</h2>
-        <p>Derived performance metrics are currently withheld.</p>
-        <details>
-          <summary>View analytics availability</summary>
-          <ul>
-            {items.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </details>
-      </div>
-    </section>
-  );
-}
-
-function Collection({ report, timezone }) {
-  const collected = report.accountOverview?.collected?.tracked;
-  const views = report.dataQuality?.metrics?.views;
-  const published = stampParts(report.posting?.latestPublishedAt, timezone);
-  const zone = report.posting?.timezone || timezone || 'Asia/Kolkata';
-  return (
-    <section className="ugc-yt-collect" aria-label="Collection details">
-      <h2>Collection details</h2>
-      <div>
-        <article>
-          <strong>{typeof collected === 'number' ? formatNumber(collected) : 'Unavailable'}</strong>
-          <span>Collected videos</span>
-        </article>
-        <article>
-          <strong>{views ? `${formatNumber(availableCount(views))} of ${formatNumber(coverageCount(views))}` : 'Unavailable'}</strong>
-          <span>View coverage</span>
-        </article>
-        <article>
-          <strong title={published?.full || 'No publication'}>{published ? published.compact : 'No publication'}</strong>
-          <span>Last publication</span>
-        </article>
-        <article>
-          <strong>{zone}</strong>
-          <span>Timezone</span>
-        </article>
-      </div>
-    </section>
-  );
-}
-
 function State({ title, message, onRetry }) {
   return (
     <section className="ugc-panel ugc-yt-state" role={onRetry ? 'alert' : undefined}>
@@ -857,8 +812,10 @@ function ReportBody({ report, row, rows, timezone, sort, scoped, onSelect, onSor
   return (
     <>
       <Profile row={row} report={report} timezone={timezone} rows={rows} onSelect={onSelect} scoped={scoped} />
-      {limits.length ? <Availability items={limits} /> : null}
-      {limits.length ? <Collection report={report} timezone={timezone} /> : null}
+      <div className="ytp-grid">
+        <CollectionIntelligence report={report} timezone={timezone} />
+        <AnalyticsAvailability items={limits} report={report} />
+      </div>
       <Performance report={report} />
       {rank || traits || rates ? (
         <div className="ugc-yt-split">
@@ -873,7 +830,6 @@ function ReportBody({ report, row, rows, timezone, sort, scoped, onSelect, onSor
       ) : null}
       <Publishing report={report} timezone={timezone} />
       <FormatTable report={report} />
-      <Methodology report={report} timezone={timezone} />
     </>
   );
 }
@@ -894,6 +850,7 @@ export default function YouTubeDashboard({
   onSort,
   onPage,
   onRetry,
+  overview,
 }) {
   const page = Number(directory?.page) || 1;
   const pageSize = Number(directory?.pageSize) || 10;
@@ -901,13 +858,13 @@ export default function YouTubeDashboard({
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const accountId = report?.accountOverview?.account?.id || selected?.account?.accountId;
   return (
-    <div className="ugc-stack ugc-yt">
+    <div className="ugc-stack ugc-yt ytp">
       <header className="ugc-intro ugc-yt-head">
         <div className="ugc-yt-title">
           <span className="ugc-yt-mark" aria-hidden="true"><LuYoutube size={18} /></span>
           <div>
-            <h1>YouTube</h1>
-            <p>Channel statistics and collected video intelligence.</p>
+            <h1>YouTube analytics</h1>
+            <p>Channel statistics, collection coverage, and video intelligence across tracked YouTube accounts.</p>
           </div>
         </div>
         {accountId && !loading && !error ? (
@@ -916,6 +873,8 @@ export default function YouTubeDashboard({
           </Link>
         ) : null}
       </header>
+
+      <YouTubePlatformKpiGrid overview={overview} timezone={timezone} onRetry={onRetry} />
 
       {loading ? (
         <div role="status" aria-label="Loading YouTube analytics">
@@ -927,16 +886,6 @@ export default function YouTubeDashboard({
       {!loading && !error && !selected ? <State title="No matching YouTube channels" message="No youtube accounts match this search." /> : null}
       {!loading && !error && selected ? (
         <>
-          {total > pageSize ? (
-            <nav className="ugc-pager" aria-label="YouTube channels">
-              <p>{formatNumber(total)} channels</p>
-              <div className="ugc-pager-controls">
-                <button type="button" className="ugc-btn" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
-                <span>Page {page} of {pageCount}</span>
-                <button type="button" className="ugc-btn" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>Next</button>
-              </div>
-            </nav>
-          ) : null}
           {!report && !reportError ? <div className="ugc-skel ugc-yt-skel is-profile" role="status" aria-label="Loading channel analytics" /> : null}
           {reportError ? (
             <>
@@ -947,6 +896,19 @@ export default function YouTubeDashboard({
           {report ? (
             <ReportBody report={report} row={selected} rows={rows} timezone={timezone} sort={sort} scoped={scoped} onSelect={onSelect} onSort={onSort} />
           ) : null}
+          <PlatformSummaryCharts rows={rows} />
+          <TrackedYouTubeChannels rows={rows} selectedId={selected.account.accountId} timezone={timezone} onSelect={onSelect} search={search} />
+          {total > pageSize ? (
+            <nav className="ugc-pager" aria-label="Tracked channel directory pages">
+              <p>{formatNumber(total)} creator results</p>
+              <div className="ugc-pager-controls">
+                <button type="button" className="ugc-btn" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+                <span>Page {page} of {pageCount}</span>
+                <button type="button" className="ugc-btn" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>Next</button>
+              </div>
+            </nav>
+          ) : null}
+          {report && <Methodology report={report} timezone={timezone} />}
         </>
       ) : null}
     </div>
