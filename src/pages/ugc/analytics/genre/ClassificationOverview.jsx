@@ -17,13 +17,13 @@ function StatusBar({ label, count, total, tone }) {
   );
 }
 
-export default function ClassificationOverview({ data, loading, unavailable }) {
+export default function ClassificationOverview({ data, loading, unavailable, activeStatus = '' }) {
   if (loading) {
     return (
       <section className="ugc-genre-analysis-pane" aria-label="Classification overview">
         <div className="ugc-genre-panel-head">
           <div>
-            <h2>Classification coverage</h2>
+            <h2>Classification overview</h2>
             <p>Loading stored classification statuses.</p>
           </div>
         </div>
@@ -36,7 +36,7 @@ export default function ClassificationOverview({ data, loading, unavailable }) {
       <section className="ugc-genre-analysis-pane" aria-label="Classification overview">
         <div className="ugc-genre-panel-head">
           <div>
-            <h2>Classification coverage</h2>
+            <h2>Classification overview</h2>
             <p>Status bars will appear when stored classifications are available.</p>
           </div>
         </div>
@@ -49,20 +49,23 @@ export default function ClassificationOverview({ data, loading, unavailable }) {
   const classified = sample.classified ?? 0;
   const reviewRequired = data.reviewRequired ?? sample.reviewRequired ?? 0;
   const unclassified = sample.unclassified ?? 0;
-  const pending = data.pending ?? sample.pending ?? 0;
+  const queued = data.queued ?? sample.queued ?? data.pending ?? sample.pending ?? 0;
+  const failed = data.failed ?? sample.failed;
+  const showFailed = typeof failed === 'number' && Number.isFinite(failed) && (failed > 0 || activeStatus === 'failed');
 
   return (
     <section className="ugc-genre-analysis-pane" aria-label="Classification overview">
       <div className="ugc-genre-panel-head">
-        <h2>Classification coverage</h2>
+        <h2>Classification overview</h2>
       </div>
       <ul className="ugc-genre-status-list">
         <StatusBar label="Classified" count={classified} total={eligible} tone="classified" />
         <StatusBar label="Review required" count={reviewRequired} total={eligible} tone="review" />
+        <StatusBar label="Queued" count={queued} total={eligible} tone="pending" />
         <StatusBar label="Unclassified" count={unclassified} total={eligible} tone="unclassified" />
-        <StatusBar label="Pending" count={pending} total={eligible} tone="pending" />
+        {showFailed ? <StatusBar label="Failed" count={failed} total={eligible} tone="failed" /> : null}
       </ul>
-      <p className="ugc-genre-meta ugc-genre-coverage-note">Statuses can overlap. They are not shares of the {formatNumber(eligible)} eligible items.</p>
+      <p className="ugc-genre-meta ugc-genre-coverage-note">Statuses can overlap across {formatNumber(eligible)} eligible items.</p>
     </section>
   );
 }

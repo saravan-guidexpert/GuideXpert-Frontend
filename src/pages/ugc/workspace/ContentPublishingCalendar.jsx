@@ -278,8 +278,9 @@ export default function ContentPublishingCalendar({
           </div>
 
           <div className="cs-mode-strip" role="group" aria-label="Calendar date basis">
-            {MODES.map(({ key, label, icon: Icon, hint }) => {
+            {MODES.map(({ key, label, icon, hint }) => {
               const selected = mode === key;
+              const ModeIcon = icon;
               return (
                 <button
                   key={key}
@@ -289,7 +290,7 @@ export default function ContentPublishingCalendar({
                   title={hint}
                   onClick={() => onChange({ mode: key })}
                 >
-                  <Icon size={14} aria-hidden="true" />
+                  <ModeIcon size={14} aria-hidden="true" />
                   <span>{label}</span>
                 </button>
               );
