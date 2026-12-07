@@ -81,7 +81,7 @@ describe('creator intelligence workspace', () => {
   it('summarizes the creator without rendering a full post card for every item', () => {
     const { onChange } = renderStudio()
     expect(screen.getByRole('heading', { name: 'GuideXpert' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'All creators' })).toHaveAttribute('href', '/ugc/admin/creators')
+    expect(screen.getByRole('link', { name: 'All influencers' })).toHaveAttribute('href', '/ugc/admin/influencers')
     expect(screen.getByText('319')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Top content' })).toBeInTheDocument()
     expect(screen.getByText('Highest in this analyzed sample, 21 ranked. Not a lifetime ranking.')).toBeInTheDocument()

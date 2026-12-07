@@ -1,466 +1,281 @@
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Link, useSearchParams } from 'react-router-dom';
-import { LuArrowRight, LuBadgeCheck, LuClock, LuEllipsis, LuPlus, LuSearch, LuX } from 'react-icons/lu';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { LuPlus, LuSearch } from 'react-icons/lu';
 import {
+  archiveUgcCreator,
+  archiveUgcCreatorAccount,
   archiveUgcInfluencer,
   configureUgcInfluencerSchedule,
+  getUgcAnalyticsOverview,
+  getUgcAutomationOverview,
+  getUgcGenreWorkspace,
+  getUgcOperationsHistory,
+  getUgcOperationsOverview,
   listUgcAnalyticsCreators,
+  listUgcCreators,
   listUgcInfluencers,
   postUgcOperation,
   requestUgcInfluencerCollection,
   requestUgcInfluencerVerification,
+  restoreUgcCreator,
+  restoreUgcCreatorAccount,
   updateUgcInfluencer,
 } from '../../utils/adminApi';
 import { formatNumber, formatTimestamp } from './analytics/format';
 import InfluencerOnboarding from './InfluencerOnboarding';
+import AccountsView from './influencers/AccountsView';
+import DirectoryView from './influencers/DirectoryView';
+import KpiSummaryGrid from './influencers/KpiSummaryGrid';
+import { HISTORICAL_RUNNING } from './influencers/constants';
+import { ConfirmDialog, WorkspaceDialog } from './influencers/sharedUi';
+import TrackingView from './influencers/TrackingView';
+import {
+  buildUnifiedCreators,
+  filterAccounts,
+  filterCreators,
+  flattenAccountRows,
+  sortAccounts,
+  sortCreators,
+} from './influencers/workspaceModel';
 
-const CADENCES = [
-  ['twice_daily_ist', 'Twice daily, 6:00 AM and 4:00 PM IST'],
-  ['manual_only', 'Manual only'],
+const VIEWS = [
+  ['directory', 'Directory'],
+  ['accounts', 'Accounts'],
+  ['tracking', 'Tracking'],
 ];
 
-const COLLECTION_LABELS = {
-  pending_initial_collection: 'Pending initial collection',
-  awaiting_verification: 'Awaiting verification',
-  completed: 'Collected',
-  not_started: 'Not started',
-  archived: 'Archived',
-};
+const PAGE_LIMIT = 10;
 
-const TRACKING_LABELS = {
-  enabled: 'Automatic tracking on',
-  paused: 'Paused',
-  disabled: 'Automatic tracking off',
-};
-
-const HISTORICAL_LABELS = {
-  requested: 'Historical collection requested',
-  awaiting_verification: 'Historical collection waiting for verification',
-  awaiting_cost_approval: 'Historical collection waiting for confirmation',
-  authorized: 'Historical collection confirmed',
-  queued: 'Historical collection queued',
-  collecting: 'Collecting historical posts',
-  ingesting: 'Storing historical posts',
-  completed: 'Historical collection complete',
-  partially_completed: 'Historical collection incomplete',
-  budget_exhausted: 'Historical collection stopped at an earlier limit',
-  failed: 'Historical collection failed',
-  cancelled: 'Historical collection cancelled',
-};
-
-const HISTORICAL_RUNNING = new Set(['authorized', 'queued', 'collecting', 'ingesting']);
-
-function metricNumber(metric) {
-  if (!metric || (metric.availability !== 'present' && metric.availability !== 'zero')) return null;
-  return Number.isFinite(metric.value) ? metric.value : null;
-}
-
-function countText(value, available = value != null) {
-  return available && Number.isFinite(value) ? formatNumber(value) : 'Unavailable';
-}
-
-function when(value) {
-  return value ? formatTimestamp(value, 'Asia/Kolkata') : 'Not scheduled';
-}
-
-function shortWhen(value) {
-  if (!value) return 'Not scheduled';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'Not scheduled';
-  const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(date);
-  const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(date);
-  return `${day}, ${time}`;
-}
-
-function cadenceLabel(value) {
-  return CADENCES.find(([id]) => id === value)?.[1] || (value ? String(value).replaceAll('_', ' ') : 'Not set');
-}
-
-function identityLabel(status) {
-  if (status === 'verified') return 'Verified';
-  if (status === 'pending_verification') return 'Pending verification';
-  if (status === 'verification_failed') return 'Verification failed';
-  if (!status) return 'Unavailable';
-  return String(status).replaceAll('_', ' ');
-}
-
-function identityTone(status) {
-  if (status === 'verified') return 'verified';
-  if (status === 'pending_verification') return 'pending';
-  if (status === 'verification_failed') return 'failed';
-  return 'other';
-}
-
-function initials(name) {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-  return (parts[0]?.[0] || 'I').toUpperCase();
-}
-
-function monitoringLine(row) {
-  if (!row.nextEligibleSynchronization || row.latestCollectionStatus === 'archived' || row.status === 'archived') {
-    return 'Not scheduled';
-  }
-  return `Next eligible: ${shortWhen(row.nextEligibleSynchronization)}`;
-}
-
-function historicalProgressLine(job) {
-  const stored = formatNumber(Number.isInteger(job.stored) ? job.stored : 0);
-  const reported = Number.isInteger(job.reported) ? ` of ${formatNumber(job.reported)} reported` : '';
-  const detail = job.message ? `. ${job.message}` : '';
-  return `${stored} stored${reported}${detail}`;
-}
-
-// A stable hue per influencer, so each avatar is recognisable at a glance.
-function avatarHue(seed) {
-  let hash = 0;
-  for (const char of String(seed || 'x')) hash = (hash * 31 + char.charCodeAt(0)) % 360;
-  return hash;
-}
-
-function Portrait({ row }) {
-  const [failed, setFailed] = useState(false);
-  const verified = row.identityStatus === 'verified';
-  const face = row.profileImageRef && !failed
-    ? <img className="ugc-inf-photo" src={row.profileImageRef} alt="" onError={() => setFailed(true)} />
-    : <span className="ugc-avatar" style={{ '--hue': avatarHue(row.username || row.displayName) }} aria-hidden="true">{initials(row.displayName || row.username)}</span>;
-  return (
-    <span className="ugc-inf-who">
-      {face}
-      {verified ? <LuBadgeCheck className="ugc-inf-vbadge" size={15} aria-hidden="true" /> : null}
-    </span>
-  );
-}
-
-function collectionTone(row) {
-  if (row.status === 'archived' || row.latestCollectionStatus === 'archived') return 'muted';
-  if (row.latestCollectionStatus === 'completed') return 'ok';
-  if (row.latestCollectionStatus === 'pending_initial_collection' || row.latestCollectionStatus === 'awaiting_verification') return 'wait';
-  return 'neutral';
-}
-
-function percent(part, whole) {
-  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return null;
-  return Math.max(0, Math.min(100, Math.round((part / whole) * 100)));
-}
-
-function mergeAnalytics(row, creators) {
-  const account = (creators || []).flatMap((creator) => creator.accounts || []).find((item) => item.accountId === row.id);
-  if (!account) return row;
-  const followers = row.followersAvailable ? row.followers : metricNumber(account.followers);
-  const posts = row.providerReportedPostsAvailable ? row.providerReportedPosts : metricNumber(account.providerReportedContentCount);
-  return {
-    ...row,
-    followers,
-    followersAvailable: followers != null,
-    providerReportedPosts: posts,
-    providerReportedPostsAvailable: posts != null,
-    collectedContent: Number.isInteger(row.collectedContent) ? row.collectedContent : account.collected,
-  };
-}
-
-function disableReason(row, action) {
-  if (row.status === 'archived') return 'Archived accounts stay stored. This action is unavailable.';
-  if (action === 'verify' && row.identityStatus === 'verified') return 'This identity is already verified.';
-  if (action === 'collect' && row.identityStatus !== 'verified') return 'Verification has to be stored before collection.';
-  if (action === 'pause' && row.automaticSynchronization !== 'enabled') return 'Automatic tracking is not on.';
-  if (action === 'resume' && row.automaticSynchronization !== 'paused') return 'Tracking is not paused.';
-  return '';
-}
-
-function ActionMenu({ row, busy, children }) {
-  const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState(null);
-  const buttonRef = useRef(null);
-  const menuRef = useRef(null);
-  const name = row.displayName || row.username || 'influencer';
-
-  useEffect(() => {
-    if (!open) return undefined;
-    function onPointer(event) {
-      if (menuRef.current?.contains(event.target) || buttonRef.current?.contains(event.target)) return;
-      setOpen(false);
-    }
-    function onKey(event) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setOpen(false);
-        buttonRef.current?.focus();
+async function fetchAllCreators(status) {
+  const first = await listUgcCreators({ status: status || 'active', page: '1', limit: '100' });
+  if (!first?.success) return first;
+  const creators = [...(first.data?.creators || [])];
+  const total = first.data?.total || creators.length;
+  const pages = Math.min(5, Math.ceil(total / 100));
+  if (pages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: pages - 1 }, (_, index) => listUgcCreators({ status: status || 'active', page: String(index + 2), limit: '100' })),
+    );
+    for (const pageResult of rest) {
+      if (pageResult?.success && pageResult.data?.creators) {
+        creators.push(...pageResult.data.creators);
       }
     }
-    document.addEventListener('click', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('click', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const first = menuRef.current?.querySelector('a, button:not([disabled])');
-    first?.focus();
-    return undefined;
-  }, [open]);
-
-  function toggle() {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    const rect = buttonRef.current.getBoundingClientRect();
-    const top = Math.min(rect.bottom + 6, window.innerHeight - 16);
-    setPosition({ top, right: Math.max(8, window.innerWidth - rect.right) });
-    setOpen(true);
   }
-
-  function onMenuKey(event) {
-    const items = [...event.currentTarget.querySelectorAll('a, button')];
-    const index = items.indexOf(document.activeElement);
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const next = event.key === 'ArrowDown' ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
-      items[next]?.focus();
-    }
-    if (event.key === 'Home') {
-      event.preventDefault();
-      items[0]?.focus();
-    }
-    if (event.key === 'End') {
-      event.preventDefault();
-      items[items.length - 1]?.focus();
-    }
-  }
-
-  const menu = open ? (
-    <div className="ugc-inf-popover" ref={menuRef} style={position || undefined}>
-      <div className="ugc-inf-popover-meta">
-        <p><span>Tracking</span><b>{TRACKING_LABELS[row.automaticSynchronization] || row.automaticSynchronization || 'Unavailable'}</b></p>
-        <p><span>Schedule</span><b>{cadenceLabel(row.cadence)}</b></p>
-        <p><span>Last success</span><b>{when(row.lastSuccessfulSynchronization)}</b></p>
-        <p><span>Next eligible</span><b>{when(row.nextEligibleSynchronization)}</b></p>
-        <p><span>Synchronization</span><b>{row.automaticSynchronization || 'Unavailable'}</b></p>
-        {row.status === 'archived' ? <p className="is-lock">Historical observations stay stored.</p> : null}
-      </div>
-      <div role="menu" aria-label={`Actions for ${name}`} onKeyDown={onMenuKey}>
-        {children(() => setOpen(false))}
-      </div>
-    </div>
-  ) : null;
-
-  return (
-    <>
-      <button
-        type="button"
-        className="ugc-inf-icon-btn"
-        ref={buttonRef}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-busy={busy || undefined}
-        aria-label={`Actions for ${name}`}
-        onClick={toggle}
-      >
-        <LuEllipsis size={16} aria-hidden="true" />
-      </button>
-      {menu ? createPortal(menu, document.body) : null}
-    </>
-  );
-}
-
-function WorkspaceDialog({ title, note, onClose, children }) {
-  const ref = useRef(null);
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  });
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return undefined;
-    const previous = document.activeElement;
-    const initial = root.querySelector('input, select, textarea, button') || root;
-    initial.focus();
-    function onKey(event) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        closeRef.current();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const items = [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])')];
-      if (!items.length) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (previous instanceof HTMLElement) previous.focus();
-    };
-  }, []);
-  return createPortal(
-    <div className="ugc-inf-modal" ref={ref}>
-      <button type="button" className="ugc-inf-backdrop" aria-label="Close dialog" tabIndex={-1} onClick={onClose} />
-      <div className="ugc-inf-dialog is-compact" role="dialog" aria-modal="true" aria-labelledby="ugc-inf-dialog-title">
-        <header className="ugc-inf-dialog-head">
-          <div>
-            <p className="ugc-inf-kicker">Influencer</p>
-            <h2 id="ugc-inf-dialog-title">{title}</h2>
-          </div>
-          <button type="button" className="ugc-inf-icon-btn" aria-label="Close" onClick={onClose}>
-            <LuX size={16} aria-hidden="true" />
-          </button>
-        </header>
-        <div className="ugc-inf-dialog-pad">
-          {note ? <p className="ugc-inf-callout">{note}</p> : null}
-          {children}
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
+  return { success: true, data: { ...first.data, creators } };
 }
 
 export default function InfluencerManagement() {
   const [params, setParams] = useSearchParams();
-  const [directory, setDirectory] = useState(null);
+  const [bundle, setBundle] = useState(null);
   const [loadedKey, setLoadedKey] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [onboardingState, setOnboardingState] = useState(null); // null | { initialCreator?: object }
   const [editing, setEditing] = useState(null);
   const [scheduling, setScheduling] = useState(null);
+  const [confirming, setConfirming] = useState(null);
   const [busyId, setBusyId] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const rawView = params.get('view') || 'directory';
+  const view = VIEWS.some(([id]) => id === rawView) ? rawView : 'directory';
   const page = Number(params.get('page') || 1);
+  const filterQ = params.get('q') || '';
+  const filterStatus = params.get('status') || 'active';
+  const filterPlatform = params.get('platform') || '';
+  const filterVerification = params.get('verification') || '';
+  const filterSync = params.get('synchronization') || '';
+  const filterPriority = params.get('priority') || '';
+  const filterSort = params.get('sort') || 'updated';
+  const currentPageNum = Number.isInteger(page) && page > 0 ? page : 1;
   const filters = {
-    q: params.get('q') || '',
-    platform: params.get('platform') || '',
-    verification: params.get('verification') || '',
-    synchronization: params.get('synchronization') || '',
-    priority: params.get('priority') || '',
-    page: Number.isInteger(page) && page > 0 ? page : 1,
-    limit: 10,
+    view,
+    q: filterQ,
+    status: filterStatus,
+    platform: filterPlatform,
+    verification: filterVerification,
+    synchronization: filterSync,
+    priority: filterPriority,
+    sort: filterSort,
+    page: currentPageNum,
   };
-  const filtersActive = Boolean(filters.q || filters.platform || filters.verification || filters.synchronization || filters.priority);
-  const requestKey = `${params.toString()}|${refreshKey}`;
-  const loading = loadedKey !== requestKey;
-  const awaitingDirectory = loading && !directory;
+  const filtersActive = Boolean(
+    filterQ
+    || filterStatus !== 'active'
+    || filterPlatform
+    || filterVerification
+    || filterSync
+    || filterPriority
+    || filterSort !== 'updated',
+  );
+
+  const fetchKey = `${filters.status}|${view === 'tracking' ? 'tracking' : 'dir'}|${refreshKey}`;
+  const loading = loadedKey !== fetchKey;
+  const awaitingDirectory = loading && !bundle;
 
   function write(next) {
     const query = new URLSearchParams();
-    Object.entries({ ...filters, ...next }).forEach(([key, value]) => {
-      if (value && key !== 'limit' && !(key === 'page' && Number(value) === 1)) query.set(key, String(value));
+    const merged = { ...filters, ...next };
+    Object.entries(merged).forEach(([key, value]) => {
+      if (!value) return;
+      if (key === 'view' && value === 'directory') return;
+      if (key === 'status' && value === 'active') return;
+      if (key === 'sort' && value === 'updated') return;
+      if (key === 'page' && Number(value) === 1) return;
+      query.set(key, String(value));
     });
     setParams(query);
   }
 
   useEffect(() => {
     let active = true;
-    const pageNumber = Number(params.get('page') || 1);
-    const query = {
-      q: params.get('q') || '',
-      platform: params.get('platform') || '',
-      verification: params.get('verification') || '',
-      synchronization: params.get('synchronization') || '',
-      priority: params.get('priority') || '',
-      page: Number.isInteger(pageNumber) && pageNumber > 0 ? pageNumber : 1,
-      limit: 10,
-    };
     let timer = 0;
+    const statusParam = filters.status || 'active';
+
     Promise.all([
-      listUgcInfluencers(query),
+      listUgcInfluencers({ status: statusParam, page: 1, limit: 100 }),
+      fetchAllCreators(statusParam),
       listUgcAnalyticsCreators({ page: 1, pageSize: '50' }),
-    ]).then(([response, analytics]) => {
+      getUgcAnalyticsOverview(),
+      getUgcOperationsOverview({}),
+      getUgcOperationsHistory({}),
+      view === 'tracking' ? getUgcAutomationOverview() : Promise.resolve(null),
+      getUgcGenreWorkspace({}),
+    ]).then(([infRes, creatorsRes, analyticsRes, overviewRes, opsRes, historyRes, autoRes, genreRes]) => {
       if (!active) return;
-      if (!response?.success) {
-        setDirectory(null);
-        setError(response?.message || 'The influencer directory could not be loaded.');
-        setLoadedKey(requestKey);
+
+      const infFailed = infRes && !infRes.success;
+      const creatorsFailed = creatorsRes && !creatorsRes.success;
+      if (infFailed && creatorsFailed) {
+        setBundle(null);
+        setError(infRes?.message || creatorsRes?.message || 'The influencer directory could not be loaded.');
+        setLoadedKey(fetchKey);
         return;
       }
-      const creators = analytics?.success ? analytics.data?.creators || [] : [];
+
+      const influencers = infRes?.success ? (infRes.data?.influencers || []) : [];
+      const creators = creatorsRes?.success ? (creatorsRes.data?.creators || []) : [];
+      const analyticsCreators = analyticsRes?.success ? (analyticsRes.data?.creators || []) : [];
+      const operationsAccounts = opsRes?.success ? (opsRes.data?.accounts || []) : [];
+      const history = historyRes?.success ? (historyRes.data?.history || []) : [];
+      const automation = autoRes?.success ? autoRes.data : null;
+      const automationAccounts = automation?.accounts?.rows || [];
+      const genreData = genreRes?.success ? genreRes.data : null;
+
       setError('');
-      setDirectory({
-        ...response.data,
-        influencers: (response.data.influencers || []).map((row) => mergeAnalytics(row, creators)),
+      setBundle({
+        creators,
+        influencers,
+        analyticsCreators,
+        operationsAccounts,
+        automationAccounts,
+        automation,
+        history,
+        genreData,
+        infSummary: infRes?.success ? infRes.data?.summary : null,
+        analyticsOverview: overviewRes?.success ? overviewRes.data?.overview : null,
+        collectionAdmission: infRes?.success ? infRes.data?.collectionAdmission : null,
       });
-      setLoadedKey(requestKey);
-      const running = (response.data.influencers || []).some((row) => HISTORICAL_RUNNING.has(row.historicalCollection?.status));
-      if (running) timer = window.setTimeout(() => { if (active) setRefreshKey((value) => value + 1); }, 10000);
+      setLoadedKey(fetchKey);
+
+      const running = influencers.some((row) => HISTORICAL_RUNNING.has(row.historicalCollection?.status));
+      if (running) {
+        timer = window.setTimeout(() => {
+          if (active) setRefreshKey((value) => value + 1);
+        }, 10000);
+      }
     });
+
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [params, refreshKey, requestKey]);
+  }, [fetchKey, filters.status, view]);
 
-  async function runAction(row, action) {
-    setBusyId(row.id);
+  const unifiedCreators = useMemo(() => {
+    if (!bundle) return [];
+    return buildUnifiedCreators(bundle);
+  }, [bundle]);
+
+  const allAccounts = useMemo(() => flattenAccountRows(unifiedCreators), [unifiedCreators]);
+
+  const filterCriteria = {
+    q: filterQ,
+    status: filterStatus,
+    platform: filterPlatform,
+    verification: filterVerification,
+    synchronization: filterSync,
+    priority: filterPriority,
+    sort: filterSort,
+  };
+  const filteredCreators = sortCreators(filterCreators(unifiedCreators, filterCriteria), filterSort);
+  const filteredAccounts = sortAccounts(filterAccounts(allAccounts, filterCriteria), filterSort);
+
+  const activeItems = view === 'directory' ? filteredCreators : filteredAccounts;
+  const totalCount = activeItems.length;
+  const pages = Math.max(1, Math.ceil(totalCount / PAGE_LIMIT));
+  const currentPage = Math.min(filters.page, pages);
+  const pagedCreators = filteredCreators.slice((currentPage - 1) * PAGE_LIMIT, currentPage * PAGE_LIMIT);
+  const pagedAccounts = filteredAccounts.slice((currentPage - 1) * PAGE_LIMIT, currentPage * PAGE_LIMIT);
+
+  async function runAction(id, action, successMessage) {
+    setBusyId(id);
     setNotice('');
     setError('');
     const response = await action();
     setBusyId('');
     if (!response?.success) {
       setError(response?.message || 'The action was not completed.');
-      return;
+      return false;
     }
-    setNotice(response.message || response.data?.message || 'The action was recorded.');
+    setNotice(response.message || response.data?.message || successMessage || 'The action was recorded.');
     setRefreshKey((value) => value + 1);
+    return true;
   }
 
   function requestCollection(row) {
-    const admission = directory?.collectionAdmission;
+    const admission = bundle?.collectionAdmission;
     if (admission && admission.eligible === false) {
       const next = admission.nextEligibleAt ? ` Next eligible time: ${formatTimestamp(admission.nextEligibleAt, 'Asia/Kolkata')} IST.` : '';
       setError(`${admission.message}${next}`);
       return;
     }
-    runAction(row, () => requestUgcInfluencerCollection(row.id));
+    runAction(row.id, () => requestUgcInfluencerCollection(row.id));
   }
 
-  const summary = directory?.summary;
-  const rows = directory?.influencers || [];
-  const pages = Math.max(1, Math.ceil((directory?.total || 0) / filters.limit));
-  const admission = directory?.collectionAdmission;
+  const admission = bundle?.collectionAdmission;
   const showAdmission = admission?.eligible === false && Boolean(admission.message || admission.nextEligibleAt);
+  const activeCreatorsForModal = useMemo(
+    () => unifiedCreators.filter((c) => c.status === 'active'),
+    [unifiedCreators],
+  );
 
   return (
     <div className="ugc-influencers">
       <header className="ugc-inf-head">
         <div>
-          <p className="ugc-eyebrow">Creator management</p>
+          <p className="ugc-eyebrow">Influencer operations</p>
           <h1>Influencers<span className="ugc-inf-period" aria-hidden="true">.</span></h1>
-          <p>Manage influencer identities, collection readiness and monitoring schedules.</p>
+          <p>Manage creators, connected Instagram and YouTube accounts, verification, and monitoring schedules.</p>
         </div>
-        <button type="button" className="ugc-btn is-primary" onClick={() => { setAdding(true); setNotice(''); setError(''); }}>
+        <button
+          type="button"
+          className="ugc-btn is-primary"
+          onClick={() => { setOnboardingState({ initialCreator: null }); setNotice(''); setError(''); }}
+        >
           <LuPlus size={16} aria-hidden="true" /> Add influencer
         </button>
       </header>
 
-      {summary ? (
-        <section className="ugc-inf-metrics" aria-label="Influencer summary">
-          {[
-            ['Registered', summary.registered],
-            ['Verified', summary.verified],
-            ['Monitored', summary.monitored],
-            ['Pending verification', summary.pendingVerification],
-            ['Pending collection', summary.pendingInitialCollection],
-          ].map(([label, value]) => (
-            <article key={label}>
-              <span>{label}</span>
-              <strong>{Number.isFinite(value) ? formatNumber(value) : 'Unavailable'}</strong>
-            </article>
-          ))}
-        </section>
-      ) : null}
+      <KpiSummaryGrid
+        loading={awaitingDirectory}
+        error={error}
+        overview={bundle?.analyticsOverview || null}
+        infSummary={bundle?.infSummary || null}
+        filters={filters}
+        onFilter={write}
+      />
 
       {showAdmission ? (
         <aside className="ugc-inf-notice" role="status">
@@ -473,22 +288,44 @@ export default function InfluencerManagement() {
       {error ? <p className="ugc-inf-toast is-error" role="alert">{error}</p> : null}
 
       <section className="ugc-inf-directory" aria-labelledby="ugc-inf-directory-title">
-        <header className="ugc-inf-dir-head">
-          <h2 id="ugc-inf-directory-title">Influencer directory</h2>
-          <p>{directory ? `${formatNumber(directory.total)} ${directory.total === 1 ? 'record' : 'records'}` : 'Loading'}</p>
+        <header className="ugc-inf-dir-head ugc-unified-dir-head">
+          <div className="ugc-unified-title-row">
+            <div>
+              <h2 id="ugc-inf-directory-title">
+                {view === 'directory' ? 'Influencer directory' : view === 'accounts' ? 'Connected accounts' : 'Tracking & monitoring'}
+              </h2>
+              <p>{bundle ? `${formatNumber(totalCount)} ${totalCount === 1 ? 'record' : 'records'}` : 'Loading'}</p>
+            </div>
+            <nav className="ugc-view-tabs" aria-label="Workspace views">
+              {VIEWS.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`ugc-view-tab${view === id ? ' is-active' : ''}`}
+                  aria-current={view === id ? 'page' : undefined}
+                  onClick={() => write({ view: id, page: 1 })}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+          </div>
         </header>
+
         <form
           className="ugc-inf-toolbar"
-          key={`${filters.q}|${filters.platform}|${filters.verification}|${filters.synchronization}|${filters.priority}`}
+          key={`${filters.q}|${filters.status}|${filters.platform}|${filters.verification}|${filters.synchronization}|${filters.priority}|${filters.sort}`}
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
             write({
               q: String(form.get('q') || ''),
+              status: String(form.get('status') || 'active'),
               platform: String(form.get('platform') || ''),
               verification: String(form.get('verification') || ''),
               synchronization: String(form.get('synchronization') || ''),
               priority: String(form.get('priority') || ''),
+              sort: String(form.get('sort') || 'updated'),
               page: 1,
             });
           }}
@@ -496,7 +333,15 @@ export default function InfluencerManagement() {
           <label className="ugc-inf-search">
             <span className="ugc-sr">Search</span>
             <LuSearch size={15} aria-hidden="true" />
-            <input name="q" defaultValue={filters.q} placeholder="Search name or username" aria-label="Search by name or username" />
+            <input name="q" defaultValue={filters.q} placeholder="Search creator, @username, organization, or tag" aria-label="Search by name, username, organization, or tag" />
+          </label>
+          <label className="ugc-inf-filter">
+            <span className="ugc-sr">Record status</span>
+            <select name="status" aria-label="Record status" defaultValue={filters.status}>
+              <option value="active">Active</option>
+              <option value="archived">Archived</option>
+              <option value="all">All records</option>
+            </select>
           </label>
           <label className="ugc-inf-filter">
             <span className="ugc-sr">Platform</span>
@@ -534,136 +379,107 @@ export default function InfluencerManagement() {
               <option value="low">Low</option>
             </select>
           </label>
+          <label className="ugc-inf-filter">
+            <span className="ugc-sr">Sort</span>
+            <select name="sort" aria-label="Sort order" defaultValue={filters.sort}>
+              <option value="updated">Recently updated</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="priority">Priority</option>
+              <option value="collected">Collected content</option>
+              <option value="followers">Instagram followers</option>
+            </select>
+          </label>
           <button type="submit" className="ugc-btn">Apply</button>
           {filtersActive ? (
-            <button type="button" className="ugc-btn" onClick={() => write({ q: '', platform: '', verification: '', synchronization: '', priority: '', page: 1 })}>Reset</button>
+            <button
+              type="button"
+              className="ugc-btn"
+              onClick={() => write({ q: '', status: 'active', platform: '', verification: '', synchronization: '', priority: '', sort: 'updated', page: 1 })}
+            >
+              Reset
+            </button>
           ) : null}
         </form>
 
-        {awaitingDirectory ? <p className="ugc-state" role="status">Loading influencers</p> : null}
-        {!awaitingDirectory && directory?.platformRestriction ? <p className="ugc-state" role="status">{directory.platformRestriction}</p> : null}
-        {!awaitingDirectory && !directory?.platformRestriction && rows.length === 0 ? (
-          <div className="ugc-state">
-            <h3>{filtersActive ? 'No matching influencers' : 'No influencers yet'}</h3>
-            <p>{filtersActive ? 'No influencers match these filters.' : 'Registered accounts will appear in this directory.'}</p>
+        {awaitingDirectory ? (
+          <div className="ugc-inf-skel-list" role="status" aria-label="Loading influencers">
+            <p className="ugc-sr">Loading influencers</p>
+            <div className="ugc-skel is-row" />
+            <div className="ugc-skel is-row" />
+            <div className="ugc-skel is-row" />
           </div>
         ) : null}
 
-        {!awaitingDirectory && rows.length > 0 ? (
-          <div className="ugc-table-wrap">
-            <table className="ugc-table ugc-inf-table">
-              <thead>
-                <tr>
-                  <th>Influencer</th>
-                  <th>Audience</th>
-                  <th>Content</th>
-                  <th>Identity</th>
-                  <th>Monitoring</th>
-                  <th><span className="ugc-sr">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const followersKnown = row.followersAvailable && Number.isFinite(row.followers);
-                  const reportedKnown = row.providerReportedPostsAvailable && Number.isFinite(row.providerReportedPosts);
-                  const collectedKnown = Number.isInteger(row.collectedContent);
-                  const coverage = collectedKnown && reportedKnown ? percent(row.collectedContent, row.providerReportedPosts) : null;
-                  const tracking = row.status === 'archived' ? '' : row.automaticSynchronization;
-                  return (
-                    <tr key={row.id} className={row.status === 'archived' ? 'is-archived' : undefined}>
-                      <td data-label="Influencer">
-                        <div className="ugc-creator">
-                          <Portrait row={row} />
-                          <span>
-                            <strong>{row.displayName || row.username || 'Unnamed influencer'}</strong>
-                            <em>@{row.username || 'unknown'} · {row.platform}</em>
-                          </span>
-                        </div>
-                      </td>
-                      <td data-label="Audience">
-                        <span className={`ugc-inf-audience${followersKnown ? '' : ' is-missing'}`}>
-                          {followersKnown ? `${formatNumber(row.followers)}\nfollowers` : 'Unavailable'}
-                        </span>
-                      </td>
-                      <td data-label="Content">
-                        <div className="ugc-inf-content">
-                          <span><b>{countText(row.collectedContent, collectedKnown)}</b> collected</span>
-                          <span className="is-reported">{reportedKnown ? `${countText(row.providerReportedPosts, true)} provider-reported` : 'Provider-reported unavailable'}</span>
-                          {coverage != null ? (
-                            <span className="ugc-inf-bar" role="img" aria-label={`${coverage}% of provider-reported posts collected`} title={`${coverage}% of provider-reported posts collected`}>
-                              <i style={{ width: `${coverage}%` }} />
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td data-label="Identity">
-                        <span className={`ugc-inf-identity is-${identityTone(row.identityStatus)}`}>
-                          <i aria-hidden="true" />
-                          {identityLabel(row.identityStatus)}
-                        </span>
-                      </td>
-                      <td data-label="Monitoring">
-                        <div className="ugc-inf-monitor">
-                          <strong className={`ugc-inf-state is-${collectionTone(row)}`}>{COLLECTION_LABELS[row.latestCollectionStatus] || row.latestCollectionStatus || 'Not started'}</strong>
-                          <span className="ugc-inf-next"><LuClock size={12} aria-hidden="true" />{monitoringLine(row)}</span>
-                          {tracking === 'paused' || tracking === 'disabled' ? (
-                            <span className={`ugc-inf-auto is-${tracking}`}>{tracking === 'paused' ? 'Automatic tracking paused' : 'Automatic tracking off'}</span>
-                          ) : null}
-                          {row.historicalCollection ? (
-                            <div className="ugc-inf-hist" data-historical-status={row.historicalCollection.status}>
-                              <strong>{HISTORICAL_LABELS[row.historicalCollection.status] || 'Historical collection'}</strong>
-                              <span>{historicalProgressLine(row.historicalCollection)}</span>
-                              {percent(row.historicalCollection.stored, row.historicalCollection.reported) != null ? (
-                                <span className="ugc-inf-hbar" aria-hidden="true">
-                                  <i style={{ width: `${percent(row.historicalCollection.stored, row.historicalCollection.reported)}%` }} />
-                                </span>
-                              ) : null}
-                              <Link to={`/ugc/admin/creators/${row.creatorId}?section=collection`}>View collection progress<LuArrowRight size={12} aria-hidden="true" /></Link>
-                            </div>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td data-label="Actions">
-                        <ActionMenu row={row} busy={busyId === row.id}>
-                          {(close) => (
-                            <>
-                              <Link role="menuitem" to={`/ugc/admin/creators/${row.creatorId}`} onClick={close}>View analytics</Link>
-                              <button type="button" role="menuitem" title={disableReason(row, 'verify') || undefined} disabled={row.status === 'archived' || row.identityStatus === 'verified' || busyId === row.id} onClick={() => { close(); runAction(row, () => requestUgcInfluencerVerification(row.id)); }}>Verify account</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'collect') || undefined} disabled={row.status === 'archived' || row.identityStatus !== 'verified' || busyId === row.id} onClick={() => { close(); requestCollection(row); }}>Initial collection</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'sync') || undefined} disabled={row.status === 'archived' || busyId === row.id} onClick={() => { close(); runAction(row, () => postUgcOperation(row.id, 'synchronize', {})); }}>Sync now</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'schedule') || undefined} disabled={row.status === 'archived'} onClick={() => { close(); setScheduling(row); }}>Configure schedule</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'pause') || undefined} disabled={row.automaticSynchronization !== 'enabled'} onClick={() => { close(); runAction(row, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence === 'manual_only' ? 'twice_daily_ist' : (row.cadence || 'twice_daily_ist'), enabled: true, paused: true })); }}>Pause automatic tracking</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'resume') || undefined} disabled={row.automaticSynchronization !== 'paused'} onClick={() => { close(); runAction(row, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: true, paused: false })); }}>Resume automatic tracking</button>
-                              <button type="button" role="menuitem" title={disableReason(row, 'edit') || undefined} disabled={row.status === 'archived'} onClick={() => { close(); setEditing(row); }}>Edit metadata</button>
-                              <Link role="menuitem" to={`/ugc/admin/comparisons?subjects=account:${row.id}`} onClick={close}>Add to comparisons</Link>
-                              <button type="button" role="menuitem" title={disableReason(row, 'archive') || undefined} disabled={row.status === 'archived' || busyId === row.id} onClick={() => { if (window.confirm(`Archive @${row.username || 'this influencer'}? Historical observations stay stored.`)) { close(); runAction(row, () => archiveUgcInfluencer(row.id)); } }}>Archive influencer</button>
-                            </>
-                          )}
-                        </ActionMenu>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        {!awaitingDirectory && activeItems.length === 0 ? (
+          <div className="ugc-state">
+            <h3>{filtersActive ? 'No matching records' : 'No influencers yet'}</h3>
+            <p>{filtersActive ? 'No creators or accounts match these filters.' : 'Add an influencer or creator to start tracking social accounts.'}</p>
           </div>
+        ) : null}
+
+        {!awaitingDirectory && view === 'directory' && pagedCreators.length > 0 ? (
+          <DirectoryView
+            creators={pagedCreators}
+            busyId={busyId}
+            onAddAccountForCreator={(creator) => setOnboardingState({ initialCreator: creator })}
+            onRequestVerification={(row) => runAction(row.id, () => requestUgcInfluencerVerification(row.id))}
+            onRequestCollection={requestCollection}
+            onSyncNow={(row) => runAction(row.id, () => postUgcOperation(row.id, 'synchronize', {}))}
+            onConfigureSchedule={(row) => setScheduling(row)}
+            onPauseTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence === 'manual_only' ? 'twice_daily_ist' : (row.cadence || 'twice_daily_ist'), enabled: true, paused: true }))}
+            onResumeTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: true, paused: false }))}
+            onEditAccount={(row) => setEditing(row)}
+            onConfirmArchiveAccount={(row) => setConfirming({ type: 'archive-account', row })}
+            onConfirmArchiveCreator={(creator) => setConfirming({ type: 'archive-creator', creator })}
+            onConfirmRestoreCreator={(creator) => setConfirming({ type: 'restore-creator', creator })}
+          />
+        ) : null}
+
+        {!awaitingDirectory && view === 'accounts' && pagedAccounts.length > 0 ? (
+          <AccountsView
+            accounts={pagedAccounts}
+            busyId={busyId}
+            onRequestVerification={(row) => runAction(row.id, () => requestUgcInfluencerVerification(row.id))}
+            onRequestCollection={requestCollection}
+            onSyncNow={(row) => runAction(row.id, () => postUgcOperation(row.id, 'synchronize', {}))}
+            onConfigureSchedule={(row) => setScheduling(row)}
+            onPauseTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence === 'manual_only' ? 'twice_daily_ist' : (row.cadence || 'twice_daily_ist'), enabled: true, paused: true }))}
+            onResumeTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: true, paused: false }))}
+            onEditAccount={(row) => setEditing(row)}
+            onConfirmArchiveAccount={(row) => setConfirming({ type: 'archive-account', row })}
+            onConfirmRestoreAccount={(row) => setConfirming({ type: 'restore-account', row })}
+          />
+        ) : null}
+
+        {!awaitingDirectory && view === 'tracking' && pagedAccounts.length > 0 ? (
+          <TrackingView
+            accounts={pagedAccounts}
+            automation={bundle?.automation || null}
+            busyId={busyId}
+            onPauseTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence === 'manual_only' ? 'twice_daily_ist' : (row.cadence || 'twice_daily_ist'), enabled: true, paused: true }))}
+            onResumeTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: true, paused: false }))}
+            onSyncNow={(row) => runAction(row.id, () => postUgcOperation(row.id, 'synchronize', {}))}
+            onConfigureSchedule={(row) => setScheduling(row)}
+          />
         ) : null}
 
         <footer className="ugc-pager">
-          <p>{directory ? `Showing ${formatNumber(directory.total)} results` : 'Showing results'}</p>
+          <p>{bundle ? `Showing ${formatNumber(totalCount)} results` : 'Showing results'}</p>
           <nav className="ugc-pager-controls" aria-label="Influencer pagination">
-            <button type="button" className="ugc-btn" disabled={filters.page <= 1 || loading} onClick={() => write({ page: filters.page - 1 })}>Previous</button>
-            <span>{filters.page} of {directory ? pages : '…'}</span>
-            <button type="button" className="ugc-btn" disabled={!directory || filters.page >= pages || loading} onClick={() => write({ page: filters.page + 1 })}>Next</button>
+            <button type="button" className="ugc-btn" disabled={currentPage <= 1 || loading} onClick={() => write({ page: currentPage - 1 })}>Previous</button>
+            <span>{currentPage} of {bundle ? pages : '…'}</span>
+            <button type="button" className="ugc-btn" disabled={!bundle || currentPage >= pages || loading} onClick={() => write({ page: currentPage + 1 })}>Next</button>
           </nav>
         </footer>
       </section>
 
-      {adding ? (
+      {onboardingState ? (
         <InfluencerOnboarding
-          admission={directory?.collectionAdmission}
+          admission={bundle?.collectionAdmission}
+          existingCreators={activeCreatorsForModal}
+          initialCreator={onboardingState.initialCreator}
           onClose={(committed) => {
-            setAdding(false);
+            setOnboardingState(null);
             if (committed) setRefreshKey((value) => value + 1);
           }}
         />
@@ -680,6 +496,82 @@ export default function InfluencerManagement() {
           row={scheduling}
           onClose={() => setScheduling(null)}
           onSaved={(message) => { setScheduling(null); setNotice(message); setRefreshKey((value) => value + 1); }}
+        />
+      ) : null}
+      {confirming?.type === 'archive-account' ? (
+        <ConfirmDialog
+          title={`Archive @${confirming.row.username || 'account'}?`}
+          message="This archives only this social platform account and stops scheduled sync for it. The parent creator and other connected accounts stay active, and historical observations remain stored."
+          confirmLabel="Archive account"
+          busy={busyId === confirming.row.id}
+          onCancel={() => setConfirming(null)}
+          onConfirm={async () => {
+            const row = confirming.row;
+            const ok = await runAction(
+              row.id,
+              () => (row.platform === 'instagram'
+                ? archiveUgcInfluencer(row.id)
+                : archiveUgcCreatorAccount(row.creatorId, row.id)),
+              `Account @${row.username || row.platform} was archived.`,
+            );
+            if (ok) setConfirming(null);
+          }}
+        />
+      ) : null}
+      {confirming?.type === 'restore-account' ? (
+        <ConfirmDialog
+          title={`Restore @${confirming.row.username || 'account'}?`}
+          message="This restores the platform account to active status. Automatic synchronization remains separate and can be configured after restoring."
+          confirmLabel="Restore account"
+          tone="primary"
+          busy={busyId === confirming.row.id}
+          onCancel={() => setConfirming(null)}
+          onConfirm={async () => {
+            const row = confirming.row;
+            const ok = await runAction(
+              row.id,
+              () => restoreUgcCreatorAccount(row.creatorId, row.id),
+              `Account @${row.username || row.platform} was restored.`,
+            );
+            if (ok) setConfirming(null);
+          }}
+        />
+      ) : null}
+      {confirming?.type === 'archive-creator' ? (
+        <ConfirmDialog
+          title={`Archive creator "${confirming.creator.displayName}"?`}
+          message="Archiving a creator hides the creator record from active directories while retaining all historical observations and connected accounts."
+          confirmLabel="Archive creator"
+          busy={busyId === confirming.creator.id}
+          onCancel={() => setConfirming(null)}
+          onConfirm={async () => {
+            const creator = confirming.creator;
+            const ok = await runAction(
+              creator.id,
+              () => archiveUgcCreator(creator.id),
+              `Creator "${creator.displayName}" was archived.`,
+            );
+            if (ok) setConfirming(null);
+          }}
+        />
+      ) : null}
+      {confirming?.type === 'restore-creator' ? (
+        <ConfirmDialog
+          title={`Restore creator "${confirming.creator.displayName}"?`}
+          message="This restores the creator identity to active status."
+          confirmLabel="Restore creator"
+          tone="primary"
+          busy={busyId === confirming.creator.id}
+          onCancel={() => setConfirming(null)}
+          onConfirm={async () => {
+            const creator = confirming.creator;
+            const ok = await runAction(
+              creator.id,
+              () => restoreUgcCreator(creator.id),
+              `Creator "${creator.displayName}" was restored.`,
+            );
+            if (ok) setConfirming(null);
+          }}
         />
       ) : null}
     </div>

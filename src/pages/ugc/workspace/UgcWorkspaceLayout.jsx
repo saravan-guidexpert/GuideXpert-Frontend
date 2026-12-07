@@ -18,7 +18,6 @@ import {
   LuZap,
   LuSparkles,
   LuTags,
-  LuUsers,
   LuX,
 } from 'react-icons/lu';
 import { FiMoon, FiSun } from 'react-icons/fi';
@@ -41,7 +40,6 @@ const GROUPS = [
     items: [
       { to: '/ugc/admin', label: 'Overview', icon: LuLayoutDashboard, end: true },
       { to: '/ugc/admin/influencers', label: 'Influencers', icon: LuBadgeCheck },
-      { to: '/ugc/admin/creators', label: 'Creators', icon: LuUsers },
     ],
   },
   {
@@ -73,9 +71,10 @@ const GROUPS = [
 ];
 
 const TITLES = [
+  [/\/ugc\/admin\/influencers\/[^/]+$/, 'Influencer profile'],
   [/\/ugc\/admin\/influencers$/, 'Influencers'],
-  [/\/ugc\/admin\/creators\/[^/]+$/, 'Creator analytics'],
-  [/\/ugc\/admin\/creators$/, 'Creators'],
+  [/\/ugc\/admin\/creators\/[^/]+$/, 'Influencer profile'],
+  [/\/ugc\/admin\/creators$/, 'Influencers'],
   [/\/ugc\/admin\/instagram$/, 'Instagram'],
   [/\/ugc\/admin\/youtube$/, 'YouTube'],
   [/\/ugc\/admin\/accounts\/[^/]+$/, 'Account analytics'],
@@ -99,6 +98,9 @@ function titleFor(pathname) {
 
 function crumbsFor(pathname) {
   const current = titleFor(pathname);
+  if (/\/ugc\/admin\/(creators|influencers)\/[^/]+$/.test(pathname)) {
+    return { parent: 'Influencers', current };
+  }
   let best = null;
   for (const group of GROUPS) {
     for (const item of group.items) {
@@ -324,6 +326,7 @@ export default function UgcWorkspaceLayout() {
     || location.pathname === '/ugc/admin/instagram'
     || location.pathname === '/ugc/admin/youtube'
     || location.pathname === '/ugc/admin/content'
+    || /^\/ugc\/admin\/influencers\/[^/]+$/.test(location.pathname)
     || /^\/ugc\/admin\/creators\/[^/]+$/.test(location.pathname)
     || /^\/ugc\/admin\/accounts\/[^/]+$/.test(location.pathname);
 
