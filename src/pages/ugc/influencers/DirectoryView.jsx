@@ -1,152 +1,151 @@
 import { Link } from 'react-router-dom';
-import { LuArrowRight, LuClock, LuPlus } from 'react-icons/lu';
+import { LuArrowUpRight, LuPlus } from 'react-icons/lu';
 import { formatCompactNumber, formatNumber } from '../analytics/format';
+import { InstagramLogo, YouTubeLogo } from '../workspace/platformLogos';
 import {
   COLLECTION_LABELS,
   collectionTone,
   countText,
   disableReason,
-  HISTORICAL_LABELS,
-  historicalProgressLine,
-  monitoringLine,
-  shortWhen,
+  HISTORICAL_RUNNING,
+  HISTORICAL_SHORT_LABELS,
+  nextSyncDisplay,
   TRACKING_LABELS,
 } from './constants';
-import { ActionMenu, PlatformGlyph, Portrait } from './sharedUi';
+import { ActionMenu, Portrait } from './sharedUi';
 import { percent } from './workspaceModel';
 
-function AudienceColumn({ creator }) {
-  if (!creator.accounts.length) return <span className="ugc-inf-audience is-missing">No accounts</span>;
-  const items = [];
+function PlatformIcon({ platform, size = 13 }) {
+  if (platform === 'youtube') return <YouTubeLogo size={size} />;
+  if (platform === 'instagram') return <InstagramLogo size={size} />;
+  return null;
+}
+
+function AudienceCell({ creator }) {
+  if (!creator.accounts.length) return <span className="ugc-aud-empty">Unavailable</span>;
+  const rows = [];
   for (const account of creator.accounts) {
     if (account.platform === 'instagram') {
-      items.push({
+      const known = account.followersAvailable && Number.isFinite(account.followers);
+      rows.push({
         id: account.id,
-        platform: 'instagram',
-        known: account.followersAvailable && Number.isFinite(account.followers),
-        text: account.followersAvailable && Number.isFinite(account.followers)
-          ? `${formatNumber(account.followers)} followers`
-          : 'Unavailable',
-        title: account.followersAvailable && Number.isFinite(account.followers)
-          ? `${formatNumber(account.followers)} Instagram followers`
-          : 'Instagram followers unavailable',
+        known,
+        value: known ? formatNumber(account.followers) : 'Unavailable',
+        unit: known ? 'followers' : '',
+        title: known ? `${formatNumber(account.followers)} Instagram followers (stored observation)` : 'Instagram followers unavailable',
       });
     } else if (account.platform === 'youtube') {
-      items.push({
+      const known = account.subscribersAvailable && Number.isFinite(account.subscribers);
+      rows.push({
         id: account.id,
-        platform: 'youtube',
-        known: account.subscribersAvailable && Number.isFinite(account.subscribers),
-        text: account.subscribersAvailable && Number.isFinite(account.subscribers)
-          ? `${formatCompactNumber(account.subscribers)} subscribers`
-          : 'Unavailable',
-        title: account.subscribersAvailable && Number.isFinite(account.subscribers)
-          ? `${formatNumber(account.subscribers)} YouTube subscribers`
-          : 'YouTube subscribers unavailable',
+        known,
+        value: known ? formatCompactNumber(account.subscribers) : 'Unavailable',
+        unit: known ? 'subscribers' : '',
+        title: known ? `${formatNumber(account.subscribers)} YouTube subscribers (stored observation)` : 'YouTube subscribers unavailable',
       });
     }
   }
-  const allMissing = items.every((item) => !item.known);
-  if (allMissing) {
-    return <span className="ugc-inf-audience is-missing">Unavailable</span>;
+  if (rows.every((r) => !r.known)) {
+    return <span className="ugc-aud-empty">Unavailable</span>;
   }
   return (
-    <div className="ugc-inf-audience-stack">
-      {items.map((item) => (
-        <span
-          key={item.id}
-          className={`ugc-inf-audience is-${item.platform === 'youtube' ? 'yt' : 'ig'}${item.known ? '' : ' is-missing'}`}
-          title={item.title}
-        >
-          {item.text}
-        </span>
+    <div className="ugc-aud-stack">
+      {rows.map((item) => (
+        <div key={item.id} className={`ugc-aud-item${item.known ? '' : ' is-missing'}`} title={item.title}>
+          <strong>{item.value}</strong>
+          {item.unit ? <> <span>{item.unit}</span></> : null}
+        </div>
       ))}
     </div>
   );
 }
 
-function ContentColumn({ creator }) {
+function CoverageCell({ creator }) {
   const collectedKnown = Number.isInteger(creator.totalCollected);
   const single = creator.accounts.length === 1 ? creator.accounts[0] : null;
   const reportedKnown = single && single.providerReportedPostsAvailable && Number.isFinite(single.providerReportedPosts);
-  const coverage = collectedKnown && reportedKnown ? percent(creator.totalCollected, single.providerReportedPosts) : null;
-  const perPlatformReported = !single
+  const comparable = collectedKnown && reportedKnown && single.providerReportedPosts > 0 && creator.totalCollected <= single.providerReportedPosts;
+  const ratio = comparable ? percent(creator.totalCollected, single.providerReportedPosts) : null;
+  const multiReported = !single
     ? creator.accounts.filter((a) => a.providerReportedPostsAvailable && Number.isFinite(a.providerReportedPosts))
     : [];
 
   return (
-    <div className="ugc-inf-content">
-      <span><b>{countText(creator.totalCollected, collectedKnown)}</b> collected</span>
-      {single ? (
-        <span className="is-reported">
-          {reportedKnown ? `${countText(single.providerReportedPosts, true)} provider-reported` : 'Provider-reported unavailable'}
+    <div
+      className="ugc-cov-cell"
+      title="Stored collected count compared to latest provider-reported lifetime count. Not a guarantee of complete account history."
+    >
+      <div className="ugc-cov-line">
+        {collectedKnown ? (
+          <strong>{formatNumber(creator.totalCollected)} collected</strong>
+        ) : (
+          <strong>Collected unavailable</strong>
+        )}
+        {single && reportedKnown ? <span> / {countText(single.providerReportedPosts, true)} reported</span> : null}
+      </div>
+      {single && !reportedKnown ? <span className="ugc-cov-sub">Reported unavailable</span> : null}
+      {!single && multiReported.length ? (
+        <span className="ugc-cov-sub">
+          {multiReported.map((a) => `${countText(a.providerReportedPosts, true)} ${a.platform === 'youtube' ? 'YT' : 'IG'} reported`).join(' · ')}
         </span>
-      ) : perPlatformReported.length ? (
-        perPlatformReported.map((account) => (
-          <span key={account.id} className="is-reported">
-            {countText(account.providerReportedPosts, true)} {account.platform} reported
-          </span>
-        ))
-      ) : (
-        <span className="is-reported">Provider-reported unavailable</span>
-      )}
-      {coverage != null ? (
-        <span
-          className="ugc-inf-bar"
-          role="img"
-          aria-label={`${coverage}% of provider-reported posts collected`}
-          title={`${coverage}% of provider-reported posts collected`}
-        >
-          <i style={{ width: `${coverage}%` }} />
+      ) : null}
+      {!single && !multiReported.length ? <span className="ugc-cov-sub">Reported unavailable</span> : null}
+      {ratio != null ? (
+        <span className="ugc-cov-track" role="img" aria-label={`${ratio}% of provider-reported posts stored`}>
+          <i style={{ width: `${ratio}%` }} />
         </span>
       ) : null}
     </div>
   );
 }
 
-function MonitoringColumn({ creator }) {
+function MonitoringCell({ creator, onInspect }) {
   const ig = creator.primaryInstagram;
   const primary = ig || creator.primaryAccount;
   const historical = creator.accounts.find((a) => a.historicalCollection)?.historicalCollection || null;
 
   if (!primary) {
     return (
-      <div className="ugc-inf-monitor">
-        <strong className="ugc-inf-state is-neutral">No accounts linked</strong>
-        <span className="ugc-inf-next">Link an Instagram or YouTube account</span>
+      <div className="ugc-mon-cell">
+        <span className="ugc-mon-status is-neutral"><i aria-hidden="true" />No accounts linked</span>
+        <span className="ugc-mon-track">Link Instagram or YouTube</span>
       </div>
     );
   }
 
-  const tracking = primary.status === 'archived' ? '' : primary.automaticSynchronization;
-  const collectionLabel = primary.platform === 'youtube'
-    ? (primary.collectedContent > 0 ? 'Stored observations' : 'Manual / restricted')
-    : (COLLECTION_LABELS[primary.latestCollectionStatus] || primary.latestCollectionStatus || 'Not started');
+  const isArchived = creator.status === 'archived' || primary.status === 'archived';
+  const collectionLabel = isArchived
+    ? 'Archived'
+    : (primary.platform === 'youtube'
+      ? (primary.collectedContent > 0 ? 'Stored observations' : 'Automation restricted')
+      : (COLLECTION_LABELS[primary.latestCollectionStatus] || primary.latestCollectionStatus || 'Not started'));
+
+  const trackingLabel = isArchived
+    ? 'Tracking unavailable'
+    : (TRACKING_LABELS[primary.automaticSynchronization] || 'Tracking off');
+
+  const histRunning = Boolean(historical && HISTORICAL_RUNNING.has(historical.status));
 
   return (
-    <div className="ugc-inf-monitor">
-      <strong className={`ugc-inf-state is-${collectionTone(primary)}`}>{collectionLabel}</strong>
-      <span className="ugc-inf-next"><LuClock size={12} aria-hidden="true" />{monitoringLine(primary)}</span>
-      {creator.lastSuccessfulSynchronization ? (
-        <span className="ugc-inf-last">Last sync: {shortWhen(creator.lastSuccessfulSynchronization)}</span>
-      ) : null}
-      {tracking === 'paused' || tracking === 'disabled' || tracking === 'enabled' ? (
-        <span className={`ugc-inf-auto is-${tracking}`}>
-          {TRACKING_LABELS[tracking] || tracking}
-        </span>
-      ) : null}
+    <div className="ugc-mon-cell">
+      <span className={`ugc-mon-status is-${collectionTone(primary)}`}>
+        <i aria-hidden="true" />
+        {collectionLabel}
+      </span>
+      <span className={`ugc-mon-track is-${isArchived ? 'disabled' : primary.automaticSynchronization}`}>
+        {trackingLabel}
+      </span>
       {historical ? (
-        <div className="ugc-inf-hist" data-historical-status={historical.status}>
-          <strong>{HISTORICAL_LABELS[historical.status] || 'Historical collection'}</strong>
-          <span>{historicalProgressLine(historical)}</span>
-          {percent(historical.stored, historical.reported) != null ? (
-            <span className="ugc-inf-hbar" aria-hidden="true">
-              <i style={{ width: `${percent(historical.stored, historical.reported)}%` }} />
-            </span>
-          ) : null}
-          <Link to={`/ugc/admin/creators/${creator.id}?section=collection`}>
-            View collection progress<LuArrowRight size={12} aria-hidden="true" />
-          </Link>
-        </div>
+        <button
+          type="button"
+          className={`ugc-hist-chip${histRunning ? ' is-running' : ''}`}
+          data-historical-status={historical.status}
+          onClick={() => onInspect(creator)}
+          title="Open details to inspect historical collection progress"
+        >
+          {histRunning ? <span className="ugc-mini-spinner" aria-hidden="true" /> : null}
+          <span>{HISTORICAL_SHORT_LABELS[historical.status] || 'Historical details'}</span>
+        </button>
       ) : null}
     </div>
   );
@@ -155,6 +154,7 @@ function MonitoringColumn({ creator }) {
 export default function DirectoryView({
   creators,
   busyId,
+  onInspect,
   onAddAccountForCreator,
   onRequestVerification,
   onRequestCollection,
@@ -169,100 +169,133 @@ export default function DirectoryView({
 }) {
   return (
     <div className="ugc-table-wrap">
-      <table className="ugc-table ugc-inf-table ugc-unified-table">
+      <table className="ugc-table ugc-inf-dir-table">
+        <colgroup>
+          <col className="col-identity" />
+          <col className="col-audience" />
+          <col className="col-coverage" />
+          <col className="col-monitoring" />
+          <col className="col-next-sync" />
+          <col className="col-actions" />
+        </colgroup>
         <thead>
           <tr>
-            <th>Influencer</th>
-            <th>Connected accounts</th>
-            <th>Audience</th>
-            <th>Content</th>
-            <th>Verification</th>
-            <th>Monitoring</th>
-            <th><span className="ugc-sr">Actions</span></th>
+            <th scope="col">Influencer / Account</th>
+            <th scope="col">Audience</th>
+            <th scope="col">Content coverage</th>
+            <th scope="col">Monitoring</th>
+            <th scope="col">Next sync</th>
+            <th scope="col" className="is-actions"><span className="ugc-sr">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           {creators.map((creator) => {
             const ig = creator.primaryInstagram;
+            const primary = ig || creator.primaryAccount;
             const anyVerified = creator.accounts.some((a) => a.identityStatus === 'verified');
             const isBusy = busyId === creator.id || creator.accounts.some((a) => a.id === busyId);
+            const nextSync = nextSyncDisplay(primary);
+            const visibleTags = creator.tags.slice(0, 1);
+            const extraTags = Math.max(0, creator.tags.length - visibleTags.length);
+
             return (
               <tr key={creator.id} className={creator.status === 'archived' ? 'is-archived' : undefined}>
                 <td data-label="Influencer">
-                  <div className="ugc-creator">
+                  <div className="ugc-id-cell">
                     <Portrait
                       src={creator.profileImageRef}
                       name={creator.displayName}
                       seed={ig?.username || creator.displayName}
                       verified={anyVerified}
                     />
-                    <div className="ugc-inf-id-block">
-                      <Link className="ugc-inf-name-link" to={`/ugc/admin/creators/${creator.id}`}>
-                        <strong>{creator.displayName}</strong>
-                      </Link>
-                      {creator.organizationName ? (
-                        <span className="ugc-inf-org">{creator.organizationName}</span>
-                      ) : null}
-                      {(creator.priority !== 'normal' || creator.tags.length > 0 || creator.genre) ? (
-                        <div className="ugc-inf-badges">
-                          {creator.priority !== 'normal' ? (
-                            <span className={`ugc-inf-chip is-priority-${creator.priority}`}>{creator.priority}</span>
-                          ) : null}
-                          {creator.genre ? (
-                            <span className="ugc-inf-chip is-genre">{creator.genre.label}</span>
-                          ) : null}
-                          {creator.tags.slice(0, 3).map((tag) => (
-                            <span key={tag} className="ugc-inf-chip">#{tag}</span>
+                    <div className="ugc-id-text">
+                      <div className="ugc-id-title-row">
+                        <Link className="ugc-id-name" to={`/ugc/admin/creators/${creator.id}`} title={creator.displayName}>
+                          {creator.displayName}
+                        </Link>
+                        {creator.priority !== 'normal' ? (
+                          <span className={`ugc-inf-chip is-priority-${creator.priority}`}>{creator.priority}</span>
+                        ) : null}
+                        {creator.status === 'archived' ? <span className="ugc-inf-archived-tag">Archived</span> : null}
+                      </div>
+
+                      {creator.accounts.length ? (
+                        <div className="ugc-id-accounts">
+                          {creator.accounts.map((account) => (
+                            <span key={account.id} className="ugc-id-account-line">
+                              <PlatformIcon platform={account.platform} size={13} />
+                              <Link to={`/ugc/admin/accounts/${account.id}`} title={`@${account.username || 'unknown'} · ${account.platform}`}>
+                                @{account.username || 'unknown'} · {account.platform}
+                              </Link>
+                            </span>
                           ))}
                         </div>
-                      ) : null}
+                      ) : (
+                        <span className="ugc-id-sub">No platform accounts</span>
+                      )}
+
+                      <div className="ugc-id-meta">
+                        <span
+                          className={`ugc-verify-inline is-${creator.verification.tone}`}
+                          title="GuideXpert stored identity verification, distinct from official platform verification badges."
+                        >
+                          <i aria-hidden="true" />
+                          {creator.verification.label}
+                        </span>
+                        {creator.organizationName ? (
+                          <span className="ugc-id-org" title={creator.organizationName}>{creator.organizationName}</span>
+                        ) : null}
+                        {creator.genre?.label ? (
+                          <span className="ugc-id-genre" title={creator.genre.label}>{creator.genre.label}</span>
+                        ) : null}
+                        {visibleTags.map((tag) => (
+                          <span key={tag} className="ugc-inf-chip">#{tag}</span>
+                        ))}
+                        {extraTags > 0 ? (
+                          <button type="button" className="ugc-inf-chip is-more" onClick={() => onInspect(creator)}>
+                            +{extraTags}
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 </td>
-                <td data-label="Connected accounts">
-                  {creator.accounts.length ? (
-                    <div className="ugc-inf-accounts-col">
-                      {creator.accounts.map((account) => (
-                        <div key={account.id} className={`ugc-inf-acct-pill is-${account.platform}`}>
-                          <PlatformGlyph platform={account.platform} size={13} />
-                          <Link to={`/ugc/admin/accounts/${account.id}`}>
-                            @{account.username || 'unknown'} · {account.platform}
-                          </Link>
-                          {account.status === 'archived' ? <em className="ugc-account-note">Archived</em> : null}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="ugc-inf-audience is-missing">No accounts linked</span>
-                  )}
-                </td>
+
                 <td data-label="Audience">
-                  <AudienceColumn creator={creator} />
+                  <AudienceCell creator={creator} />
                 </td>
-                <td data-label="Content">
-                  <ContentColumn creator={creator} />
+
+                <td data-label="Content coverage">
+                  <CoverageCell creator={creator} />
                 </td>
-                <td data-label="Verification">
-                  <div className="ugc-inf-verify-col">
-                    <span className={`ugc-inf-identity is-${creator.verification.tone}`}>
-                      <i aria-hidden="true" />
-                      {creator.verification.label}
-                    </span>
-                    {creator.status === 'archived' ? (
-                      <span className="ugc-inf-archived-tag">Creator archived</span>
-                    ) : null}
-                  </div>
-                </td>
+
                 <td data-label="Monitoring">
-                  <MonitoringColumn creator={creator} />
+                  <MonitoringCell creator={creator} onInspect={onInspect} />
                 </td>
-                <td data-label="Actions">
-                  <div className="ugc-inf-row-actions">
-                    <Link className="ugc-action is-open" to={`/ugc/admin/creators/${creator.id}`}>Open</Link>
+
+                <td data-label="Next sync">
+                  <span className={`ugc-next-sync is-${nextSync.tone}`} title={nextSync.title}>
+                    {nextSync.text}
+                  </span>
+                </td>
+
+                <td data-label="Actions" className="is-actions">
+                  <div className="ugc-row-actions-end">
+                    <Link className="ugc-open-link" to={`/ugc/admin/creators/${creator.id}`}>
+                      Open <LuArrowUpRight size={13} aria-hidden="true" />
+                    </Link>
                     <ActionMenu name={creator.displayName} busy={isBusy} meta={ig || creator.primaryAccount}>
                       {(close) => (
                         <>
+                          <button type="button" role="menuitem" onClick={() => { close(); onInspect(creator); }}>Inspect details</button>
+                          {primary ? (
+                            <Link role="menuitem" to={`/ugc/admin/accounts/${primary.id}`} onClick={close}>Open account</Link>
+                          ) : null}
                           <Link role="menuitem" to={`/ugc/admin/creators/${creator.id}`} onClick={close}>View analytics</Link>
+                          <Link role="menuitem" to={`/ugc/admin/creators/${creator.id}?section=collection`} onClick={close}>View collection progress</Link>
+                          {primary ? (
+                            <Link role="menuitem" to={`/ugc/admin/sync?accountId=${primary.id}`} onClick={close}>Inspect synchronization</Link>
+                          ) : null}
                           <Link role="menuitem" to={`/ugc/admin/creators/${creator.id}?section=accounts`} onClick={close}>Manage accounts</Link>
                           {creator.status === 'active' ? (
                             <button type="button" role="menuitem" onClick={() => { close(); onAddAccountForCreator(creator); }}>

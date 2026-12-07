@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { LuClock } from 'react-icons/lu';
+import { LuArrowUpRight, LuClock } from 'react-icons/lu';
 import { formatCompactNumber, formatNumber } from '../analytics/format';
+import { InstagramLogo, YouTubeLogo } from '../workspace/platformLogos';
 import {
   COLLECTION_LABELS,
   collectionTone,
@@ -8,15 +9,22 @@ import {
   disableReason,
   identityLabel,
   identityTone,
-  monitoringLine,
+  nextSyncDisplay,
   shortWhen,
   TRACKING_LABELS,
 } from './constants';
-import { ActionMenu, PlatformGlyph, Portrait } from './sharedUi';
+import { ActionMenu, Portrait } from './sharedUi';
+
+function PlatformIcon({ platform, size = 13 }) {
+  if (platform === 'youtube') return <YouTubeLogo size={size} />;
+  if (platform === 'instagram') return <InstagramLogo size={size} />;
+  return null;
+}
 
 export default function AccountsView({
   accounts,
   busyId,
+  onInspect,
   onRequestVerification,
   onRequestCollection,
   onSyncNow,
@@ -29,16 +37,25 @@ export default function AccountsView({
 }) {
   return (
     <div className="ugc-table-wrap">
-      <table className="ugc-table ugc-inf-table ugc-unified-table">
+      <table className="ugc-table ugc-inf-acct-table">
+        <colgroup>
+          <col className="col-acct-identity" />
+          <col className="col-acct-creator" />
+          <col className="col-acct-audience" />
+          <col className="col-acct-coverage" />
+          <col className="col-acct-verify" />
+          <col className="col-acct-sync" />
+          <col className="col-actions" />
+        </colgroup>
         <thead>
           <tr>
-            <th>Account</th>
-            <th>Creator</th>
-            <th>Audience</th>
-            <th>Collection</th>
-            <th>Verification</th>
-            <th>Synchronization</th>
-            <th><span className="ugc-sr">Actions</span></th>
+            <th scope="col">Account</th>
+            <th scope="col">Creator</th>
+            <th scope="col">Audience</th>
+            <th scope="col">Collection</th>
+            <th scope="col">Verification</th>
+            <th scope="col">Synchronization</th>
+            <th scope="col" className="is-actions"><span className="ugc-sr">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -46,87 +63,103 @@ export default function AccountsView({
             const isYouTube = row.platform === 'youtube';
             const followersKnown = !isYouTube && row.followersAvailable && Number.isFinite(row.followers);
             const subscribersKnown = isYouTube && row.subscribersAvailable && Number.isFinite(row.subscribers);
-            const audienceText = followersKnown
-              ? `${formatNumber(row.followers)} followers`
-              : (subscribersKnown ? `${formatCompactNumber(row.subscribers)} subscribers` : 'Unavailable');
             const audienceKnown = followersKnown || subscribersKnown;
+            const audienceValue = followersKnown
+              ? formatNumber(row.followers)
+              : (subscribersKnown ? formatCompactNumber(row.subscribers) : 'Unavailable');
+            const audienceUnit = followersKnown ? 'followers' : (subscribersKnown ? 'subscribers' : '');
             const collectedKnown = Number.isInteger(row.collectedContent);
             const reportedKnown = row.providerReportedPostsAvailable && Number.isFinite(row.providerReportedPosts);
             const tracking = row.status === 'archived' ? '' : row.automaticSynchronization;
+            const nextSync = nextSyncDisplay(row);
 
             return (
               <tr key={row.id} className={row.status === 'archived' ? 'is-archived' : undefined}>
                 <td data-label="Account">
-                  <div className="ugc-creator">
+                  <div className="ugc-id-cell">
                     <Portrait
                       src={row.profileImageRef}
                       name={row.displayName || row.username}
                       seed={row.username || row.displayName}
                       verified={row.identityStatus === 'verified'}
                     />
-                    <div className="ugc-inf-id-block">
-                      <Link className="ugc-inf-name-link" to={`/ugc/admin/accounts/${row.id}`}>
-                        <strong>@{row.username || 'unknown'}</strong>
+                    <div className="ugc-id-text">
+                      <Link className="ugc-id-name" to={`/ugc/admin/accounts/${row.id}`} title={`@${row.username || 'unknown'}`}>
+                        @{row.username || 'unknown'}
                       </Link>
-                      <span className={`ugc-inf-acct-pill is-${row.platform}`}>
-                        <PlatformGlyph platform={row.platform} size={13} />
+                      <span className="ugc-id-account-line">
+                        <PlatformIcon platform={row.platform} size={13} />
                         <span>{isYouTube ? 'YouTube' : 'Instagram'}</span>
                       </span>
                     </div>
                   </div>
                 </td>
                 <td data-label="Creator">
-                  <div className="ugc-inf-id-block">
-                    <Link className="ugc-inf-name-link" to={`/ugc/admin/creators/${row.creatorId}`}>
+                  <div className="ugc-id-text">
+                    <Link className="ugc-id-name" to={`/ugc/admin/creators/${row.creatorId}`} title={row.creatorName || 'Unnamed creator'}>
                       {row.creatorName || 'Unnamed creator'}
                     </Link>
-                    {row.organizationName ? <span className="ugc-inf-org">{row.organizationName}</span> : null}
+                    {row.organizationName ? <span className="ugc-id-sub">{row.organizationName}</span> : null}
                   </div>
                 </td>
                 <td data-label="Audience">
-                  <span className={`ugc-inf-audience is-${row.platform}${audienceKnown ? '' : ' is-missing'}`}>
-                    {audienceText}
-                  </span>
+                  {audienceKnown ? (
+                    <div className="ugc-aud-item">
+                      <strong>{audienceValue}</strong>
+                      <span> {audienceUnit}</span>
+                    </div>
+                  ) : (
+                    <span className="ugc-aud-empty">Unavailable</span>
+                  )}
                 </td>
                 <td data-label="Collection">
-                  <div className="ugc-inf-content">
-                    <strong className={`ugc-inf-state is-${collectionTone(row)}`}>
+                  <div className="ugc-cov-cell">
+                    <span className={`ugc-mon-status is-${collectionTone(row)}`}>
+                      <i aria-hidden="true" />
                       {isYouTube
-                        ? (row.status === 'archived' ? 'Archived' : (collectedKnown && row.collectedContent > 0 ? 'Stored observations' : 'Manual / restricted'))
+                        ? (row.status === 'archived' ? 'Archived' : (collectedKnown && row.collectedContent > 0 ? 'Stored observations' : 'Restricted'))
                         : (COLLECTION_LABELS[row.latestCollectionStatus] || row.latestCollectionStatus || 'Not started')}
-                    </strong>
-                    <span><b>{countText(row.collectedContent, collectedKnown)}</b> collected</span>
-                    <span className="is-reported">
-                      {reportedKnown ? `${countText(row.providerReportedPosts, true)} provider-reported` : 'Provider-reported unavailable'}
                     </span>
+                    <div className="ugc-cov-line">
+                      {collectedKnown ? (
+                        <><strong>{formatNumber(row.collectedContent)}</strong> collected</>
+                      ) : (
+                        <strong>Collected unavailable</strong>
+                      )}
+                      {reportedKnown ? <span> / {countText(row.providerReportedPosts, true)} reported</span> : null}
+                    </div>
                   </div>
                 </td>
                 <td data-label="Verification">
-                  <span className={`ugc-inf-identity is-${identityTone(row.identityStatus)}`}>
+                  <span className={`ugc-verify-inline is-${identityTone(row.identityStatus)}`}>
                     <i aria-hidden="true" />
                     {identityLabel(row.identityStatus)}
                   </span>
                 </td>
                 <td data-label="Synchronization">
-                  <div className="ugc-inf-monitor">
-                    <span className={`ugc-inf-auto is-${tracking || 'disabled'}`}>
+                  <div className="ugc-mon-cell">
+                    <span className={`ugc-mon-track is-${tracking || 'disabled'}`}>
                       {TRACKING_LABELS[tracking] || (row.status === 'archived' ? 'Archived' : 'Unavailable')}
                     </span>
-                    <span className="ugc-inf-next">
-                      <LuClock size={12} aria-hidden="true" />
-                      {monitoringLine(row)}
+                    <span className={`ugc-next-sync is-${nextSync.tone}`} title={nextSync.title}>
+                      <LuClock size={12} aria-hidden="true" /> {nextSync.text}
                     </span>
-                    <span className="ugc-inf-last">
-                      Last sync: {row.lastSuccessfulSynchronization ? shortWhen(row.lastSuccessfulSynchronization) : 'Not recorded'}
+                    <span className="ugc-id-sub">
+                      Last: {row.lastSuccessfulSynchronization ? shortWhen(row.lastSuccessfulSynchronization) : 'None'}
                     </span>
                   </div>
                 </td>
-                <td data-label="Actions">
-                  <div className="ugc-inf-row-actions">
-                    <Link className="ugc-action is-open" to={`/ugc/admin/accounts/${row.id}`}>Analytics</Link>
+                <td data-label="Actions" className="is-actions">
+                  <div className="ugc-row-actions-end">
+                    <Link className="ugc-open-link" to={`/ugc/admin/accounts/${row.id}`}>
+                      Open <LuArrowUpRight size={13} aria-hidden="true" />
+                    </Link>
                     <ActionMenu name={row.username ? `@${row.username}` : row.creatorName} busy={busyId === row.id} meta={row}>
                       {(close) => (
                         <>
+                          {onInspect ? (
+                            <button type="button" role="menuitem" onClick={() => { close(); onInspect(row); }}>Inspect details</button>
+                          ) : null}
                           <Link role="menuitem" to={`/ugc/admin/accounts/${row.id}`} onClick={close}>Account analytics</Link>
                           <Link role="menuitem" to={`/ugc/admin/creators/${row.creatorId}`} onClick={close}>Creator workspace</Link>
                           <Link role="menuitem" to={`/ugc/admin/sync?accountId=${row.id}`} onClick={close}>Synchronization history</Link>
