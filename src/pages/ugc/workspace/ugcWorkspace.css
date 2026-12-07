@@ -5019,11 +5019,13 @@ img.ugc-x-thumb { display: block; object-fit: cover; }
 
 .ugc-inf-modal {
   --ink: #18181b;
+  --ink-soft: #27272a;
   --muted: #52525b;
   --faint: #71717a;
   --line: #e4e4e7;
   --hover: #f4f4f5;
   --accent: #e11d48;
+  --canvas: #fafafa;
   --surface: #ffffff;
   position: fixed;
   inset: 0;
@@ -5222,6 +5224,109 @@ img.ugc-x-thumb { display: block; object-fit: cover; }
 .ugc-inf-statusblock.is-ok strong { color: #166534; }
 .ugc-inf-statusblock.is-wait { border-color: #efe0c2; background: #f7edd8; }
 .ugc-inf-statusblock.is-wait strong { color: #a16207; }
+.ugc-inf-statusblock.is-bad { border-color: rgba(220, 38, 38, 0.35); background: rgba(220, 38, 38, 0.08); }
+.ugc-inf-statusblock.is-bad strong { color: #b91c1c; }
+
+.ugc-onboard-info-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 2.5%, var(--surface));
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.ugc-onboard-info-panel svg { flex: none; margin-top: 2px; color: var(--accent); }
+.ugc-onboard-info-panel p { margin: 0; }
+
+.ugc-onboard-finish-rows {
+  display: grid;
+  gap: 8px;
+}
+
+.ugc-onboard-finish-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.ugc-onboard-finish-row strong {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ugc-onboard-finish-row p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.ugc-onboard-pill {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ugc-onboard-pill.is-ok { background: #eaf4ec; color: #166534; }
+.ugc-onboard-pill.is-running,
+.ugc-onboard-pill.is-wait { background: #f7edd8; color: #a16207; }
+.ugc-onboard-pill.is-bad { background: rgba(220, 38, 38, 0.12); color: #b91c1c; }
+.ugc-onboard-pill.is-muted { background: var(--hover); color: var(--muted); }
+
+.ugc-shell[data-theme="dark"] .ugc-inf-modal {
+  --ink: #f3f4f6;
+  --ink-soft: #d5d8de;
+  --muted: #a3a8b0;
+  --faint: #8b919c;
+  --line: #343842;
+  --hover: #2e333d;
+  --accent: #f43f5e;
+  --canvas: #121418;
+  --surface: #1c1f26;
+}
+.ugc-shell[data-theme="dark"] .ugc-inf-stepper { background: #14171f; }
+.ugc-shell[data-theme="dark"] .ugc-inf-step.is-current { background: #1e2330; }
+.ugc-shell[data-theme="dark"] .ugc-inf-node { background: #181c24; border-color: #2f3542; color: #a1a1aa; }
+.ugc-shell[data-theme="dark"] .ugc-inf-rail::after { background: #2c313d; }
+.ugc-shell[data-theme="dark"] .ugc-inf-step.is-current .ugc-inf-node { background: #f3f4f6; border-color: #f3f4f6; color: #111318; }
+.ugc-shell[data-theme="dark"] .ugc-inf-step.is-current .ugc-inf-step-copy strong { color: #f3f4f6; }
+.ugc-shell[data-theme="dark"] .ugc-inf-step.is-current p { color: #a3a8b0; }
+.ugc-shell[data-theme="dark"] .ugc-inf-step.is-done .ugc-inf-node { border-color: rgba(52, 211, 153, 0.45); background: rgba(22, 101, 52, 0.24); color: #34d399; }
+.ugc-shell[data-theme="dark"] .ugc-inf-step.is-done .ugc-inf-rail::after { background: rgba(52, 211, 153, 0.45); }
+.ugc-shell[data-theme="dark"] .ugc-inf-step.is-done .ugc-inf-step-copy strong { color: #34d399; }
+.ugc-shell[data-theme="dark"] .ugc-inf-review + .ugc-inf-review { border-top-color: #2c313d; }
+.ugc-shell[data-theme="dark"] .ugc-inf-callout { background: rgba(161, 98, 7, 0.2); border-color: rgba(251, 191, 36, 0.35); color: #fde68a; }
+.ugc-shell[data-theme="dark"] .ugc-inf-modal .ugc-field-block input,
+.ugc-shell[data-theme="dark"] .ugc-inf-modal .ugc-field-block select,
+.ugc-shell[data-theme="dark"] .ugc-inf-modal .ugc-field-block textarea,
+.ugc-shell[data-theme="dark"] .ugc-inf-notes,
+.ugc-shell[data-theme="dark"] .ugc-inf-statusblock { background: #161922; border-color: #2c313d; }
+.ugc-shell[data-theme="dark"] .ugc-inf-statusblock.is-ok { background: rgba(22, 101, 52, 0.22); border-color: rgba(52, 211, 153, 0.35); }
+.ugc-shell[data-theme="dark"] .ugc-inf-statusblock.is-ok strong { color: #34d399; }
+.ugc-shell[data-theme="dark"] .ugc-inf-statusblock.is-wait { background: rgba(161, 98, 7, 0.22); border-color: rgba(251, 191, 36, 0.35); }
+.ugc-shell[data-theme="dark"] .ugc-inf-statusblock.is-wait strong { color: #fbbf24; }
+.ugc-shell[data-theme="dark"] .ugc-onboard-pill.is-ok { background: rgba(22, 101, 52, 0.28); color: #34d399; }
+.ugc-shell[data-theme="dark"] .ugc-onboard-pill.is-running,
+.ugc-shell[data-theme="dark"] .ugc-onboard-pill.is-wait { background: rgba(161, 98, 7, 0.28); color: #fbbf24; }
+.ugc-shell[data-theme="dark"] .ugc-onboard-pill.is-bad { background: rgba(220, 38, 38, 0.25); color: #fca5a5; }
+.ugc-shell[data-theme="dark"] .ugc-inf-meter i { background: #2c313d; }
+.ugc-shell[data-theme="dark"] .ugc-inf-meter i.is-reached,
+.ugc-shell[data-theme="dark"] .ugc-inf-meter i.is-current { background: #f3f4f6; }
+.ugc-shell[data-theme="dark"] .ugc-onboard-error { color: #fca5a5; }
 .ugc-inf-outcomes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ugc-inf-outcomes li { position: relative; padding-left: 16px; color: var(--ink); font-size: 13px; line-height: 1.45; }
 .ugc-inf-outcomes li::before {
@@ -5316,14 +5421,14 @@ img.ugc-x-thumb { display: block; object-fit: cover; }
     border-radius: 0;
   }
   .ugc-inf-dialog-body { grid-template-columns: minmax(0, 1fr); }
-  .ugc-inf-stepper { border-right: 0; border-bottom: 1px solid var(--line); }
-  .ugc-inf-steps { flex-direction: row; gap: 8px; overflow-x: auto; }
-  .ugc-inf-step { display: flex; flex: none; align-items: center; gap: 8px; }
+  .ugc-inf-stepper { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  .ugc-inf-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ugc-inf-step { display: flex; flex: none; align-items: center; gap: 8px; min-width: 0; }
   .ugc-inf-step.is-current { margin: 0; padding: 4px 8px; }
-  .ugc-inf-rail { grid-row: auto; width: auto; }
+  .ugc-inf-rail { grid-row: auto; width: auto; flex: none; }
   .ugc-inf-rail::after,
   .ugc-inf-step p { display: none; }
-  .ugc-inf-step.is-current p { display: block; padding: 0; }
+  .ugc-inf-step.is-current p { display: none; }
   .ugc-inf-split,
   .ugc-inf-review dl,
   .ugc-inf-facts { grid-template-columns: minmax(0, 1fr); }

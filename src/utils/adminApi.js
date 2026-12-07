@@ -334,6 +334,10 @@ export const requestUgcInfluencerVerification = async (accountId, token = getSto
   return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/verification`, { method: 'POST', body: '{}' }, token);
 };
 
+export const finalizeUgcOnboarding = async (accountId, token = getStoredToken()) => {
+  return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/finalize`, { method: 'POST', body: '{}' }, token);
+};
+
 export const requestUgcInfluencerCollection = async (accountId, token = getStoredToken()) => {
   return adminRequest(`/ugc/influencers/${encodeURIComponent(accountId)}/collection`, { method: 'POST', body: '{}' }, token);
 };

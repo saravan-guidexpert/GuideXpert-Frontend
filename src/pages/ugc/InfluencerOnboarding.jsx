@@ -1,45 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { LuCheck, LuX } from 'react-icons/lu';
+import { LuCheck, LuSparkles, LuX } from 'react-icons/lu';
 import {
-  configureUgcInfluencerSchedule,
   createUgcCreator,
   createUgcCreatorAccount,
+  finalizeUgcOnboarding,
   getUgcInfluencerStatus,
   listUgcCreators,
   registerUgcInfluencer,
-  requestUgcInfluencerCollection,
   requestUgcInfluencerVerification,
-  setUgcInfluencerCollectionMode,
   updateUgcCreator,
 } from '../../utils/adminApi';
-import HistoricalCollection from './HistoricalCollection';
 
 const STORAGE_KEY = 'ugc-onboarding-account';
 
 const STEPS = [
-  ['Account', 'Public identity and preference'],
-  ['Review', 'Check details before registration'],
-  ['Verification', 'Stored provider identity'],
-  ['Collection', 'Initial public collection'],
-  ['Automation', 'Automatic collection'],
-  ['Finish', 'What is actually complete'],
+  ['Account', 'Identity & sync preference'],
+  ['Review', 'Confirm onboarding & scope'],
+  ['Verification', 'Verify public identity'],
+  ['Finish', 'Live onboarding status'],
 ];
 
 const STAGE_TITLES = [
   'Account information',
   'Review registration',
   'Identity verification',
-  'Initial collection',
-  'Automatic collection',
-  'Onboarding summary',
-];
-
-const COLLECTION_OPTIONS = [
-  ['latest_five', 'Fetch latest 5 posts', 'The default. One public collection of the five newest posts.'],
-  ['historical', 'Fetch all historical posts', 'Collects the account’s full public post history in batches with checkpoints. It needs a verified profile. You confirm the scope and choose whether the posts are classified.'],
-  ['register_only', 'Register account only', 'Keeps the account registered and verified without collecting any content now.'],
+  'Registration finalized',
 ];
 
 function normalizeIdentity(value) {
@@ -105,13 +92,6 @@ function normalizeYouTubeChannel(value) {
   }
 }
 
-function whenStamp(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return `${date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST`;
-}
-
 function useDialogKey(onRequestClose) {
   const ref = useRef(null);
   const closeRef = useRef(onRequestClose);
@@ -164,7 +144,101 @@ function creatorOptionLabel(creator) {
   return `${creator.displayName}${org}${handles ? ` (${handles})` : ''}`;
 }
 
-export default function InfluencerOnboarding({ onClose, admission = null, existingCreators = null, initialCreator = null }) {
+function deriveVerificationState({ verified, failed, operation, running, finalizing }) {
+  if (verified && finalizing) {
+    return { tone: 'wait', title: 'Finalizing registration', detail: 'Applying automatic historical collection, classification, and synchronization settings.' };
+  }
+  if (verified) {
+    return { tone: 'ok', title: 'Verification successful', detail: 'Public Instagram identity verified and stored.' };
+  }
+  if (failed) {
+    return { tone: 'bad', title: 'Verification failed', detail: 'Public profile identity could not be confirmed. Review details or retry verification safely.' };
+  }
+  if (operation === 'queued') {
+    return { tone: 'wait', title: 'Verification queued', detail: 'A verification request is queued for background processing.' };
+  }
+  if (running) {
+    return { tone: 'wait', title: 'Verifying account', detail: 'Checking the public Instagram profile with the provider.' };
+  }
+  return { tone: 'wait', title: 'Waiting for verification', detail: 'Registration was stored without contacting the provider yet. Start verification below.' };
+}
+
+function deriveHistoricalRow(status) {
+  const hist = status?.historical || null;
+  const auto = status?.autoOnboarding || null;
+
+  if (hist) {
+    const stored = Number(hist.progress?.stored ?? 0);
+    const reported = hist.providerReportedPosts;
+    const countCopy = Number.isInteger(reported) ? `${stored} of ${reported} stored` : `${stored} stored`;
+    if (hist.status === 'authorized') {
+      return { tone: 'wait', label: 'Queued', detail: 'Historical collection is queued for background batch execution.' };
+    }
+    if (['queued', 'collecting', 'ingesting'].includes(hist.status)) {
+      return { tone: 'running', label: 'Collecting', detail: `${countCopy}. Background batches are running.` };
+    }
+    if (hist.status === 'completed') {
+      return { tone: 'ok', label: 'Completed', detail: `${stored} accessible public posts stored.` };
+    }
+    if (hist.status === 'partially_completed') {
+      return { tone: 'wait', label: 'Partial', detail: hist.coverage?.message || `${countCopy}. Stopped early at provider or ceiling boundary.` };
+    }
+    if (hist.status === 'failed' || hist.status === 'cancelled') {
+      return { tone: 'bad', label: hist.status === 'cancelled' ? 'Cancelled' : 'Failed', detail: hist.error?.message || hist.coverage?.message || 'Collection did not finish.' };
+    }
+    return { tone: 'wait', label: 'Queued', detail: 'Historical collection is prepared and waiting to advance.' };
+  }
+
+  if (auto?.finalizationStatus === 'failed') {
+    return { tone: 'bad', label: 'Finalization failed', detail: auto.finalizationMessage || 'Historical collection could not be queued. Retry safely below.' };
+  }
+  if (auto?.finalizationStatus === 'blocked') {
+    return { tone: 'wait', label: 'Blocked', detail: auto.finalizationMessage || 'Historical collection is blocked by profile eligibility.' };
+  }
+  if (auto?.finalizationCode === 'no_public_posts') {
+    return { tone: 'muted', label: 'No public posts', detail: 'No public posts were reported on this profile.' };
+  }
+  if (auto?.finalizationStatus === 'completed') {
+    return { tone: 'wait', label: 'Queued', detail: 'Historical collection is queued.' };
+  }
+  return { tone: 'wait', label: 'Pending finalization', detail: 'Waiting for backend historical collection preparation.' };
+}
+
+function deriveClassificationRow(status, historicalRow) {
+  if (historicalRow.label === 'Finalization failed' || historicalRow.label === 'Blocked') {
+    return { tone: 'muted', label: 'Waiting for collection', detail: 'Eligible posts will be queued once historical collection proceeds.' };
+  }
+  if (historicalRow.label === 'No public posts') {
+    return { tone: 'muted', label: 'No posts to analyze', detail: 'Automatic genre classification remains enabled for future posts.' };
+  }
+  const summary = status?.classificationSummary || null;
+  if (summary && summary.classified > 0 && summary.queued === 0) {
+    return { tone: 'ok', label: 'Completed', detail: `${summary.classified} posts classified automatically.` };
+  }
+  if (summary && summary.queued > 0) {
+    return { tone: 'running', label: 'Queued', detail: `${summary.queued} collected posts queued for AI genre classification.` };
+  }
+  return {
+    tone: 'wait',
+    label: 'Enabled',
+    detail: 'Automatic classification enabled — waiting for collected posts.',
+  };
+}
+
+function deriveSyncRow(status, fallbackAutoSync) {
+  const mode = status?.account?.automaticSynchronization
+    || (status?.policy ? (status.policy.paused ? 'paused' : (status.policy.enabled ? 'enabled' : 'disabled')) : null)
+    || (fallbackAutoSync ? 'enabled' : 'disabled');
+  if (mode === 'paused') {
+    return { tone: 'wait', label: 'Paused', detail: 'Automatic synchronization is paused in settings.' };
+  }
+  if (mode === 'enabled') {
+    return { tone: 'ok', label: 'Enabled', detail: 'Daily schedule: 6:00 AM IST & 4:00 PM IST (latest new posts).' };
+  }
+  return { tone: 'muted', label: 'Disabled', detail: 'Explicitly turned off at registration. Manual sync remains available.' };
+}
+
+export default function InfluencerOnboarding({ onClose, existingCreators = null, initialCreator = null }) {
   const [creatorMode, setCreatorMode] = useState(initialCreator ? 'existing' : 'new');
   const [selectedCreatorId, setSelectedCreatorId] = useState(initialCreator?.id || '');
   const [creatorSearch, setCreatorSearch] = useState('');
@@ -183,14 +257,12 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
   const [autoSync, setAutoSync] = useState(true);
   const [error, setError] = useState('');
   const [registration, setRegistration] = useState(null);
-  const [simpleOutcome, setSimpleOutcome] = useState(null); // For YouTube or accountless creator completion
+  const [simpleOutcome, setSimpleOutcome] = useState(null);
   const [status, setStatus] = useState(null);
-  const [collectionMode, setCollectionMode] = useState('latest_five');
-  const [savedMode, setSavedMode] = useState(null);
-  const [historicalState, setHistoricalState] = useState({ authorized: false });
-  const modeSeeded = useRef(false);
+  const [finalizing, setFinalizing] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const autoAdvancedRef = useRef(false);
   const parsed = normalizeIdentity(identity);
   const parsedYouTube = normalizeYouTubeChannel(youtubeUrl);
 
@@ -231,30 +303,51 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
   const dialogRef = useDialogKey(requestClose);
   const stepped = useRef(false);
 
-  async function refreshStatus(accountId) {
+  const refreshStatus = useCallback(async (accountId) => {
     const response = await getUgcInfluencerStatus(accountId);
     if (response?.success) setStatus(response.data);
     return response;
-  }
-
-  useEffect(() => {
-    if (modeSeeded.current || !status?.initialCollectionMode) return;
-    modeSeeded.current = true;
-    setCollectionMode(status.initialCollectionMode);
-    if (status.initialCollectionMode === 'register_only') setSavedMode('register_only');
-  }, [status?.initialCollectionMode]);
+  }, []);
 
   useEffect(() => {
     sessionStorage.removeItem(STORAGE_KEY);
   }, []);
 
+  const ensureFinalizedAndAdvance = useCallback(async (accountId, currentStatusData) => {
+    if (autoAdvancedRef.current) return;
+    const auto = currentStatusData?.autoOnboarding;
+    if (auto?.enabled && auto.finalizationStatus === 'pending' && typeof finalizeUgcOnboarding === 'function') {
+      setFinalizing(true);
+      try {
+        await finalizeUgcOnboarding(accountId);
+        await refreshStatus(accountId);
+      } finally {
+        setFinalizing(false);
+      }
+    }
+    autoAdvancedRef.current = true;
+    setStep(3);
+  }, [refreshStatus]);
+
   useEffect(() => {
-    const pending = ['queued', 'submitting', 'submitted', 'running', 'verifying'].includes(status?.operation?.status)
-      || status?.account?.onboardingStage === 'verifying';
-    if (!registration?.id || !pending) return undefined;
+    const op = status?.operation?.status;
+    const stage = status?.account?.onboardingStage;
+    const verifiedNow = Boolean(status?.identity?.verified);
+    if (step === 2 && verifiedNow && !autoAdvancedRef.current && registration?.id) {
+      queueMicrotask(() => {
+        ensureFinalizedAndAdvance(registration.id, status);
+      });
+      return undefined;
+    }
+    const polling = registration?.id && (
+      ['queued', 'submitting', 'submitted', 'running', 'verifying'].includes(op)
+      || stage === 'verifying'
+      || (step === 3 && ['authorized', 'queued', 'collecting', 'ingesting'].includes(status?.historical?.status))
+    );
+    if (!polling) return undefined;
     const timer = window.setInterval(() => { refreshStatus(registration.id); }, 4000);
     return () => window.clearInterval(timer);
-  }, [registration?.id, status?.operation?.status, status?.account?.onboardingStage]);
+  }, [ensureFinalizedAndAdvance, refreshStatus, registration?.id, step, status]);
 
   useEffect(() => {
     if (!stepped.current) {
@@ -403,6 +496,10 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
       notes,
       priority,
       tags: tags.split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean),
+      autoOnboarding: true,
+      automaticSynchronization: autoSync,
+      classifyAfterCollection: true,
+      initialCollectionMode: 'historical',
     };
     if (creatorMode === 'existing' && selectedCreatorId) {
       payload.creatorId = selectedCreatorId;
@@ -420,6 +517,7 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
     if (creatorMode === 'new' && organizationName.trim() && account?.creatorId) {
       await updateUgcCreator(account.creatorId, { organizationName: organizationName.trim() });
     }
+    autoAdvancedRef.current = false;
     setRegistration(account);
     await refreshStatus(account.id);
     setStep(2);
@@ -428,76 +526,59 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
   async function requestVerification() {
     const response = await guard(async () => {
       const result = await requestUgcInfluencerVerification(registration.id);
-      await refreshStatus(registration.id);
-      return result;
+      const refreshed = await refreshStatus(registration.id);
+      return { result, refreshed };
     });
-    if (response && !response.success) setError(response.message || 'Verification was not started.');
-  }
-
-  async function requestCollection() {
-    if (admission && admission.eligible === false) {
-      const when = admission.nextEligibleAt ? ` Next eligible time: ${whenStamp(admission.nextEligibleAt)}` : '';
-      setError(`${admission.message || 'Initial collection is not eligible.'}${when}`);
-      return;
-    }
-    const response = await guard(async () => {
-      const result = await requestUgcInfluencerCollection(registration.id);
-      await refreshStatus(registration.id);
-      return result;
-    });
-    if (response && !response.success) setError(response.message || 'Initial collection was not started.');
-  }
-
-  async function saveSchedule(event) {
-    event.preventDefault();
-    const response = await guard(() => configureUgcInfluencerSchedule(registration.id, { cadence: autoSync ? 'twice_daily_ist' : 'manual_only', enabled: autoSync }));
     if (!response) return;
-    await refreshStatus(registration.id);
-    if (!response.success) {
-      setError(response.message || 'The schedule was not saved.');
+    const { result, refreshed } = response;
+    if (!result.success) {
+      setError(result.message || 'Verification failed. Retry when ready.');
       return;
     }
-    setError('');
-    setStep(5);
+    const statusData = refreshed?.success ? refreshed.data : null;
+    if (statusData?.identity?.verified || result.data?.stage === 'verified' || result.data?.stage === 'initial_collection_pending') {
+      await ensureFinalizedAndAdvance(registration.id, statusData);
+    }
+  }
+
+  async function retryFinalization() {
+    if (!registration?.id || typeof finalizeUgcOnboarding !== 'function') return;
+    const response = await guard(async () => {
+      setFinalizing(true);
+      try {
+        const res = await finalizeUgcOnboarding(registration.id);
+        await refreshStatus(registration.id);
+        return res;
+      } finally {
+        setFinalizing(false);
+      }
+    });
+    if (response && !response.success) {
+      setError(response.message || 'Finalization retry failed.');
+    }
   }
 
   const verified = Boolean(status?.identity?.verified);
-  const collected = status?.account?.onboardingStage === 'active' && Boolean(status?.baselineAvailable);
-  const registerOnlyDone = collectionMode === 'register_only' && savedMode === 'register_only';
-  const historicalDone = collectionMode === 'historical' && (historicalState.authorized || Boolean(status?.historical?.authorization));
-  const collectionDone = (collectionMode === 'latest_five' && collected) || registerOnlyDone || historicalDone;
+  const operation = status?.operation?.status || 'not_started';
+  const stage = status?.account?.onboardingStage || registration?.onboardingStage || 'pending_verification';
+  const failedVerification = stage === 'verification_failed' || ['failed', 'ambiguous_submission', 'timed_out'].includes(operation);
+  const running = !verified && (saving || ['submitting', 'submitted', 'running', 'verifying'].includes(operation) || stage === 'verifying');
+  const verificationView = deriveVerificationState({ verified, failed: failedVerification && !saving, operation, running, finalizing });
+  const simpleFlow = accountlessMode || platform === 'youtube';
 
-  async function saveRegisterOnly() {
-    const response = await guard(async () => {
-      const result = await setUgcInfluencerCollectionMode(registration.id, 'register_only');
-      await refreshStatus(registration.id);
-      return result;
-    });
-    if (!response) return;
-    if (!response.success) {
-      setError(response.message || 'The choice was not saved.');
-      return;
-    }
-    setSavedMode('register_only');
-  }
-
-  function chooseCollectionMode(mode) {
-    setError('');
-    setCollectionMode(mode);
-    // The automatic sync preference is its own choice. The collection mode never changes it.
-    if (mode !== 'register_only') setSavedMode(null);
-  }
+  const historicalRow = deriveHistoricalRow(status);
+  const classificationRow = deriveClassificationRow(status, historicalRow);
+  const syncRow = deriveSyncRow(status, autoSync);
+  const canRetryFinalization = step === 3 && verified && ['failed', 'pending'].includes(status?.autoOnboarding?.finalizationStatus);
 
   function stepVisual(index) {
     if (index === step) return 'current';
     if (index > step) return 'upcoming';
     if (index === 2 && !verified) return 'pending';
-    if (index === 3 && !collectionDone) return 'pending';
     return 'done';
   }
-  const operation = status?.operation?.status || 'not_started';
-  const running = ['submitting', 'submitted', 'running', 'verifying'].includes(operation);
-  const simpleFlow = accountlessMode || platform === 'youtube';
+
+  const portalTarget = (typeof document !== 'undefined' && document.querySelector('.ugc-shell')) || (typeof document !== 'undefined' ? document.body : null);
 
   const dialog = (
     <div className="ugc-inf-modal" ref={dialogRef}>
@@ -553,13 +634,15 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
                 })}
               </ol>
             )}
-            <p className="ugc-inf-step-foot" id="ugc-onboard-note">Registration, verification, collection and automatic collection are separate steps. Moving to the next stage does not complete a provider operation.</p>
+            <p className="ugc-inf-step-foot" id="ugc-onboard-note">
+              Historical archive collection and AI classification start automatically after verification succeeds.
+            </p>
           </aside>
 
           <div className="ugc-inf-stage">
             <div className="ugc-inf-stage-head">
               <p className="ugc-inf-kicker">
-                {simpleOutcome ? 'Complete' : (simpleFlow ? (accountlessMode ? 'Creator profile' : 'YouTube registration') : `Step ${String(step + 1).padStart(2, '0')} / 06`)}
+                {simpleOutcome ? 'Complete' : (simpleFlow ? (accountlessMode ? 'Creator profile' : 'YouTube registration') : `Step ${String(step + 1).padStart(2, '0')} / 04`)}
               </p>
               <h3 tabIndex={-1} data-stage-title>
                 {simpleOutcome
@@ -712,11 +795,14 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
                               <input value={tags} onChange={(event) => setTags(event.target.value)} placeholder="launch, beauty" />
                             </label>
                           </div>
+                          <div className="ugc-onboard-info-panel" role="note">
+                            <LuSparkles size={15} aria-hidden="true" />
+                            <p>After successful verification, all accessible historical posts will be collected automatically and eligible content will be analyzed using AI.</p>
+                          </div>
                           <label className="ugc-hist-check">
                             <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} aria-label="Automatically synchronize new posts" />
-                            <span><strong>Automatically synchronize new posts</strong> once the account is verified.</span>
+                            <span><strong>Automatically synchronize new posts</strong> once verified (6:00 AM IST and 4:00 PM IST daily).</span>
                           </label>
-                          <p className="ugc-inf-hint" id="ugc-sync-schedule">Sync schedule: 6:00 AM IST and 4:00 PM IST, every day. This does not depend on historical collection.</p>
                           <details className="ugc-inf-notes">
                             <summary>Internal notes</summary>
                             <label className="ugc-field-block"><span>Internal notes</span><input value={notes} onChange={(event) => setNotes(event.target.value)} /></label>
@@ -751,15 +837,15 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
                     </dl>
                   </section>
                   <section className="ugc-inf-review">
-                    <h3>Account identity</h3>
+                    <h3>Platform account</h3>
                     <dl>
                       <div><dt>Platform</dt><dd>Instagram</dd></div>
                       <div><dt>Username</dt><dd>@{parsed.handle}</dd></div>
-                      <div><dt>Profile</dt><dd>{parsed.url}</dd></div>
+                      <div><dt>Profile URL</dt><dd>{parsed.url}</dd></div>
                     </dl>
                   </section>
                   <section className="ugc-inf-review">
-                    <h3>Tags, priority and notes</h3>
+                    <h3>Tags, priority &amp; notes</h3>
                     <dl>
                       <div><dt>Tags</dt><dd>{tags.trim() || 'None'}</dd></div>
                       <div><dt>Priority</dt><dd>{priority}</dd></div>
@@ -767,34 +853,32 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
                     </dl>
                   </section>
                   <section className="ugc-inf-review">
-                    <h3>Automatic collection</h3>
+                    <h3>Automation &amp; collection scope</h3>
                     <dl>
-                      <div><dt>Automatically synchronize new posts</dt><dd>{autoSync ? 'On. 6:00 AM IST and 4:00 PM IST, after verification.' : 'Off. You can turn it on later.'}</dd></div>
+                      <div><dt>Historical collection</dt><dd>All accessible public posts</dd></div>
+                      <div><dt>AI genre classification</dt><dd>Automatically enabled</dd></div>
+                      <div><dt>Automatic synchronization</dt><dd>{autoSync ? 'Enabled' : 'Disabled'}</dd></div>
+                      <div><dt>Synchronization schedule</dt><dd>{autoSync ? '6:00 AM IST and 4:00 PM IST, daily' : 'Manual only'}</dd></div>
                     </dl>
                   </section>
-                  <section className="ugc-inf-review">
-                    <h3>What happens next</h3>
-                    <dl>
-                      <div><dt>Verification</dt><dd>Pending. A valid username is not a verified identity.</dd></div>
-                      <div><dt>Collection scope</dt><dd>The five latest posts by default. Collecting all historical posts, or registering only, is chosen after verification.</dd></div>
-                      <div><dt>Genre classification</dt><dd>New posts are classified automatically. Historical posts are classified only if you choose it.</dd></div>
-                    </dl>
-                  </section>
-                  <p className="ugc-inf-hint">Reviewing these details does not register the account.</p>
+                  <p className="ugc-inf-callout" role="note">
+                    Confirming registration authorizes automatic historical collection and AI genre classification for accessible public posts once identity verification succeeds. Provider &amp; AI model usage charges apply where applicable, and collection completeness depends on public accessibility and provider limits.
+                  </p>
+                  <p className="ugc-inf-hint">Reviewing these details does not register the account. A username is not a verified identity.</p>
                 </div>
               ) : null}
 
               {step === 2 ? (
                 <div className="ugc-inf-stage-stack">
-                  <div className={`ugc-inf-statusblock${verified ? ' is-ok' : ' is-wait'}`}>
-                    <strong>{verified ? 'Verification complete' : 'Verification pending'}</strong>
-                    <p>Registration {registration ? 'was stored' : 'was not stored'}. {verified ? 'The platform identity is stored.' : 'Verification has not started.'}{running ? ' A provider operation is running.' : ''}</p>
+                  <div className={`ugc-inf-statusblock is-${verificationView.tone}`}>
+                    <strong>{verificationView.title}</strong>
+                    <p>{verificationView.detail}</p>
                   </div>
                   <dl className="ugc-inf-facts">
-                    <div><dt>Registration</dt><dd>{status?.account?.onboardingStage || 'pending verification'}</dd></div>
-                    <div><dt>Permission</dt><dd>verify_accounts is required. The current grant is not changed here.</dd></div>
+                    <div><dt>Onboarding stage</dt><dd>{status?.account?.onboardingStage || 'pending verification'}</dd></div>
+                    <div><dt>Permission</dt><dd>verify_accounts grant required</dd></div>
                     <div><dt>Operation</dt><dd>{operation}</dd></div>
-                    <div><dt>Verified identity</dt><dd>{verified ? `@${status.identity.username} · ${status.identity.platformAccountId}` : 'Not verified.'}</dd></div>
+                    <div><dt>Verified identity</dt><dd>{verified ? `@${status.identity.username} · ${status.identity.platformAccountId}` : 'Not verified yet'}</dd></div>
                   </dl>
                   {(status?.blockers || []).map((reason) => <p key={reason} className="ugc-inf-hint">{reason}</p>)}
                 </div>
@@ -802,75 +886,42 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
 
               {step === 3 ? (
                 <div className="ugc-inf-stage-stack">
-                  <div className={`ugc-inf-statusblock${collectionDone ? ' is-ok' : ' is-wait'}`}>
-                    <strong>{collectionDone ? (collectionMode === 'latest_five' ? 'Collection completed' : 'Collection choice saved') : (admission?.eligible === false && collectionMode === 'latest_five' ? 'Collection queued' : 'Collection unavailable')}</strong>
-                    <p>{collectionDone
-                      ? (collectionMode === 'latest_five' ? 'The baseline observation is stored.' : (collectionMode === 'register_only' ? 'The account stays registered without collecting content.' : 'The historical collection is confirmed and runs in batches.'))
-                      : 'Initial collection is not complete. Eligibility alone is not a stored baseline.'}</p>
+                  <div className={`ugc-inf-statusblock is-${historicalRow.tone === 'bad' ? 'wait' : 'ok'}`}>
+                    <strong>Successfully registered and verified</strong>
+                    <p>
+                      @{status?.identity?.username || parsed?.handle || 'influencer'} is verified. Processing continues automatically in the background after you close this modal.
+                    </p>
                   </div>
-                  <fieldset className="ugc-hist-options" disabled={saving || !verified}>
-                    <legend>Initial content collection</legend>
-                    {COLLECTION_OPTIONS.map(([value, label, detail]) => (
-                      <label key={value} className={`ugc-hist-option${collectionMode === value ? ' is-selected' : ''}`}>
-                        <input type="radio" name="ugc-initial-collection" value={value} checked={collectionMode === value} onChange={() => chooseCollectionMode(value)} />
-                        <span><strong>{label}</strong><span>{detail}</span></span>
-                      </label>
-                    ))}
-                  </fieldset>
-                  {collectionMode === 'latest_five' ? (
-                    <>
-                      <dl className="ugc-inf-facts">
-                        <div><dt>Operation</dt><dd>{operation}</dd></div>
-                        <div><dt>Status</dt><dd>{collected ? 'Baseline stored' : 'Not collected.'}</dd></div>
-                        <div><dt>Baseline</dt><dd>{collected ? 'Available' : 'No observation is shown as growth.'}</dd></div>
-                      </dl>
-                      {admission?.eligible === false ? (
-                        <p className="ugc-inf-callout" role="status">
-                          {admission.message}
-                          {admission.nextEligibleAt ? ` Next eligible time: ${whenStamp(admission.nextEligibleAt)}` : ''}
-                        </p>
-                      ) : null}
-                    </>
-                  ) : null}
-                  {collectionMode === 'register_only' ? (
-                    <p className="ugc-inf-hint">No content is collected and no provider request is made. You can collect the latest posts or the full history later from the influencer page.</p>
-                  ) : null}
-                  {collectionMode === 'historical' && registration?.id && verified ? (
-                    <HistoricalCollection accountId={registration.id} variant="wizard" onStateChange={setHistoricalState} />
-                  ) : null}
-                  {!verified ? <p className="ugc-inf-hint">Verification has to be stored before collection can be requested.</p> : null}
-                </div>
-              ) : null}
-
-              {step === 4 ? (
-                <form id="ugc-onboard-schedule" className="ugc-inf-form" onSubmit={saveSchedule}>
-                  <label className="ugc-hist-check">
-                    <input type="checkbox" checked={autoSync} onChange={(event) => setAutoSync(event.target.checked)} aria-label="Automatically synchronize new posts" />
-                    <span><strong>Automatically synchronize new posts</strong> at 6:00 AM IST and 4:00 PM IST. New posts are retrieved and their metrics are updated.</span>
-                  </label>
-                  <dl className="ugc-inf-facts">
-                    <div><dt>Schedule</dt><dd>{autoSync ? '6:00 AM IST and 4:00 PM IST, every day.' : 'Off. Collect manually from the influencer page.'}</dd></div>
-                    <div><dt>Next collection</dt><dd>{autoSync ? (admission?.nextEligibleAt ? whenStamp(admission.nextEligibleAt) : 'The next 6:00 AM or 4:00 PM IST window.') : 'Not scheduled.'}</dd></div>
-                    <div><dt>Genre classification</dt><dd>New posts are queued for classification automatically.</dd></div>
-                  </dl>
-                  <p className="ugc-inf-hint">Pause or stop all automation at any time from Automation settings.</p>
-                </form>
-              ) : null}
-
-              {step === 5 ? (
-                <div className="ugc-inf-stage-stack">
-                  <p>{verified && collectionDone ? 'The influencer is verified and the collection choice is recorded.' : 'The influencer remains pending verification and collection.'}</p>
-                  <ul className="ugc-inf-outcomes">
-                    <li className={registration ? 'is-done' : 'is-pending'}>Account registration {registration ? 'completed' : 'was not stored'}.</li>
-                    <li className={verified ? 'is-done' : 'is-pending'}>Identity verification {verified ? 'completed' : 'is pending'}.</li>
-                    <li className={collectionDone ? 'is-done' : 'is-pending'}>{collectionMode === 'register_only'
-                      ? `Account registered without collecting content${registerOnlyDone ? ', as chosen' : ''}.`
-                      : (collectionMode === 'historical'
-                        ? `Historical collection ${historicalDone ? 'is confirmed. Progress is shown on the influencer page.' : 'has not been confirmed'}.`
-                        : `Initial collection ${collected ? 'completed' : 'is not stored'}.`)}</li>
-                    <li className="is-done">Automatic synchronization was saved {autoSync ? 'on (6:00 AM IST and 4:00 PM IST)' : 'off'}.</li>
-                  </ul>
-                  {(status?.blockers || []).map((reason) => <p key={reason} className="ugc-inf-hint">{reason}</p>)}
+                  <div className="ugc-onboard-finish-rows" aria-label="Onboarding finalization status">
+                    <div className="ugc-onboard-finish-row">
+                      <div>
+                        <strong>Identity verification</strong>
+                        <p>{verified ? `Verified · @${status.identity.username} (${status.identity.platformAccountId})` : 'Pending verification'}</p>
+                      </div>
+                      <span className={`ugc-onboard-pill is-${verified ? 'ok' : 'wait'}`}>{verified ? 'Verified' : 'Pending'}</span>
+                    </div>
+                    <div className="ugc-onboard-finish-row">
+                      <div>
+                        <strong>Historical content collection</strong>
+                        <p>{historicalRow.detail}</p>
+                      </div>
+                      <span className={`ugc-onboard-pill is-${historicalRow.tone}`}>{historicalRow.label}</span>
+                    </div>
+                    <div className="ugc-onboard-finish-row">
+                      <div>
+                        <strong>AI genre classification</strong>
+                        <p>{classificationRow.detail}</p>
+                      </div>
+                      <span className={`ugc-onboard-pill is-${classificationRow.tone}`}>{classificationRow.label}</span>
+                    </div>
+                    <div className="ugc-onboard-finish-row">
+                      <div>
+                        <strong>Automatic synchronization</strong>
+                        <p>{syncRow.detail}</p>
+                      </div>
+                      <span className={`ugc-onboard-pill is-${syncRow.tone}`}>{syncRow.label}</span>
+                    </div>
+                  </div>
                 </div>
               ) : null}
 
@@ -888,7 +939,7 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
                 <span className="ugc-inf-meter" aria-hidden="true">
                   {STEPS.map(([label], index) => <i key={label} className={index === step ? 'is-current' : index < step ? 'is-reached' : ''} />)}
                 </span>
-                <span>Step {step + 1} of 6</span>
+                <span>Step {step + 1} of 4</span>
               </>
             )}
           </p>
@@ -910,29 +961,28 @@ export default function InfluencerOnboarding({ onClose, admission = null, existi
               <button type="submit" form="ugc-onboard-account" className="ugc-btn is-primary">Review account</button>
             ) : null}
             {step === 1 ? <button type="button" className="ugc-btn" onClick={() => { setError(''); setStep(0); }}>Back</button> : null}
-            {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={submitRegistration} disabled={saving}>{saving ? 'Checking…' : 'Register influencer'}</button> : null}
-            {step === 2 ? <button type="button" className="ugc-btn" onClick={requestVerification} disabled={saving || verified}>{saving ? 'Checking…' : 'Request verification'}</button> : null}
-            {step === 2 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(3); }} disabled={!verified}>Continue</button> : null}
-            {step === 3 && collectionMode === 'latest_five' ? (
-              <button type="button" className="ugc-btn" onClick={requestCollection} disabled={saving || !verified || collected}>
-                {admission?.eligible === false ? 'Collection waiting' : (saving ? 'Checking…' : 'Request initial collection')}
+            {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={submitRegistration} disabled={saving}>{saving ? 'Registering…' : 'Register influencer'}</button> : null}
+            {step === 2 ? (
+              <button type="button" className="ugc-btn is-primary" onClick={requestVerification} disabled={saving || finalizing || verified}>
+                {saving ? 'Verifying…' : (finalizing ? 'Finalizing…' : (failedVerification ? 'Retry verification' : 'Request verification'))}
               </button>
             ) : null}
-            {step === 3 && collectionMode === 'register_only' ? (
-              <button type="button" className="ugc-btn" onClick={saveRegisterOnly} disabled={saving || !verified || registerOnlyDone}>
-                {saving ? 'Saving…' : (registerOnlyDone ? 'Register only saved' : 'Register account only')}
+            {step === 3 && canRetryFinalization ? (
+              <button type="button" className="ugc-btn" onClick={retryFinalization} disabled={saving || finalizing}>
+                {finalizing ? 'Retrying…' : 'Retry finalization'}
               </button>
             ) : null}
-            {step === 3 ? <button type="button" className="ugc-btn is-primary" onClick={() => { setError(''); setStep(4); }} disabled={!collectionDone}>Continue</button> : null}
-            {step === 4 ? <button type="submit" form="ugc-onboard-schedule" className="ugc-btn is-primary" disabled={saving || !verified || !collectionDone}>{saving ? 'Saving…' : 'Finish'}</button> : null}
-            {step === 5 && registration?.creatorId ? <Link className="ugc-btn is-primary" to={`/ugc/admin/creators/${registration.creatorId}`}>Open influencer</Link> : null}
-            {step === 5 ? <Link className="ugc-btn" to="/ugc/admin/sync">Collection history</Link> : null}
-            {step === 5 ? <button type="button" className="ugc-btn" onClick={() => onClose(Boolean(registration))}>Return to directory</button> : null}
+            {step === 3 && registration?.creatorId ? (
+              <Link className="ugc-btn" to={`/ugc/admin/creators/${registration.creatorId}?section=collection`}>View collection progress</Link>
+            ) : null}
+            {step === 3 ? (
+              <button type="button" className="ugc-btn is-primary" onClick={() => onClose(Boolean(registration))}>Done</button>
+            ) : null}
           </div>
         </footer>
       </div>
     </div>
   );
 
-  return createPortal(dialog, document.body);
+  return portalTarget ? createPortal(dialog, portalTarget) : dialog;
 }
