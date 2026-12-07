@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import YouTubeDashboard from './YouTubeDashboard'
@@ -155,11 +155,11 @@ afterEach(cleanup)
 describe('YouTube analytics dashboard', () => {
   it('presents the channel, compact audience figures, and separate engagement rates', () => {
     renderDashboard()
-    expect(screen.getByRole('heading', { name: 'YouTube' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'YouTube analytics' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Aditya Music' })).toBeInTheDocument()
     expect(screen.getByText('Creator · Validation creator')).toBeInTheDocument()
-    expect(screen.getByText('@adityamusic')).toBeInTheDocument()
-    expect(screen.getByTitle('37,100,000')).toHaveTextContent('37.1M')
+    expect(screen.getAllByText('@adityamusic').length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('region', { name: 'Selected channel spotlight' })).getByTitle('37,100,000')).toHaveTextContent('37.1M')
     expect(screen.getByTitle('41,486,344,812')).toHaveTextContent('41.49B')
     expect(screen.getByText('34,005')).toBeInTheDocument()
     expect(screen.getByText('50,830')).toBeInTheDocument()
@@ -173,6 +173,26 @@ describe('YouTube analytics dashboard', () => {
     expect(screen.getByRole('link', { name: /Account analytics/ })).toHaveAttribute('href', '/ugc/admin/accounts/acct-yt?ownership=owned')
     expect(screen.queryByRole('button', { name: /Select channel/ })).not.toBeInTheDocument()
     expect(document.querySelector('img')).toBeNull()
+  })
+
+  it('shows platform totals from the overview while the current directory page contains one channel', () => {
+    renderDashboard({
+      overview: { success: true, data: {
+        youtubePolicy: { derivedAnalytics: 'approval_pending' },
+        youtubeOverview: {
+          connectedChannels: 25, verifiedChannels: 20, collectedVideos: 57, reportedVideos: 42_000,
+          reportingChannels: 19, channelsWithSamples: 8, videosWithViews: 44, channelsWithViews: 7,
+          latestObservedAt: '2026-11-30T13:23:00Z',
+        },
+      } },
+    })
+    const overview = within(screen.getByRole('region', { name: 'YouTube platform totals' }))
+    expect(overview.getByText('25')).toBeInTheDocument()
+    expect(overview.getByText('42,000')).toBeInTheDocument()
+    expect(overview.getByText('44 of 57')).toBeInTheDocument()
+    expect(overview.getByText('Pending')).toBeInTheDocument()
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open analytics for Aditya Music' })).toHaveAttribute('href', '/ugc/admin/accounts/acct-yt?ownership=owned')
   })
 
   it('ranks videos by title, keeps the provider id off the label, and sizes equal counts equally', () => {
@@ -262,7 +282,7 @@ describe('YouTube analytics dashboard', () => {
         posting: { status: 'withheld', reason: 'derived_analytics_approval_pending', label: 'withheld', timezone: 'Asia/Kolkata', latestPublishedAt: '2026-11-30T13:23:00.000Z' },
       }),
     })
-    expect(screen.getByRole('heading', { name: 'Detailed analytics pending approval' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Analytics availability' })).toBeInTheDocument()
     expect(screen.getByText('Derived performance metrics are currently withheld.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Observed performance' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Top-performing videos' })).not.toBeInTheDocument()
@@ -270,8 +290,8 @@ describe('YouTube analytics dashboard', () => {
     expect(screen.queryByRole('button', { name: 'Views' })).not.toBeInTheDocument()
     expect(screen.queryByText('50,830')).not.toBeInTheDocument()
     expect(screen.queryByText('2.23%')).not.toBeInTheDocument()
-    expect(screen.getByText('37.1M')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Collection details' })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Selected channel spotlight' })).getByText('37.1M')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Collection intelligence' })).toBeInTheDocument()
     fireEvent.click(screen.getByText('View analytics availability'))
     expect(screen.getByText('Video rankings.')).toBeInTheDocument()
     expect(screen.getByText('Publishing weekday and hour distributions.')).toBeInTheDocument()

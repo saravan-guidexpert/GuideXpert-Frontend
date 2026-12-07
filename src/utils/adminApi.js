@@ -152,6 +152,18 @@ function readOptions(options = {}) {
   return request;
 }
 
+export const listUgcInstagramAccounts = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/instagram/accounts${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcInstagramAnalytics = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/instagram${ugcQuery(params)}`, readOptions(options), token);
+};
+
+export const getUgcYouTubeOverview = async (token = getStoredToken(), options = {}) => {
+  return adminRequest('/ugc/analytics/overview?scope=youtube', readOptions(options), token);
+};
+
 export const getUgcAnalyticsOverview = async (token = getStoredToken(), options = {}) => {
   return adminRequest('/ugc/analytics/overview', readOptions(options), token);
 };
@@ -312,6 +324,10 @@ export const postUgcGenreReview = async (payload, token = getStoredToken()) => {
     method: 'POST',
     body: JSON.stringify(payload || {}),
   }, token);
+};
+
+export const listUgcContentStudio = async (params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/content/studio${ugcQuery(params)}`, readOptions(options), token);
 };
 
 export const listUgcContentLibrary = async (params, token = getStoredToken(), options = {}) => {

@@ -1,112 +1,110 @@
-import { useEffect, useState } from 'react';
-import { listUgcContentLibrary, listUgcCreators } from '../../../utils/adminApi';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { listUgcContentStudio, listUgcCreators } from '../../../utils/adminApi';
 import { useUgcFilters } from '../analytics/filters';
 import ContentLibraryStudio from './ContentLibraryStudio';
-
-function libraryKey(filters) {
-  return JSON.stringify({
-    q: filters.q,
-    platform: filters.platform,
-    creator: filters.creator,
-    account: filters.account,
-    ownership: filters.ownership,
-    format: filters.format,
-    publishedFrom: filters.publishedFrom,
-    publishedTo: filters.publishedTo,
-    observedAt: filters.observedAt,
-    sort: filters.sort,
-    page: filters.page,
-    timezone: filters.timezone,
-    primaryGenre: filters.primaryGenre,
-    secondaryGenre: filters.secondaryGenre,
-    topic: filters.topic,
-    language: filters.language,
-    classificationStatus: filters.classificationStatus,
-    reviewStatus: filters.reviewStatus,
-  });
-}
+import { dayBoundary, dayKey, publicationPreset, visibleDates } from './contentStudioDates';
 
 export default function ContentLibraryPage() {
   const { filters, update, query } = useUgcFilters();
   const [draft, setDraft] = useState(filters.q);
   const [snapshot, setSnapshot] = useState(null);
   const [creators, setCreators] = useState(null);
-  const key = libraryKey(filters);
+  const [directorySearch, setDirectorySearch] = useState('');
+  const [refreshAt, setRefreshAt] = useState(() => Date.now());
+  const now = new Date(refreshAt);
+  let zone = filters.timezone;
+  try { dayKey(now, zone); } catch { zone = 'Asia/Kolkata'; }
+  const today = dayKey(now, zone);
+  const anchor = /^\d{4}-\d{2}-\d{2}$/.test(filters.anchor) && Number.isFinite(Date.parse(filters.anchor)) ? filters.anchor : today;
+  const scale = ['month', 'week', 'day'].includes(filters.scale) ? filters.scale : 'month';
+  const dates = visibleDates(anchor, scale);
+  const view = ['calendar', 'gallery', 'studio', 'table'].includes(filters.libraryView) ? filters.libraryView : 'calendar';
+  const selectedDate = filters.libraryDay || (view === 'calendar' ? anchor : '');
+  const mode = ['published', 'collected', 'updated', 'classified'].includes(filters.mode) ? filters.mode : 'published';
+  const [activityStart, activityEnd] = filters.activityWindow === 'custom'
+    ? [filters.activityStart, filters.activityEnd] : publicationPreset(filters.activityWindow || 'today', today);
+  const activityFrom = filters.activityWindow === '24h' ? new Date(refreshAt - 86400000).toISOString() : dayBoundary(activityStart, zone);
+  const activityTo = filters.activityWindow === '24h' ? now.toISOString() : dayBoundary(activityEnd, zone, true);
+  const calendarFrom = selectedDate && selectedDate < dates[0] ? selectedDate : dates[0];
+  const calendarTo = selectedDate && selectedDate > dates.at(-1) ? selectedDate : dates.at(-1);
+  const visible = view === 'calendar' && (Date.parse(calendarTo) - Date.parse(calendarFrom)) <= 42 * 86400000;
+  const request = JSON.stringify(query({
+    timezone: zone,
+    sort: filters.librarySort || (filters.sort === 'likes' ? 'publishedAt' : filters.sort),
+    publishedFrom: dayBoundary(filters.publishedFrom, zone),
+    publishedTo: dayBoundary(filters.publishedTo, zone, true),
+    observedAt: dayBoundary(filters.observedAt, zone, true),
+    q: filters.q, creatorId: filters.creator, accountId: filters.account,
+    primaryGenre: filters.primaryGenre, secondaryGenre: filters.secondaryGenre, detailedGenre: filters.detailedGenre,
+    topic: filters.topic, language: filters.language, classificationStatus: filters.classificationStatus, reviewStatus: filters.reviewStatus,
+    minLikes: filters.minLikes, maxLikes: filters.maxLikes, minViews: filters.minViews, minComments: filters.minComments,
+    evidenceMode: filters.evidenceMode, contentIntent: filters.contentIntent, undated: filters.undated,
+    calendarFrom: visible ? calendarFrom : undefined, calendarTo: visible ? calendarTo : undefined,
+    day: selectedDate, mode, activity: filters.activity, activityFrom, activityTo,
+  }, { includePage: true }));
+  const key = request + ':' + refreshAt;
+  const loading = snapshot?.key !== key;
+  const updateSearch = useEffectEvent((value) => {
+    if (value.trim() !== filters.q) update({ q: value.trim() });
+  });
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (draft !== filters.q) update({ q: draft });
-    }, 300);
+    const timer = setTimeout(() => updateSearch(draft), 300);
     return () => clearTimeout(timer);
-  }, [draft, filters.q]);
+  }, [draft]);
 
   useEffect(() => {
     const controller = new AbortController();
-    listUgcContentLibrary(query({
-      q: filters.q || undefined,
-      creatorId: filters.creator || undefined,
-      accountId: filters.account || undefined,
-      primaryGenre: filters.primaryGenre || undefined,
-      secondaryGenre: filters.secondaryGenre || undefined,
-      topic: filters.topic || undefined,
-      language: filters.language || undefined,
-      classificationStatus: filters.classificationStatus || undefined,
-      reviewStatus: filters.reviewStatus || undefined,
-    }, { includePage: true }), undefined, { signal: controller.signal }).then((response) => {
+    const settle = (response) => {
       if (controller.signal.aborted || response?.aborted) return;
-      setSnapshot({ key, response });
-    });
+      setSnapshot((previous) => ({
+        key, data: response?.success ? response.data : previous?.data,
+        refreshed: response?.success ? Date.now() : previous?.refreshed,
+        error: response?.success ? '' : response?.message || 'The content library could not be loaded.',
+      }));
+    };
+    listUgcContentStudio(JSON.parse(request), undefined, { signal: controller.signal }).then(settle, () => settle(null));
     return () => controller.abort();
-  }, [key]);
+  }, [key, request]);
 
   useEffect(() => {
-    if (typeof listUgcCreators !== 'function') return undefined;
-    let active = true;
-    listUgcCreators({ status: 'active', page: '1', limit: '100' }).then((response) => {
-      if (!active) return;
-      setCreators(response?.success ? response.data?.creators || [] : []);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      listUgcCreators({ status: 'active', q: directorySearch.trim(), page: '1', limit: '100' }, undefined, { signal: controller.signal }).then((response) => {
+        if (!controller.signal.aborted) setCreators(response?.success ? response.data?.creators || [] : []);
+      });
+    }, directorySearch ? 250 : 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [directorySearch]);
 
-  const current = snapshot?.key === key ? snapshot.response : null;
+  function change(patch) {
+    if (patch.libraryDay && view === 'calendar') patch = { ...patch, anchor: patch.libraryDay };
+    if (patch.publishedFrom || patch.publishedTo) patch = { ...patch, anchor: (patch.publishedTo || patch.publishedFrom).slice(0, 10), libraryDay: '' };
+    update(patch);
+  }
 
   function reset() {
     setDraft('');
-    update({
-      q: '',
-      platform: '',
-      creator: '',
-      account: '',
-      ownership: '',
-      format: '',
-      publishedFrom: '',
-      publishedTo: '',
-      observedAt: '',
-      sort: '',
-      timezone: '',
-      primaryGenre: '',
-      secondaryGenre: '',
-      topic: '',
-      language: '',
-      classificationStatus: '',
-      reviewStatus: '',
-    });
+    setDirectorySearch('');
+    update(Object.fromEntries(Object.keys(filters).filter((key) => !['libraryView', 'anchor', 'scale', 'mode'].includes(key)).map((key) => [key, ''])));
   }
 
   return (
     <ContentLibraryStudio
-      loading={!current}
-      error={current && !current.success ? (current.message || 'The content library could not be loaded.') : ''}
-      result={current?.success ? current.data : null}
-      filters={filters}
+      loading={loading}
+      error={loading ? '' : snapshot?.error || ''}
+      result={snapshot?.data}
+      filters={{ ...filters, timezone: zone, sort: filters.librarySort || (filters.sort === 'likes' ? 'publishedAt' : filters.sort) }}
       draft={draft}
       creators={creators}
+      directorySearch={directorySearch}
+      onDirectorySearch={setDirectorySearch}
       onDraft={setDraft}
-      onChange={update}
+      onChange={change}
       onReset={reset}
+      calendar={{ today, anchor, scale, dates, selectedDate, mode, view }}
+      refreshed={snapshot?.refreshed}
+      onRefresh={() => setRefreshAt(Date.now())}
     />
   );
 }

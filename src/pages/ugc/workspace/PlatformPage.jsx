@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { getUgcAnalyticsAccount, listUgcAnalyticsCreators } from '../../../utils/adminApi';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { getUgcAnalyticsAccount, getUgcYouTubeOverview, listUgcAnalyticsCreators } from '../../../utils/adminApi';
 import { useUgcFilters } from '../analytics/filters';
 import InstagramDashboard from './InstagramDashboard';
 import YouTubeDashboard from './YouTubeDashboard';
@@ -15,11 +15,24 @@ export default function PlatformPage({ platform }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  const [overview, setOverview] = useState(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (draft !== filters.q) update({ q: draft, platform });
-    }, 300);
+    if (platform !== 'youtube') return undefined;
+    const controller = new AbortController();
+    const settle = (result) => {
+      if (!controller.signal.aborted) setOverview(result);
+    };
+    getUgcYouTubeOverview(undefined, { signal: controller.signal }).then(settle, () => settle({ success: false }));
+    return () => controller.abort();
+  }, [platform, attempt]);
+
+  const applySearch = useEffectEvent((value) => {
+    if (value !== filters.q) update({ q: value, platform });
+  });
+
+  useEffect(() => {
+    const timer = setTimeout(() => applySearch(draft), 300);
     return () => clearTimeout(timer);
   }, [draft]);
 
@@ -48,15 +61,16 @@ export default function PlatformPage({ platform }) {
   const rows = (directory?.creators || []).flatMap((creator) => creator.accounts.map((account) => ({ creator, account })));
   const selected = rows.find((row) => row.account.accountId === filters.account) || rows[0];
 
+  const selectedId = selected?.account?.accountId;
+  const reportQuery = JSON.stringify(query({ platform }));
   useEffect(() => {
-    if (!selected) return undefined;
+    if (!selectedId) return undefined;
     const controller = new AbortController();
-    const accountId = selected.account.accountId;
-    getUgcAnalyticsAccount(accountId, query({ platform }), undefined, { signal: controller.signal }).then((result) => {
+    getUgcAnalyticsAccount(selectedId, JSON.parse(reportQuery), undefined, { signal: controller.signal }).then((result) => {
       if (controller.signal.aborted) return;
       if (!result.success) {
         setReport(null);
-        setReportError({ accountId, message: result.message || 'The account analytics could not be retrieved.' });
+        setReportError({ accountId: selectedId, message: result.message || 'The account analytics could not be retrieved.' });
         return;
       }
       setReportError(null);
@@ -64,7 +78,7 @@ export default function PlatformPage({ platform }) {
       if (workspace) workspace.setObservedAt(result.data.accountOverview?.observation?.latestObservedAt || null);
     });
     return () => controller.abort();
-  }, [selected?.account?.accountId, filters.ownership, filters.format, filters.publishedFrom, filters.publishedTo, filters.observedAt, filters.sort, filters.timezone, platform]);
+  }, [selectedId, reportQuery, attempt, workspace]);
 
   const shared = {
     loading,
@@ -87,5 +101,5 @@ export default function PlatformPage({ platform }) {
 
   const scoped = filters.ownership !== 'associated'
     || Boolean(filters.format || filters.publishedFrom || filters.publishedTo || filters.observedAt);
-  return <YouTubeDashboard {...shared} scoped={scoped} />;
+  return <YouTubeDashboard {...shared} scoped={scoped} overview={overview} />;
 }
