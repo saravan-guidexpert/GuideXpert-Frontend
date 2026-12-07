@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../../utils/adminApi', () => ({
@@ -7,6 +7,7 @@ vi.mock('../../../utils/adminApi', () => ({
   listUgcLifecycleAccounts: vi.fn(),
   listUgcAccountDeletionHistory: vi.fn(),
   listUgcPendingAccountDeletions: vi.fn(),
+  advanceUgcAccountDeletion: vi.fn(),
   getUgcStatus: vi.fn(),
   listUgcDeletionRequests: vi.fn(),
   createUgcDeletionRequest: vi.fn(),
@@ -17,6 +18,8 @@ import {
   getUgcAccountLifecycleDashboard,
   getUgcStatus,
   listUgcAccountDeletionHistory,
+  listUgcPendingAccountDeletions,
+  advanceUgcAccountDeletion,
   listUgcDeletionRequests,
   listUgcLifecycleAccounts,
   processUgcDeletionRequest,
@@ -77,5 +80,20 @@ describe('UGC deletion requests', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Review request' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/Stored data was not deleted/)
     expect(processUgcDeletionRequest).toHaveBeenCalledWith('req-1')
+  })
+
+  it('polls deletion progress without advancing jobs from the browser', async () => {
+    mockWorkspace()
+    getUgcStatus.mockResolvedValue({ success: true, data: { operator: { role: 'Super Admin' } } })
+    listUgcPendingAccountDeletions.mockResolvedValue({
+      success: true,
+      data: { deletions: [{ id: 'deletion-1', status: 'processing' }] },
+    })
+
+    render(<MemoryRouter><DeletionPage /></MemoryRouter>)
+
+    expect(await screen.findByText(/1 deletion in the recoverable processing queue/i)).toBeTruthy()
+    await waitFor(() => expect(listUgcPendingAccountDeletions).toHaveBeenCalled())
+    expect(advanceUgcAccountDeletion).not.toHaveBeenCalled()
   })
 })

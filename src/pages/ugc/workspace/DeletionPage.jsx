@@ -342,14 +342,8 @@ export default function DeletionPage() {
       if (!stopped && result.success) {
         const pendingRows = result.data.deletions || [];
         setPending(pendingRows);
-        for (const deletion of pendingRows) {
-          if (stopped) break;
-          await advanceUgcAccountDeletion(deletion.id);
-        }
         if (!stopped && pendingRows.length) {
           await Promise.all([loadCounts(), loadHistory()]);
-          const latest = await listUgcPendingAccountDeletions();
-          if (!stopped && latest.success) setPending(latest.data.deletions || []);
         }
       }
       running = false;
@@ -422,7 +416,7 @@ export default function DeletionPage() {
       return;
     }
     closePreview();
-    await afterLifecycleChange(`Deletion ${result.data.deletion?.reference || ''} queued. The workspace is processing it in recoverable batches.`);
+    await afterLifecycleChange(`Deletion ${result.data.deletion?.reference || ''} queued. The backend processes it in recoverable batches, even when this page is closed.`);
     setTab('history');
   }
 
