@@ -180,7 +180,13 @@ export default function AccountStudio({
   return (
     <div className="ugc-acct">
       {overview.creator?.id ? (
-        <Link className="ugc-acct-back" to={`/ugc/admin/creators/${overview.creator.id}${search ? `?${search}` : ''}`}>Back to creator</Link>
+        <div className="ugc-acct-nav-bar">
+          <Link className="ugc-acct-back" to={`/ugc/admin/creators/${overview.creator.id}${search ? `?${search}` : ''}`}>Back to creator</Link>
+          <div className="ugc-acct-nav-links">
+            <Link className="ugc-acct-back" to={`/ugc/admin/creators/${overview.creator.id}?section=accounts`}>Manage accounts</Link>
+            <Link className="ugc-acct-back" to={`/ugc/admin/creators/${overview.creator.id}?section=collection&account=${overview.account.id}`}>Collection &amp; Sync</Link>
+          </div>
+        </div>
       ) : null}
       <Profile report={report} filters={filters} />
       <PerformancePanel data={performance} error={performanceError} loading={performanceLoading} title="Influencer performance" />

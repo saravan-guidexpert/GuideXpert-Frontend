@@ -46,7 +46,7 @@ const UgcLoginPage = lazy(() => import('./pages/ugc/workspace/UgcLoginPage'));
 const UgcWorkspaceLayout = lazy(() => import('./pages/ugc/workspace/UgcWorkspaceLayout'));
 const UgcLegacyRedirect = lazy(() => import('./pages/ugc/workspace/UgcLegacyRedirect'));
 const UgcOverviewPage = lazy(() => import('./pages/ugc/analytics/OverviewPage'));
-const UgcCreatorsPage = lazy(() => import('./pages/ugc/UgcCreatorsPage'));
+const UgcCreatorsRedirect = lazy(() => import('./pages/ugc/workspace/UgcCreatorsRedirect'));
 const UgcInfluencersPage = lazy(() => import('./pages/ugc/InfluencerManagement'));
 const UgcCreatorAnalyticsPage = lazy(() => import('./pages/ugc/analytics/CreatorPage'));
 const UgcAccountAnalyticsPage = lazy(() => import('./pages/ugc/analytics/AccountPage'));
@@ -679,7 +679,8 @@ function App() {
           <Route path="/ugc/admin" element={<Suspense fallback={<UgcBarLoader label="Loading UGC workspace" />}><UgcWorkspaceLayout /></Suspense>}>
             <Route index element={<Suspense fallback={null}><UgcOverviewPage /></Suspense>} />
             <Route path="influencers" element={<Suspense fallback={null}><UgcInfluencersPage /></Suspense>} />
-            <Route path="creators" element={<Suspense fallback={null}><UgcCreatorsPage /></Suspense>} />
+            <Route path="influencers/:creatorId" element={<Suspense fallback={null}><UgcCreatorAnalyticsPage /></Suspense>} />
+            <Route path="creators" element={<Suspense fallback={null}><UgcCreatorsRedirect /></Suspense>} />
             <Route path="creators/:creatorId" element={<Suspense fallback={null}><UgcCreatorAnalyticsPage /></Suspense>} />
             <Route path="instagram" element={<Suspense fallback={null}><UgcPlatformPage platform="instagram" /></Suspense>} />
             <Route path="youtube" element={<Suspense fallback={null}><UgcPlatformPage platform="youtube" /></Suspense>} />
