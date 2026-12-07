@@ -4,6 +4,7 @@ import {
   LuArrowRight,
   LuArrowUpRight,
   LuCalendar,
+  LuChevronLeft,
   LuChevronRight,
   LuClapperboard,
   LuEllipsis,
@@ -29,7 +30,7 @@ import OriginalLinkActions from '../OriginalLink.jsx';
 import { resolveThumbnail } from '../originalLink.js';
 import ContentPublishingCalendar, { ContentActivity, PublicationRangeCalendars } from './ContentPublishingCalendar';
 import { publicationPreset } from './contentStudioDates';
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 const COLUMN_KEY = 'ugc-content-library-columns';
 const COLUMN_FIELDS = [
@@ -166,11 +167,6 @@ function activitySummaryForItem(item, preferredKey) {
 
 function activityLabel(item) {
   return activitySummaryForItem(item)?.label || '';
-}
-
-function genreChip(item) {
-  if (!item.classification || item.classification.availability !== 'present') return null;
-  return labelFromKey(item.classification.primaryGenre || item.classification.status);
 }
 
 function metricState(metric) {
@@ -816,7 +812,8 @@ function MediaCard({ item, timezone, preferredActivity, onOpen }) {
   );
 }
 
-function CardStat({ icon: Icon, label, metric }) {
+function CardStat({ icon, label, metric }) {
+  const StatIcon = icon;
   const state = metricState(metric);
   const valid = state.kind === 'present' || state.kind === 'zero';
   const compact = state.kind === 'present' && typeof metric?.value === 'number'
@@ -828,7 +825,7 @@ function CardStat({ icon: Icon, label, metric }) {
   return (
     <div className="cs-card-stat" title={title}>
       <span className="cs-card-stat-top">
-        <Icon size={12} aria-hidden="true" />
+        <StatIcon size={12} aria-hidden="true" />
         <strong className={valid ? undefined : 'is-muted'} aria-label={title}>{shown}</strong>
       </span>
       <span className="cs-card-stat-label">{label}</span>
@@ -840,36 +837,70 @@ function MetricTrend({ item, timezone }) {
   if (item.platform !== 'instagram') return null;
   const observations = item.observations || [];
   const [previous, latest] = observations;
-  const definitions = [['likeCount', 'Likes', '#7652B5'], ['commentCount', 'Comments', '#C13584'], ['viewCount', 'Views', '#166534']];
+  const definitions = [
+    ['likeCount', 'Likes', '#7652B5'],
+    ['commentCount', 'Comments', '#0284C7'],
+    ['viewCount', 'Views', '#059669'],
+  ];
   const value = (row, field) => ['present', 'zero'].includes(row[field]?.availability) && Number.isFinite(row[field].value) ? row[field].value : null;
   const comparable = previous && latest && Date.parse(previous.observedAt) < Date.parse(latest.observedAt)
     ? definitions.filter(([key]) => value(previous, key) != null && value(latest, key) != null) : [];
-  if (!comparable.length) return <p className="ugc-lib-fine">Performance history requires two comparable observations.</p>;
+  if (!comparable.length) return <p className="cs-inspector-note">Performance history requires two comparable observations.</p>;
   const data = observations.map((row) => Object.fromEntries([['at', row.observedAt], ...comparable.map(([key]) => [key, value(row, key)])]));
   return (
-    <section className="cs-metric-trend">
-      <h3>Performance change</h3>
-      <p>{formatTimestamp(previous.observedAt, timezone)} – {formatTimestamp(latest.observedAt, timezone)}</p>
-      <dl>
-        {comparable.map(([key, label]) => {
+    <section className="cs-metric-trend" aria-label="Performance change">
+      <div className="cs-trend-head">
+        <h3>Performance change</h3>
+        <span className="cs-trend-window">{formatTimestamp(previous.observedAt, timezone)} – {formatTimestamp(latest.observedAt, timezone)}</span>
+      </div>
+      <dl className="cs-trend-deltas">
+        {comparable.map(([key, label, color]) => {
           const first = value(previous, key);
           const change = value(latest, key) - first;
+          const tone = change > 0 ? 'is-up' : change < 0 ? 'is-down' : 'is-flat';
           return (
             <div key={key}>
-              <dt>{label}</dt>
-              <dd>{change > 0 && '+'}{formatNumber(change)}{first > 0 && ` · ${formatPercent(change / first * 100)}`}</dd>
+              <dt><i style={{ background: color }} aria-hidden="true" />{label}</dt>
+              <dd className={tone}>
+                {change > 0 && '+'}{formatNumber(change)}
+                {first > 0 ? <span> ({formatPercent(change / first * 100)})</span> : null}
+              </dd>
             </div>
           );
         })}
       </dl>
-      <ResponsiveContainer width="100%" height={165}>
-        <LineChart data={data}>
-          <XAxis dataKey="at" hide />
-          <YAxis width={54} />
-          <Tooltip labelFormatter={(at) => formatTimestamp(at, timezone)} />
-          {comparable.map(([key, name, color]) => <Line key={key} dataKey={key} name={name} stroke={color} isAnimationActive={false} />)}
-        </LineChart>
-      </ResponsiveContainer>
+      <div className="cs-trend-chart">
+        <ResponsiveContainer width="100%" height={132}>
+          <LineChart data={data} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--studio-border)" />
+            <XAxis dataKey="at" hide />
+            <YAxis width={48} tick={{ fontSize: 10.5, fill: 'var(--studio-muted)' }} axisLine={false} tickLine={false} />
+            <Tooltip
+              labelFormatter={(at) => formatTimestamp(at, timezone)}
+              contentStyle={{
+                background: 'var(--studio-surface)',
+                border: '1px solid var(--studio-border)',
+                borderRadius: 8,
+                fontSize: 12,
+                boxShadow: 'var(--studio-shadow-sm)',
+              }}
+            />
+            {comparable.map(([key, name, color]) => (
+              <Line
+                key={key}
+                type="monotone"
+                dataKey={key}
+                name={name}
+                stroke={color}
+                strokeWidth={1.75}
+                dot={false}
+                activeDot={{ r: 3.5 }}
+                isAnimationActive={false}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </section>
   );
 }
@@ -891,18 +922,21 @@ function Masthead({ view, onView }) {
           <p className="ugc-x-deck">Discover publications and stored performance across your tracked creators.</p>
         </div>
         <div className="ugc-x-switch" role="group" aria-label="Content view">
-          {views.map(([key, title, Icon]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={view === key}
-              className={view === key ? 'is-selected' : ''}
-              onClick={() => onView(key)}
-            >
-              <Icon size={14} aria-hidden="true" />
-              <span>{title}</span>
-            </button>
-          ))}
+          {views.map(([key, title, ViewIcon]) => {
+            const TabIcon = ViewIcon;
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={view === key}
+                className={view === key ? 'is-selected' : ''}
+                onClick={() => onView(key)}
+              >
+                <TabIcon size={14} aria-hidden="true" />
+                <span>{title}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </header>
@@ -923,18 +957,21 @@ function Summary({ summary, loading, platform }) {
 
   return (
     <section className="cs-kpis" aria-label="Content summary" aria-busy={loading ? 'true' : 'false'}>
-      {stats.map(([label, metricValue, scope, Icon, tone]) => (
-        <article className="cs-kpi" key={label}>
-          <div className="cs-kpi-top">
-            <span className={`cs-kpi-icon is-${tone}`} aria-hidden="true">
-              <Icon size={16} />
-            </span>
-            <strong>{metricValue}</strong>
-          </div>
-          <span className="cs-kpi-label">{label}</span>
-          <span className="cs-kpi-sub">{scope}</span>
-        </article>
-      ))}
+      {stats.map(([label, metricValue, scope, StatIcon, tone]) => {
+        const CardIcon = StatIcon;
+        return (
+          <article className="cs-kpi" key={label}>
+            <div className="cs-kpi-top">
+              <span className={`cs-kpi-icon is-${tone}`} aria-hidden="true">
+                <CardIcon size={16} />
+              </span>
+              <strong>{metricValue}</strong>
+            </div>
+            <span className="cs-kpi-label">{label}</span>
+            <span className="cs-kpi-sub">{scope}</span>
+          </article>
+        );
+      })}
     </section>
   );
 }
@@ -1030,7 +1067,7 @@ function Command({
           <input
             aria-label="Search title or caption"
             value={draft}
-            placeholder="Search titles, creators or keywords..."
+            placeholder="Search posts, creators or keywords..."
             onChange={(event) => onDraft(event.target.value)}
           />
           {draft ? (
@@ -1439,26 +1476,34 @@ function MetricValue({ metric, compact = false }) {
 
 function Performance({ item, compact = false }) {
   return (
-    <div className="ugc-lib-metrics" aria-label="Observed performance">
-      <div><MetricValue metric={item.likes} compact={compact} /><span>Likes</span></div>
-      <div><MetricValue metric={item.comments} compact={compact} /><span>Comments</span></div>
-      <div><MetricValue metric={item.views} compact={compact} /><span>Views</span></div>
+    <div className="cs-inspector-metrics" aria-label="Observed performance">
+      <div><span>Likes</span><MetricValue metric={item.likes} compact={compact} /></div>
+      <div><span>Comments</span><MetricValue metric={item.comments} compact={compact} /></div>
+      <div><span>Views</span><MetricValue metric={item.views} compact={compact} /></div>
     </div>
   );
 }
 
 function Engage({ item }) {
   if (item.platform !== 'instagram') return null;
-  return [['followerBased', 'Follower-based'], ['viewBased', 'View-based']].map(([key, label]) => {
-    const rate = item.engagement?.[key]?.meanOfIndividualRates;
-    if (rate?.status !== 'present' || !Number.isFinite(rate.value)) return null;
-    return (
-      <p key={key} className="ugc-lib-engage">
-        <b>{formatPercent(rate.value)}</b>
-        <span>{label}</span>
-      </p>
-    );
-  });
+  const rows = [['followerBased', 'Follower-based'], ['viewBased', 'View-based']]
+    .map(([key, label]) => {
+      const rate = item.engagement?.[key]?.meanOfIndividualRates;
+      if (rate?.status !== 'present' || !Number.isFinite(rate.value)) return null;
+      return { key, label, value: formatPercent(rate.value) };
+    })
+    .filter(Boolean);
+  if (!rows.length) return null;
+  return (
+    <div className="cs-inspector-engage" aria-label="Engagement rates">
+      {rows.map(({ key, label, value }) => (
+        <div key={key}>
+          <span>{label}</span>
+          <b>{value}</b>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function Who({ item, timezone, linked = true, rate = false }) {
@@ -1985,66 +2030,103 @@ function Details({ item, timezone, onClose, onPrevious, onNext }) {
 
   const story = caption && caption !== presentation.label ? caption : '';
   const extraTitle = title && title !== presentation.label && title !== caption ? title : '';
+  const reviewedAtText = item.classification?.reviewedAt
+    ? formatTimestamp(item.classification.reviewedAt, timezone)
+    : '';
+  const reviewStatusText = item.classification?.reviewStatus
+    ? labelFromKey(item.classification.reviewStatus)
+    : '';
+  const formatText = formatLabel(item.format);
   return (
     <div className="ugc-lib-drawer-root">
       <button type="button" className="ugc-lib-drawer-backdrop" tabIndex={-1} aria-label="Close details" onClick={onClose} />
       <aside ref={panelRef} className="ugc-lib-drawer is-detail" role="dialog" aria-modal="true" aria-labelledby="ugc-lib-detail-title">
-        <header>
-          <p><PlatformMark platform={item.platform} /> <span>{formatLabel(item.format)}</span></p>
+        <header className="cs-inspector-header">
+          <p className="cs-inspector-kicker">
+            <PlatformMark platform={item.platform} />
+            {formatText ? (
+              <>
+                <span className="cs-kicker-sep" aria-hidden="true">·</span>
+                <span>{formatText}</span>
+              </>
+            ) : null}
+          </p>
           <div className="cs-inspector-actions">
-            <button type="button" onClick={onPrevious} disabled={!onPrevious}>Previous post</button>
-            <button type="button" onClick={onNext} disabled={!onNext}>Next post</button>
-            <button type="button" className="is-close" onClick={onClose}>Close</button>
+            <div className="cs-inspector-stepper" role="group" aria-label="Post navigation">
+              <button type="button" onClick={onPrevious} disabled={!onPrevious} aria-label="Previous post" title="Previous post">
+                <LuChevronLeft size={15} aria-hidden="true" />
+              </button>
+              <button type="button" onClick={onNext} disabled={!onNext} aria-label="Next post" title="Next post">
+                <LuChevronRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+            <button type="button" className="is-close" onClick={onClose} aria-label="Close" title="Close">
+              <LuX size={15} aria-hidden="true" />
+            </button>
           </div>
         </header>
 
-        <Artwork item={item} size="inspect" label={presentation.label} />
-        <h2 id="ugc-lib-detail-title">{presentation.label}</h2>
-        <Who item={item} timezone={timezone} />
+        <div className="cs-inspector-body">
+          <Artwork item={item} size="inspect" label={presentation.label} />
 
-        {cls.statusLabel || cls.genreLabel || activity ? (
-          <div className="cs-inspector-badges">
-            {activity ? <span className="cs-activity-badge">{activity.label}</span> : null}
-            {cls.genreLabel ? <span className="cs-class-badge is-ok">{cls.genreLabel}</span> : null}
-            {cls.statusLabel ? <span className={`cs-class-badge is-${cls.tone}`}>{cls.statusLabel}</span> : null}
+          <div className="cs-inspector-intro">
+            <h2 id="ugc-lib-detail-title">{presentation.label}</h2>
+            <Who item={item} timezone={timezone} />
+            {cls.statusLabel || cls.genreLabel || activity ? (
+              <div className="cs-inspector-badges">
+                {cls.statusLabel ? (
+                  <span className={`cs-inspector-tag is-${cls.tone}`}>
+                    <i className="cs-tag-dot" aria-hidden="true" />
+                    {cls.statusLabel}
+                  </span>
+                ) : null}
+                {cls.genreLabel ? <span className="cs-inspector-tag">{cls.genreLabel}</span> : null}
+                {activity ? <span className="cs-inspector-tag is-subtle">{activity.label}</span> : null}
+              </div>
+            ) : null}
           </div>
-        ) : null}
 
-        <Performance item={item} />
-        <Engage item={item} />
-        <MetricTrend item={item} timezone={timezone} />
+          <div className="cs-inspector-metrics-card">
+            <Performance item={item} />
+            <Engage item={item} />
+          </div>
 
-        {genreChip(item) ? (
-          <p className="ugc-lib-fine">
-            {[genreChip(item), item.classification?.reviewStatus && labelFromKey(item.classification.reviewStatus),
-              item.classification?.reviewedAt && `Reviewed ${formatTimestamp(item.classification.reviewedAt, timezone)}`].filter(Boolean).join(' · ')}
-          </p>
-        ) : null}
+          <MetricTrend item={item} timezone={timezone} />
 
-        <hr className="ugc-lib-rule" />
-        <h3>Caption</h3>
-        <p className="ugc-lib-full">{story || caption || 'No caption is stored.'}</p>
-        {extraTitle ? <p className="ugc-lib-full">{extraTitle}</p> : null}
-        {description && description !== caption ? <p className="ugc-lib-full">{description}</p> : null}
+          <section className="cs-inspector-section" aria-label="Caption">
+            <h3 className="cs-inspector-section-title">Caption</h3>
+            <p className={`cs-inspector-caption${!(story || caption) ? ' is-empty' : ''}`}>
+              {story || caption || 'No caption stored.'}
+            </p>
+            {extraTitle ? <p className="cs-inspector-caption">{extraTitle}</p> : null}
+            {description && description !== caption ? <p className="cs-inspector-caption">{description}</p> : null}
+          </section>
 
-        <h3>Record</h3>
-        <dl className="ugc-lib-facts">
-          <div><dt>Creator</dt><dd>{item.creator?.displayName || 'Unavailable'}</dd></div>
-          <div><dt>Account</dt><dd>{handleText(item.account?.handle) || 'Unavailable'}</dd></div>
-          <div><dt>Published</dt><dd>{published?.full || 'No observation'}</dd></div>
-          <div><dt>Observed</dt><dd>{observed?.full || 'No observation'}</dd></div>
-          <div><dt>Plays</dt><dd><MetricValue metric={item.plays} /></dd></div>
-          <div><dt>Ownership</dt><dd>{relationshipLabel(item.relationship)}</dd></div>
-          <div><dt>Provider content ID</dt><dd>{item.platformContentId || 'Unavailable'}</dd></div>
-        </dl>
-        <p className="ugc-lib-fine">A dash is unavailable, unsupported, or withheld. A shown zero is an observed zero. Engagement appears only when a stored rate is present.</p>
-        <div className="ugc-lib-detail-links">
-          <OriginalLinkActions permalink={item.permalink} platform={item.platform} format={item.format} prominent />
-          <Link className="cs-record-link" to={`/ugc/admin/content/${item.contentId}`}>
-            <span>Open the full content record</span>
-            <LuArrowUpRight size={14} aria-hidden="true" />
-          </Link>
+          <section className="cs-inspector-section" aria-label="Record">
+            <h3 className="cs-inspector-section-title">Record</h3>
+            <dl className="cs-inspector-facts">
+              <div><dt>Creator</dt><dd>{item.creator?.displayName || 'Unavailable'}</dd></div>
+              <div><dt>Account</dt><dd>{handleText(item.account?.handle) || 'Unavailable'}</dd></div>
+              <div><dt>Published</dt><dd>{published?.full || 'No observation'}</dd></div>
+              <div><dt>Observed</dt><dd>{observed?.full || 'No observation'}</dd></div>
+              <div><dt>Plays</dt><dd><MetricValue metric={item.plays} /></dd></div>
+              <div><dt>Ownership</dt><dd>{relationshipLabel(item.relationship)}</dd></div>
+              {(reviewStatusText || reviewedAtText) ? (
+                <div><dt>Classification review</dt><dd>{[reviewStatusText, reviewedAtText].filter(Boolean).join(' · ')}</dd></div>
+              ) : null}
+              <div><dt>Provider content ID</dt><dd className="is-mono">{item.platformContentId || 'Unavailable'}</dd></div>
+            </dl>
+            <p className="cs-inspector-note">— denotes unavailable or unsupported; 0 is an observed zero.</p>
+          </section>
         </div>
+
+        <footer className="cs-inspector-footer">
+          <OriginalLinkActions permalink={item.permalink} platform={item.platform} format={item.format} prominent />
+          <Link className="cs-record-link" to={`/ugc/admin/content/${item.contentId}`} aria-label="Open the full content record">
+            <span>Full record</span>
+            <LuArrowUpRight size={13} aria-hidden="true" />
+          </Link>
+        </footer>
       </aside>
     </div>
   );

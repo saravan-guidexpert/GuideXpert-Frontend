@@ -54,7 +54,7 @@ const GROUPS = [
     items: [
       { to: '/ugc/admin/content', label: 'Content Library', icon: LuLibrary, end: true },
       { to: '/ugc/admin/genres', label: 'Genre Analytics', icon: LuTags, end: true },
-      { to: '/ugc/admin/genres/review', label: 'Genre review', icon: LuTags },
+      { to: '/ugc/admin/genres/review', label: 'Human review', icon: LuTags },
       { to: '/ugc/admin/comparisons', label: 'Comparisons', icon: LuGitCompare },
     ],
   },
@@ -80,7 +80,7 @@ const TITLES = [
   [/\/ugc\/admin\/accounts\/[^/]+$/, 'Account analytics'],
   [/\/ugc\/admin\/content\/[^/]+$/, 'Content analytics'],
   [/\/ugc\/admin\/content$/, 'Content Library'],
-  [/\/ugc\/admin\/genres\/review$/, 'Genre review'],
+  [/\/ugc\/admin\/genres\/review$/, 'Human review'],
   [/\/ugc\/admin\/genres$/, 'Genre Analytics'],
   [/\/ugc\/admin\/comparisons$/, 'Comparisons'],
   [/\/ugc\/admin\/sync$/, 'Synchronization'],

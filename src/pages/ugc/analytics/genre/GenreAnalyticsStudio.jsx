@@ -3,6 +3,7 @@ import ClassificationNotice from './ClassificationNotice';
 import ClassificationOverview from './ClassificationOverview';
 import GenreDiscovery from './GenreDiscovery';
 import GenreDistributionPanel from './GenreDistributionPanel';
+import GenreFilterToolbar from './GenreFilterToolbar';
 import GenreHeader from './GenreHeader';
 import HumanReviewSummary from './HumanReviewSummary';
 import MethodologyDisclosure from './MethodologyDisclosure';
@@ -23,6 +24,8 @@ function readableStatus(value) {
 export default function GenreAnalyticsStudio() {
   const {
     filters,
+    timezone,
+    creators,
     workspace,
     discovery,
     data,
@@ -42,9 +45,22 @@ export default function GenreAnalyticsStudio() {
       : workspace.message)
     : (data?.reason || 'Nothing in this sample has been classified.');
 
+  const filterKey = `${filters.publishedFrom}|${filters.publishedTo}|${filters.creatorId}|${filters.platform}|${filters.genre}|${filters.status}|${filters.keyword}|${filters.evidenceLevel}|${filters.dominantGenre}|${filters.secondaryGenre}|${filters.topic}|${filters.contentFormat}|${filters.language}|${filters.contentIntent}|${filters.followerMin}|${filters.followerMax}|${filters.engagementMin}|${filters.coverageMin}|${filters.freshnessHours}`;
+
   return (
     <div className="ugc-genre">
       <GenreHeader mode="analytics" />
+
+      <GenreFilterToolbar
+        key={filterKey}
+        filters={filters}
+        creators={creators}
+        taxonomy={taxonomy}
+        timezone={timezone}
+        onApply={applyFilters}
+        onReset={resetFilters}
+      />
+
       <ClassificationNotice sampleNote={!loadingWorkspace && data?.sampleNote ? data.sampleNote : ''} />
 
       {showUnavailableCopy ? (
@@ -56,24 +72,26 @@ export default function GenreAnalyticsStudio() {
       <ClassificationMetrics
         data={data}
         loading={loadingWorkspace}
-        unavailable={unavailable}
+        apiUnavailable={!workspace || workspace.success === false || !data}
       />
 
-      <div className="ugc-genre-panel ugc-genre-analysis">
-        <ClassificationOverview data={data} loading={loadingWorkspace} unavailable={unavailable} />
+      <div className="ugc-genre-analysis">
+        <ClassificationOverview
+          data={data}
+          loading={loadingWorkspace}
+          unavailable={unavailable}
+          activeStatus={filters.status}
+        />
         <GenreDistributionPanel data={data} loading={loadingWorkspace} unavailable={unavailable} />
       </div>
 
       <GenreDiscovery
-        filters={filters}
-        taxonomy={taxonomy}
         discovery={discovery}
         influencers={data?.influencers}
         content={data?.content}
         records={items}
+        taxonomy={taxonomy}
         loading={loadingWorkspace}
-        onApply={applyFilters}
-        onReset={resetFilters}
       />
 
       <HumanReviewSummary items={items} loading={loadingQueue} />

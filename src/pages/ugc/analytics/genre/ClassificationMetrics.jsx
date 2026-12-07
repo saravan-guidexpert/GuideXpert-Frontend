@@ -5,11 +5,11 @@ function Metric({ label, value, loading, unavailable }) {
   let muted = true;
   if (loading) {
     shown = 'Loading';
-  } else if (unavailable) {
-    shown = 'Unavailable';
   } else if (typeof value === 'number' && Number.isFinite(value)) {
     shown = formatNumber(value);
     muted = false;
+  } else if (unavailable) {
+    shown = 'Unavailable';
   }
 
   return (
@@ -20,16 +20,21 @@ function Metric({ label, value, loading, unavailable }) {
   );
 }
 
-export default function ClassificationMetrics({ data, loading, unavailable }) {
+export default function ClassificationMetrics({ data, loading, apiUnavailable }) {
   const sample = data?.sample || {};
+  const newPosts = data?.newPosts ?? sample.newPosts;
+  const queued = data?.queued ?? sample.queued ?? data?.pending ?? sample.pending;
+  const reviewRequired = data?.reviewRequired ?? sample.reviewRequired;
+  const totalInView = sample.content ?? data?.eligible;
+
   return (
     <section className="ugc-genre-metrics" aria-label="Classification coverage">
-      <Metric label="Eligible" value={data?.eligible} loading={loading} unavailable={unavailable && data?.eligible == null} />
-      <Metric label="Classified" value={sample.classified} loading={loading} unavailable={unavailable} />
-      <Metric label="Pending" value={data?.pending ?? sample.pending} loading={loading} unavailable={unavailable} />
-      <Metric label="Review required" value={data?.reviewRequired ?? sample.reviewRequired} loading={loading} unavailable={unavailable} />
-      <Metric label="Unclassified" value={sample.unclassified} loading={loading} unavailable={unavailable} />
-      <Metric label="Collected in view" value={sample.content} loading={loading} unavailable={unavailable} />
+      <Metric label="New posts" value={newPosts} loading={loading} unavailable={apiUnavailable} />
+      <Metric label="Queued" value={queued} loading={loading} unavailable={apiUnavailable} />
+      <Metric label="Classified" value={sample.classified} loading={loading} unavailable={apiUnavailable} />
+      <Metric label="Review required" value={reviewRequired} loading={loading} unavailable={apiUnavailable} />
+      <Metric label="Unclassified" value={sample.unclassified} loading={loading} unavailable={apiUnavailable} />
+      <Metric label="Total in view" value={totalInView} loading={loading} unavailable={apiUnavailable} />
     </section>
   );
 }
