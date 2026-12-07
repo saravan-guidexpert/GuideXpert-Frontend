@@ -192,7 +192,19 @@ function seedDefaultFixtures() {
   });
   mockApi.getUgcAnalyticsOverview.mockResolvedValue({
     success: true,
-    data: { overview: { activeCreators: 2, instagramAccounts: 2, youtubeAccounts: 1, verifiedAccounts: 2, collectedContent: 30 } },
+    data: {
+      overview: {
+        activeCreators: 2,
+        totalRegisteredAccounts: 3,
+        instagramAccounts: 2,
+        youtubeAccounts: 1,
+        verifiedAccounts: 2,
+        pendingVerificationAccounts: 1,
+        collectedContent: 30,
+        collectedByPlatform: { instagram: 25, youtube: 5 },
+        automaticTracking: { enabled: 1, paused: 1, disabled: 0, eligible: 2 },
+      },
+    },
   });
   mockApi.getUgcOperationsOverview.mockResolvedValue({
     success: true,
@@ -555,6 +567,105 @@ describe('Unified Influencer Management Workspace', () => {
     expect(screen.queryByText('Creator 11')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Creator 11')).toBeInTheDocument();
+  });
+
+  it('renders 6 KPI cards from backend database aggregates (not paginated records), handles zeros, and filters on click', async () => {
+    seedDefaultFixtures();
+    mockApi.getUgcAnalyticsOverview.mockResolvedValue({
+      success: true,
+      data: {
+        overview: {
+          activeCreators: 95,
+          totalRegisteredAccounts: 150,
+          instagramAccounts: 110,
+          youtubeAccounts: 40,
+          verifiedAccounts: 120,
+          pendingVerificationAccounts: 30,
+          collectedContent: 2400,
+          collectedByPlatform: { instagram: 1950, youtube: 450 },
+          automaticTracking: { enabled: 85, paused: 10, disabled: 15, eligible: 110 },
+        },
+      },
+    });
+
+    renderWorkspace('/ugc/admin/influencers');
+    const summary = await screen.findByRole('region', { name: 'Influencer summary' });
+    expect(within(summary).getByText('Registered accounts')).toBeInTheDocument();
+    expect(within(summary).getByText('150')).toBeInTheDocument();
+    expect(within(summary).getByText('Active across 95 creators')).toBeInTheDocument();
+
+    expect(within(summary).getByText('Instagram accounts')).toBeInTheDocument();
+    expect(within(summary).getByText('110')).toBeInTheDocument();
+    expect(within(summary).getByText('73% of registered')).toBeInTheDocument();
+
+    expect(within(summary).getByText('YouTube accounts')).toBeInTheDocument();
+    expect(within(summary).getByText('40')).toBeInTheDocument();
+    expect(within(summary).getByText('27% of registered')).toBeInTheDocument();
+
+    expect(within(summary).getByText('Verified accounts')).toBeInTheDocument();
+    expect(within(summary).getByText('120')).toBeInTheDocument();
+    expect(within(summary).getByText('30 pending · GuideXpert ID')).toBeInTheDocument();
+
+    expect(within(summary).getByText('Automatic tracking')).toBeInTheDocument();
+    expect(within(summary).getByText('85')).toBeInTheDocument();
+    expect(within(summary).getByText('10 paused · 15 off')).toBeInTheDocument();
+
+    expect(within(summary).getByText('Total collected content')).toBeInTheDocument();
+    expect(within(summary).getByText('2,400')).toBeInTheDocument();
+    expect(within(summary).getByText('1,950 IG · 450 YT')).toBeInTheDocument();
+
+    // Clicking Instagram accounts card filters directory to Instagram
+    fireEvent.click(within(summary).getByRole('button', { name: /Instagram accounts/ }));
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('/ugc/admin/influencers?platform=instagram');
+
+    // Clicking Automatic tracking card applies IG + automatic enabled filter
+    fireEvent.click(within(summary).getByRole('button', { name: /Automatic tracking/ }));
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('synchronization=enabled');
+
+    // Clicking Registered accounts switches to Accounts view without filters
+    fireEvent.click(within(summary).getByRole('button', { name: /Registered accounts/ }));
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('/ugc/admin/influencers?view=accounts');
+  });
+
+  it('handles zero KPI counts accurately without inventing numbers and refreshes KPIs after mutation', async () => {
+    seedDefaultFixtures();
+    mockApi.listUgcCreators.mockResolvedValue({ success: true, data: { total: 0, creators: [] } });
+    mockApi.listUgcInfluencers.mockResolvedValue({ success: true, data: { total: 0, influencers: [], summary: null } });
+    mockApi.getUgcAnalyticsOverview.mockResolvedValue({
+      success: true,
+      data: {
+        overview: {
+          activeCreators: 0,
+          totalRegisteredAccounts: 0,
+          instagramAccounts: 0,
+          youtubeAccounts: 0,
+          verifiedAccounts: 0,
+          pendingVerificationAccounts: 0,
+          collectedContent: 0,
+          collectedByPlatform: { instagram: 0, youtube: 0 },
+          automaticTracking: { enabled: 0, paused: 0, disabled: 0, eligible: 0 },
+        },
+      },
+    });
+
+    renderWorkspace('/ugc/admin/influencers');
+    const summary = await screen.findByRole('region', { name: 'Influencer summary' });
+    expect(within(summary).getAllByText('0').length).toBe(6);
+    expect(within(summary).getAllByText('0% of registered').length).toBe(2);
+    expect(within(summary).getByText('0 IG · 0 YT')).toBeInTheDocument();
+
+    // Re-seed with active data and trigger mutation to verify KPI refresh
+    cleanup();
+    seedDefaultFixtures();
+    mockApi.configureUgcInfluencerSchedule.mockResolvedValue({ success: true, data: { message: 'Paused.' } });
+    renderWorkspace('/ugc/admin/influencers');
+    await screen.findByText('Ananya Studio');
+    const beforeCalls = mockApi.getUgcAnalyticsOverview.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ananya Studio' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pause automatic tracking' }));
+    await waitFor(() => {
+      expect(mockApi.getUgcAnalyticsOverview.mock.calls.length).toBeGreaterThan(beforeCalls);
+    });
   });
 
   it('blocks unauthorized users from loading influencer data', async () => {

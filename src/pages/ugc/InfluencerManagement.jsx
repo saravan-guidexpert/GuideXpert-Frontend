@@ -25,6 +25,7 @@ import { formatNumber, formatTimestamp } from './analytics/format';
 import InfluencerOnboarding from './InfluencerOnboarding';
 import AccountsView from './influencers/AccountsView';
 import DirectoryView from './influencers/DirectoryView';
+import KpiSummaryGrid from './influencers/KpiSummaryGrid';
 import { HISTORICAL_RUNNING } from './influencers/constants';
 import { ConfirmDialog, WorkspaceDialog } from './influencers/sharedUi';
 import TrackingView from './influencers/TrackingView';
@@ -243,22 +244,6 @@ export default function InfluencerManagement() {
     runAction(row.id, () => requestUgcInfluencerCollection(row.id));
   }
 
-  const summary = useMemo(() => {
-    const ov = bundle?.analyticsOverview;
-    const infSum = bundle?.infSummary;
-    if (!ov && !infSum) return null;
-    const ig = ov?.instagramAccounts;
-    const yt = ov?.youtubeAccounts;
-    const trackedAccounts = Number.isFinite(ig) && Number.isFinite(yt) ? ig + yt : infSum?.registered;
-    return [
-      ['Active creators', Number.isFinite(ov?.activeCreators) ? ov.activeCreators : unifiedCreators.filter((c) => c.status === 'active').length],
-      ['Tracked accounts', trackedAccounts, Number.isFinite(ig) && Number.isFinite(yt) ? `${formatNumber(ig)} IG · ${formatNumber(yt)} YT` : null],
-      ['Verified', Number.isFinite(infSum?.verified) ? infSum.verified : ov?.verifiedAccounts],
-      ['Auto-monitored', infSum?.monitored],
-      ['Pending collection', infSum?.pendingInitialCollection],
-    ].filter(([, value]) => Number.isFinite(value));
-  }, [bundle, unifiedCreators]);
-
   const admission = bundle?.collectionAdmission;
   const showAdmission = admission?.eligible === false && Boolean(admission.message || admission.nextEligibleAt);
   const activeCreatorsForModal = useMemo(
@@ -283,17 +268,14 @@ export default function InfluencerManagement() {
         </button>
       </header>
 
-      {summary && summary.length ? (
-        <section className="ugc-inf-metrics" aria-label="Influencer summary">
-          {summary.map(([label, value, detail]) => (
-            <article key={label}>
-              <span>{label}</span>
-              <strong>{formatNumber(value)}</strong>
-              {detail ? <em className="ugc-inf-metric-detail">{detail}</em> : null}
-            </article>
-          ))}
-        </section>
-      ) : null}
+      <KpiSummaryGrid
+        loading={awaitingDirectory}
+        error={error}
+        overview={bundle?.analyticsOverview || null}
+        infSummary={bundle?.infSummary || null}
+        filters={filters}
+        onFilter={write}
+      />
 
       {showAdmission ? (
         <aside className="ugc-inf-notice" role="status">
