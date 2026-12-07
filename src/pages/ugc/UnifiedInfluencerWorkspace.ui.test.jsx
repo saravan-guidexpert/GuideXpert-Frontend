@@ -291,15 +291,15 @@ describe('Unified Influencer Management Workspace', () => {
     expect(screen.getByText('GuideXpert Media')).toBeInTheDocument();
     expect(screen.getByText('@ananya_ig · instagram')).toBeInTheDocument();
     expect(screen.getByText('@ananya_yt · youtube')).toBeInTheDocument();
-    expect(screen.getByText('12,500 followers')).toBeInTheDocument();
-    expect(screen.getByText('250K subscribers')).toBeInTheDocument();
+    expect(screen.getByText((_, node) => node?.classList?.contains('ugc-aud-item') && node.textContent === '12,500 followers')).toBeInTheDocument();
+    expect(screen.getByText((_, node) => node?.classList?.contains('ugc-aud-item') && node.textContent === '250K subscribers')).toBeInTheDocument();
     // Never combines IG followers + YT subscribers (12500 + 250000 = 262,500)
     expect(screen.queryByText(/262,?500/)).not.toBeInTheDocument();
     expect(screen.getByText('high')).toBeInTheDocument();
     expect(screen.getByText('#neet')).toBeInTheDocument();
     expect(screen.getByText('Education and Learning')).toBeInTheDocument();
     expect(screen.getByText('1 verified · 1 pending')).toBeInTheDocument();
-    expect(screen.getByText('Collecting historical posts')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Historical collecting' })).toBeInTheDocument();
   });
 
   it('supports search, filters, sorting, and Accounts + Tracking views without unintended provider calls', async () => {
@@ -321,7 +321,7 @@ describe('Unified Influencer Management Workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
     expect(await screen.findByRole('heading', { name: 'Connected accounts' })).toBeInTheDocument();
     expect(screen.getByText('@ananya_yt')).toBeInTheDocument();
-    expect(screen.getAllByText('YouTube automation restricted').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Automation restricted').length).toBeGreaterThan(0);
 
     // Switch to Tracking view and pause/resume
     fireEvent.click(screen.getByRole('button', { name: 'Tracking' }));
@@ -688,5 +688,113 @@ describe('Unified Influencer Management Workspace', () => {
 
     renderWorkspace('/ugc/admin/influencers');
     expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable');
+  });
+
+  it('supports expandable Filters popover, removable active filter chips, Contextual Inspector Drawer, and filtered empty state', async () => {
+    seedDefaultFixtures();
+    renderWorkspace('/ugc/admin/influencers');
+    await screen.findByText('Ananya Studio');
+
+    // Open Contextual Inspector Drawer from the compact historical chip
+    fireEvent.click(screen.getByRole('button', { name: 'Historical collecting' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('Collecting historical posts')).toBeInTheDocument();
+    expect(within(drawer).getByRole('link', { name: /View collection progress/ })).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Close inspector' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Open Filters popover and apply Verification + Priority filters -> renders active chips
+    fireEvent.click(screen.getByRole('button', { name: /Filters/ }));
+    const popover = screen.getByRole('region', { name: 'Advanced filters' });
+    expect(popover).toBeVisible();
+    fireEvent.change(within(popover).getByLabelText('Verification status'), { target: { value: 'failed' } });
+    fireEvent.change(within(popover).getByLabelText('Priority filter'), { target: { value: 'high' } });
+    fireEvent.click(within(popover).getByRole('button', { name: 'Apply filters' }));
+
+    // Filtered empty state when combination has no match + removable chips
+    expect(await screen.findByRole('heading', { name: 'No matching influencers' })).toBeInTheDocument();
+    const chipList = screen.getByRole('list', { name: 'Active filters' });
+    expect(within(chipList).getByText(/Verification:/)).toBeInTheDocument();
+    expect(within(chipList).getByText(/Priority:/)).toBeInTheDocument();
+
+    // Removing Priority chip restores matching record or keeps remaining filter cleanly
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Priority filter' }));
+    expect(screen.queryByRole('button', { name: 'Remove Priority filter' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(await screen.findByText('Ananya Studio')).toBeInTheDocument();
+  });
+
+  it('never substitutes Instagram-only summaries when overview database aggregates fail', async () => {
+    seedDefaultFixtures();
+    mockApi.getUgcAnalyticsOverview.mockResolvedValue({ success: false, message: 'Aggregate timeout' });
+    mockApi.listUgcInfluencers.mockResolvedValue({
+      success: true,
+      data: {
+        total: 1,
+        summary: { registered: 99, verified: 88, monitored: 77, pendingVerification: 11 },
+        influencers: [
+          {
+            id: 'ig-1',
+            creatorId: 'c-multi',
+            platform: 'instagram',
+            username: 'ananya_ig',
+            displayName: 'Ananya Studio',
+            identityStatus: 'verified',
+            followers: 12500,
+            followersAvailable: true,
+            collectedContent: 18,
+            latestCollectionStatus: 'completed',
+            automaticSynchronization: 'enabled',
+            priority: 'high',
+            tags: ['neet'],
+          },
+        ],
+        collectionAdmission: { eligible: true },
+      },
+    });
+
+    renderWorkspace('/ugc/admin/influencers');
+    const summary = await screen.findByRole('region', { name: 'Influencer summary' });
+    expect(within(summary).getAllByText('Unavailable').length).toBe(6);
+    expect(within(summary).queryByText('99')).not.toBeInTheDocument();
+    expect(within(summary).queryByText('88')).not.toBeInTheDocument();
+    expect(within(summary).queryByText('77')).not.toBeInTheDocument();
+  });
+
+  it('surfaces incomplete directory coverage explicitly and forwards search queries server-side when truncated', async () => {
+    seedDefaultFixtures();
+    mockApi.listUgcCreators.mockImplementation(async ({ page = '1' } = {}) => ({
+      success: true,
+      data: {
+        total: 1450,
+        page: Number(page),
+        limit: 100,
+        creators: [
+          {
+            id: `c-multi-${page}`,
+            displayName: `Ananya Studio ${page}`,
+            organizationName: 'GuideXpert Media',
+            status: 'active',
+            accountCount: 1,
+            accounts: [
+              { id: `ig-${page}`, creatorId: `c-multi-${page}`, platform: 'instagram', handle: `ananya_ig_${page}`, identityStatus: 'verified', status: 'active' },
+            ],
+          },
+        ],
+      },
+    }));
+
+    renderWorkspace('/ugc/admin/influencers');
+    expect(await screen.findByText('Partial directory coverage')).toBeInTheDocument();
+    expect(screen.getByText(/10 of 1,450 creators/)).toBeInTheDocument();
+    expect(mockApi.listUgcCreators.mock.calls.length).toBe(10);
+
+    mockApi.listUgcCreators.mockClear();
+    fireEvent.change(screen.getByLabelText(/Search by name/), { target: { value: 'kiran' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => {
+      expect(mockApi.listUgcCreators).toHaveBeenCalledWith(expect.objectContaining({ q: 'kiran' }));
+    });
   });
 });

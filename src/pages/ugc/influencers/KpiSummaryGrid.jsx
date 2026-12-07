@@ -12,38 +12,31 @@ function num(value) {
   return typeof value === 'number' && Number.isFinite(value) ? formatNumber(value) : 'Unavailable';
 }
 
-function buildKpiMetrics(overview, infSummary) {
-  if (!overview && !infSummary) return null;
+function buildKpiMetrics(overview) {
+  if (!overview) return null;
 
-  const igCount = typeof overview?.instagramAccounts === 'number' ? overview.instagramAccounts : null;
-  const ytCount = typeof overview?.youtubeAccounts === 'number' ? overview.youtubeAccounts : null;
-  const totalAccounts = typeof overview?.totalRegisteredAccounts === 'number'
+  const igCount = typeof overview.instagramAccounts === 'number' ? overview.instagramAccounts : null;
+  const ytCount = typeof overview.youtubeAccounts === 'number' ? overview.youtubeAccounts : null;
+  const totalAccounts = typeof overview.totalRegisteredAccounts === 'number'
     ? overview.totalRegisteredAccounts
-    : (igCount != null && ytCount != null ? igCount + ytCount : (typeof infSummary?.registered === 'number' ? infSummary.registered : null));
+    : (igCount != null && ytCount != null ? igCount + ytCount : null);
 
-  const verifiedCount = typeof overview?.verifiedAccounts === 'number'
-    ? overview.verifiedAccounts
-    : (typeof infSummary?.verified === 'number' ? infSummary.verified : null);
-
-  const pendingCount = typeof overview?.pendingVerificationAccounts === 'number'
+  const verifiedCount = typeof overview.verifiedAccounts === 'number' ? overview.verifiedAccounts : null;
+  const pendingCount = typeof overview.pendingVerificationAccounts === 'number'
     ? overview.pendingVerificationAccounts
-    : (totalAccounts != null && verifiedCount != null
-      ? Math.max(0, totalAccounts - verifiedCount)
-      : (typeof infSummary?.pendingVerification === 'number' ? infSummary.pendingVerification : null));
+    : null;
 
-  const tracking = overview?.automaticTracking || null;
-  const autoEnabled = typeof tracking?.enabled === 'number'
-    ? tracking.enabled
-    : (typeof infSummary?.monitored === 'number' ? infSummary.monitored : null);
+  const tracking = overview.automaticTracking || null;
+  const autoEnabled = typeof tracking?.enabled === 'number' ? tracking.enabled : null;
   const autoPaused = typeof tracking?.paused === 'number' ? tracking.paused : null;
   const autoDisabled = typeof tracking?.disabled === 'number' ? tracking.disabled : null;
 
-  const collectedTotal = typeof overview?.collectedContent === 'number' ? overview.collectedContent : null;
-  const byPlatform = overview?.collectedByPlatform || null;
+  const collectedTotal = typeof overview.collectedContent === 'number' ? overview.collectedContent : null;
+  const byPlatform = overview.collectedByPlatform || null;
 
   return {
     totalAccounts,
-    activeCreators: typeof overview?.activeCreators === 'number' ? overview.activeCreators : null,
+    activeCreators: typeof overview.activeCreators === 'number' ? overview.activeCreators : null,
     igCount,
     ytCount,
     verifiedCount,
@@ -61,15 +54,14 @@ export default function KpiSummaryGrid({
   loading = false,
   error = '',
   overview = null,
-  infSummary = null,
   filters = {},
   onFilter,
 }) {
-  if (loading && !overview && !infSummary) {
+  if (loading && !overview) {
     return (
-      <section className="ugc-kpi-grid" role="status" aria-label="Loading influencer KPIs">
+      <section className="ugc-kpi-strip" role="status" aria-label="Loading influencer KPIs">
         {[0, 1, 2, 3, 4, 5].map((index) => (
-          <div key={index} className="ugc-kpi-card is-skeleton" aria-hidden="true">
+          <div key={index} className="ugc-kpi-cell is-skeleton" aria-hidden="true">
             <span className="ugc-kpi-skel-line is-sm" />
             <span className="ugc-kpi-skel-line is-lg" />
             <span className="ugc-kpi-skel-line is-md" />
@@ -79,11 +71,34 @@ export default function KpiSummaryGrid({
     );
   }
 
-  const metrics = buildKpiMetrics(overview, infSummary);
+  const metrics = buildKpiMetrics(overview);
   if (!metrics) {
-    return error ? (
-      <p className="ugc-kpi-error" role="status">KPI aggregates are currently unavailable.</p>
-    ) : null;
+    if (error) {
+      return <p className="ugc-kpi-error" role="status">KPI aggregates are currently unavailable.</p>;
+    }
+    return (
+      <div className="ugc-kpi-unavailable-wrap">
+        <section className="ugc-kpi-strip" aria-label="Influencer summary">
+          {[
+            ['Registered accounts', <LuLayers key="i" size={15} aria-hidden="true" />],
+            ['Instagram accounts', <InstagramLogo key="i" size={15} />],
+            ['YouTube accounts', <YouTubeLogo key="i" size={15} />],
+            ['Verified accounts', <LuBadgeCheck key="i" size={15} aria-hidden="true" />],
+            ['Automatic tracking', <LuRefreshCw key="i" size={15} aria-hidden="true" />],
+            ['Total collected content', <LuLibrary key="i" size={15} aria-hidden="true" />],
+          ].map(([label, icon]) => (
+            <article key={label} className="ugc-kpi-cell is-unavailable">
+              <div className="ugc-kpi-head">
+                <span>{label}</span>
+                {icon}
+              </div>
+              <strong className="ugc-kpi-value">Unavailable</strong>
+              <em className="ugc-kpi-sub">Database aggregate unavailable</em>
+            </article>
+          ))}
+        </section>
+      </div>
+    );
   }
 
   const allAccountsActive = filters.view === 'accounts'
@@ -105,11 +120,12 @@ export default function KpiSummaryGrid({
     : 'Unique stored items';
 
   return (
-    <section className="ugc-kpi-grid" aria-label="Influencer summary">
+    <section className="ugc-kpi-strip" aria-label="Influencer summary">
       <button
         type="button"
-        className={`ugc-kpi-card is-interactive${allAccountsActive ? ' is-active' : ''}`}
+        className={`ugc-kpi-cell is-interactive${allAccountsActive ? ' is-active' : ''}`}
         aria-pressed={allAccountsActive}
+        title="Total non-archived social media accounts across active creators."
         onClick={() => onFilter?.({ view: 'accounts', status: 'active', platform: '', verification: '', synchronization: '', page: 1 })}
       >
         <div className="ugc-kpi-head">
@@ -126,13 +142,14 @@ export default function KpiSummaryGrid({
 
       <button
         type="button"
-        className={`ugc-kpi-card is-interactive is-ig${igActive ? ' is-active' : ''}`}
+        className={`ugc-kpi-cell is-interactive is-ig${igActive ? ' is-active' : ''}`}
         aria-pressed={igActive}
+        title="Non-archived registered Instagram accounts."
         onClick={() => onFilter?.({ platform: igActive ? '' : 'instagram', synchronization: '', page: 1 })}
       >
         <div className="ugc-kpi-head">
           <span>Instagram accounts</span>
-          <InstagramLogo size={16} />
+          <InstagramLogo size={15} />
         </div>
         <strong className="ugc-kpi-value">{num(metrics.igCount)}</strong>
         <em className="ugc-kpi-sub">{shareText(metrics.igCount, metrics.totalAccounts)}</em>
@@ -140,13 +157,14 @@ export default function KpiSummaryGrid({
 
       <button
         type="button"
-        className={`ugc-kpi-card is-interactive is-yt${ytActive ? ' is-active' : ''}`}
+        className={`ugc-kpi-cell is-interactive is-yt${ytActive ? ' is-active' : ''}`}
         aria-pressed={ytActive}
+        title="Non-archived registered YouTube accounts."
         onClick={() => onFilter?.({ platform: ytActive ? '' : 'youtube', synchronization: '', page: 1 })}
       >
         <div className="ugc-kpi-head">
           <span>YouTube accounts</span>
-          <YouTubeLogo size={16} />
+          <YouTubeLogo size={15} />
         </div>
         <strong className="ugc-kpi-value">{num(metrics.ytCount)}</strong>
         <em className="ugc-kpi-sub">{shareText(metrics.ytCount, metrics.totalAccounts)}</em>
@@ -154,9 +172,9 @@ export default function KpiSummaryGrid({
 
       <button
         type="button"
-        className={`ugc-kpi-card is-interactive${verifiedActive ? ' is-active' : ''}`}
+        className={`ugc-kpi-cell is-interactive is-verified${verifiedActive ? ' is-active' : ''}`}
         aria-pressed={verifiedActive}
-        title="GuideXpert stored identity verification, distinct from platform verification badges."
+        title="GuideXpert stored identity verification across platforms, distinct from platform verification badges."
         onClick={() => onFilter?.({ verification: verifiedActive ? '' : 'verified', page: 1 })}
       >
         <div className="ugc-kpi-head">
@@ -173,7 +191,7 @@ export default function KpiSummaryGrid({
 
       <button
         type="button"
-        className={`ugc-kpi-card is-interactive${trackingActive ? ' is-active' : ''}`}
+        className={`ugc-kpi-cell is-interactive${trackingActive ? ' is-active' : ''}`}
         aria-pressed={trackingActive}
         title="Eligible Instagram accounts with automatic synchronization enabled and active."
         onClick={() => onFilter?.({
@@ -190,7 +208,7 @@ export default function KpiSummaryGrid({
         <em className="ugc-kpi-sub">{trackingDetail}</em>
       </button>
 
-      <article className="ugc-kpi-card" title="Unique stored posts, reels, images, carousels, and videos associated with active accounts (collaborative posts counted once).">
+      <article className="ugc-kpi-cell" title="Unique stored posts, reels, images, carousels, and videos associated with active accounts (collaborative posts counted once).">
         <div className="ugc-kpi-head">
           <span>Total collected content</span>
           <LuLibrary size={15} aria-hidden="true" />

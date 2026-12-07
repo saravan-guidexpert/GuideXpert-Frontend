@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LuPlus, LuSearch } from 'react-icons/lu';
+import { LuPlus, LuSearch, LuSlidersHorizontal, LuX } from 'react-icons/lu';
 import {
   archiveUgcCreator,
   archiveUgcCreatorAccount,
@@ -25,6 +25,7 @@ import { formatNumber, formatTimestamp } from './analytics/format';
 import InfluencerOnboarding from './InfluencerOnboarding';
 import AccountsView from './influencers/AccountsView';
 import DirectoryView from './influencers/DirectoryView';
+import InfluencerInspectorDrawer from './influencers/InfluencerInspectorDrawer';
 import KpiSummaryGrid from './influencers/KpiSummaryGrid';
 import { HISTORICAL_RUNNING } from './influencers/constants';
 import { ConfirmDialog, WorkspaceDialog } from './influencers/sharedUi';
@@ -45,24 +46,124 @@ const VIEWS = [
 ];
 
 const PAGE_LIMIT = 10;
+const DIRECTORY_MAX_PAGES = 10;
+const DIRECTORY_PAGE_SIZE = 100;
 
-async function fetchAllCreators(status) {
-  const first = await listUgcCreators({ status: status || 'active', page: '1', limit: '100' });
+const FILTER_VALUE_LABELS = {
+  status: { archived: 'Archived', all: 'All records' },
+  platform: { instagram: 'Instagram', youtube: 'YouTube' },
+  verification: { verified: 'Verified', pending_verification: 'Pending', failed: 'Failed' },
+  synchronization: {
+    enabled: 'Automatic on',
+    paused: 'Paused',
+    disabled: 'Automatic off',
+    pending_initial_collection: 'Pending collection',
+  },
+  priority: { high: 'High', normal: 'Normal', low: 'Low' },
+  sort: {
+    name: 'Name (A–Z)',
+    priority: 'Priority',
+    collected: 'Collected content',
+    followers: 'Instagram followers',
+  },
+};
+
+function buildActiveChips({ q, status, platform, verification, synchronization, priority, sort }) {
+  const chips = [];
+  if (q) chips.push({ key: 'q', label: 'Search', value: q, resetValue: '' });
+  if (status && status !== 'active') chips.push({ key: 'status', label: 'Status', value: FILTER_VALUE_LABELS.status[status] || status, resetValue: 'active' });
+  if (platform) chips.push({ key: 'platform', label: 'Platform', value: FILTER_VALUE_LABELS.platform[platform] || platform, resetValue: '' });
+  if (verification) chips.push({ key: 'verification', label: 'Verification', value: FILTER_VALUE_LABELS.verification[verification] || verification, resetValue: '' });
+  if (synchronization) chips.push({ key: 'synchronization', label: 'Sync', value: FILTER_VALUE_LABELS.synchronization[synchronization] || synchronization, resetValue: '' });
+  if (priority) chips.push({ key: 'priority', label: 'Priority', value: FILTER_VALUE_LABELS.priority[priority] || priority, resetValue: '' });
+  if (sort && sort !== 'updated') chips.push({ key: 'sort', label: 'Sort', value: FILTER_VALUE_LABELS.sort[sort] || sort, resetValue: 'updated' });
+  return chips;
+}
+
+async function fetchPagedCollection(fetchPage, extractList, extractTotal, maxPages = DIRECTORY_MAX_PAGES) {
+  const first = await fetchPage(1);
   if (!first?.success) return first;
-  const creators = [...(first.data?.creators || [])];
-  const total = first.data?.total || creators.length;
-  const pages = Math.min(5, Math.ceil(total / 100));
+  const items = [...(extractList(first) || [])];
+  const reportedTotal = extractTotal(first);
+  const total = typeof reportedTotal === 'number' && Number.isFinite(reportedTotal) ? reportedTotal : items.length;
+  const pages = Math.min(maxPages, Math.max(1, Math.ceil(total / DIRECTORY_PAGE_SIZE)));
   if (pages > 1) {
     const rest = await Promise.all(
-      Array.from({ length: pages - 1 }, (_, index) => listUgcCreators({ status: status || 'active', page: String(index + 2), limit: '100' })),
+      Array.from({ length: pages - 1 }, (_, index) => fetchPage(index + 2)),
     );
     for (const pageResult of rest) {
-      if (pageResult?.success && pageResult.data?.creators) {
-        creators.push(...pageResult.data.creators);
+      if (pageResult?.success) {
+        const list = extractList(pageResult);
+        if (list) items.push(...list);
       }
     }
   }
-  return { success: true, data: { ...first.data, creators } };
+  const serverTruncated = Boolean(first.data?.truncated);
+  return {
+    success: true,
+    data: {
+      ...first.data,
+      items,
+      total,
+      loadedCount: items.length,
+      truncated: serverTruncated || total > items.length,
+    },
+  };
+}
+
+function fetchAllCreators(status, query = {}) {
+  const base = {
+    status: status || 'active',
+    limit: String(DIRECTORY_PAGE_SIZE),
+    ...(query.q ? { q: query.q } : {}),
+    ...(query.platform ? { platform: query.platform } : {}),
+  };
+  return fetchPagedCollection(
+    (pageNum) => listUgcCreators({ ...base, page: String(pageNum) }),
+    (res) => res.data?.creators,
+    (res) => res.data?.total,
+  );
+}
+
+function fetchAllInfluencers(status, query = {}) {
+  const base = {
+    status: status || 'active',
+    limit: DIRECTORY_PAGE_SIZE,
+    ...(query.q ? { q: query.q } : {}),
+  };
+  return fetchPagedCollection(
+    (pageNum) => listUgcInfluencers({ ...base, page: pageNum }),
+    (res) => res.data?.influencers,
+    (res) => res.data?.totalAvailable ?? res.data?.total,
+  );
+}
+
+function fetchAllAnalyticsCreators(query = {}) {
+  const base = {
+    pageSize: String(DIRECTORY_PAGE_SIZE),
+    ...(query.q ? { q: query.q } : {}),
+    ...(query.platform ? { platform: query.platform } : {}),
+  };
+  return fetchPagedCollection(
+    (pageNum) => listUgcAnalyticsCreators({ ...base, page: String(pageNum) }),
+    (res) => res.data?.creators,
+    (res) => res.data?.total,
+  );
+}
+
+function formatCoverageNotices(coverage) {
+  if (!coverage?.anyTruncated) return [];
+  const parts = [];
+  if (coverage.creators.truncated) {
+    parts.push(`${formatNumber(coverage.creators.loaded)} of ${formatNumber(coverage.creators.total)} creators`);
+  }
+  if (coverage.influencers.truncated) {
+    parts.push(`${formatNumber(coverage.influencers.loaded)} of ${formatNumber(coverage.influencers.total)} Instagram records`);
+  }
+  if (coverage.analytics.truncated) {
+    parts.push(`${formatNumber(coverage.analytics.loaded)} of ${formatNumber(coverage.analytics.total)} creator analytics records`);
+  }
+  return parts;
 }
 
 export default function InfluencerManagement() {
@@ -72,11 +173,33 @@ export default function InfluencerManagement() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [onboardingState, setOnboardingState] = useState(null); // null | { initialCreator?: object }
+  const [inspected, setInspected] = useState(null); // null | { creatorId, accountId? }
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersAnchorRef = useRef(null);
   const [editing, setEditing] = useState(null);
   const [scheduling, setScheduling] = useState(null);
   const [confirming, setConfirming] = useState(null);
   const [busyId, setBusyId] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [directoryWasPartial, setDirectoryWasPartial] = useState(false);
+
+  useEffect(() => {
+    if (!filtersOpen) return undefined;
+    function onPointerDown(event) {
+      if (filtersAnchorRef.current && !filtersAnchorRef.current.contains(event.target)) {
+        setFiltersOpen(false);
+      }
+    }
+    function onKeyDown(event) {
+      if (event.key === 'Escape') setFiltersOpen(false);
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [filtersOpen]);
 
   const rawView = params.get('view') || 'directory';
   const view = VIEWS.some(([id]) => id === rawView) ? rawView : 'directory';
@@ -110,7 +233,9 @@ export default function InfluencerManagement() {
     || filterSort !== 'updated',
   );
 
-  const fetchKey = `${filters.status}|${view === 'tracking' ? 'tracking' : 'dir'}|${refreshKey}`;
+  const effectiveServerQ = directoryWasPartial ? filterQ : '';
+  const effectiveServerPlatform = directoryWasPartial ? filterPlatform : '';
+  const fetchKey = `${filters.status}|${view === 'tracking' ? 'tracking' : 'dir'}|${effectiveServerQ}|${effectiveServerPlatform}|${refreshKey}`;
   const loading = loadedKey !== fetchKey;
   const awaitingDirectory = loading && !bundle;
 
@@ -132,11 +257,12 @@ export default function InfluencerManagement() {
     let active = true;
     let timer = 0;
     const statusParam = filters.status || 'active';
+    const serverQuery = { q: effectiveServerQ, platform: effectiveServerPlatform };
 
     Promise.all([
-      listUgcInfluencers({ status: statusParam, page: 1, limit: 100 }),
-      fetchAllCreators(statusParam),
-      listUgcAnalyticsCreators({ page: 1, pageSize: '50' }),
+      fetchAllInfluencers(statusParam, serverQuery),
+      fetchAllCreators(statusParam, serverQuery),
+      fetchAllAnalyticsCreators(serverQuery),
       getUgcAnalyticsOverview(),
       getUgcOperationsOverview({}),
       getUgcOperationsHistory({}),
@@ -154,14 +280,36 @@ export default function InfluencerManagement() {
         return;
       }
 
-      const influencers = infRes?.success ? (infRes.data?.influencers || []) : [];
-      const creators = creatorsRes?.success ? (creatorsRes.data?.creators || []) : [];
-      const analyticsCreators = analyticsRes?.success ? (analyticsRes.data?.creators || []) : [];
+      const influencers = infRes?.success ? (infRes.data?.items || infRes.data?.influencers || []) : [];
+      const creators = creatorsRes?.success ? (creatorsRes.data?.items || creatorsRes.data?.creators || []) : [];
+      const analyticsCreators = analyticsRes?.success ? (analyticsRes.data?.items || analyticsRes.data?.creators || []) : [];
       const operationsAccounts = opsRes?.success ? (opsRes.data?.accounts || []) : [];
       const history = historyRes?.success ? (historyRes.data?.history || []) : [];
       const automation = autoRes?.success ? autoRes.data : null;
       const automationAccounts = automation?.accounts?.rows || [];
       const genreData = genreRes?.success ? genreRes.data : null;
+
+      const coverage = {
+        creators: {
+          loaded: creators.length,
+          total: creatorsRes?.data?.total ?? creators.length,
+          truncated: Boolean(creatorsRes?.data?.truncated),
+        },
+        influencers: {
+          loaded: influencers.length,
+          total: infRes?.data?.total ?? influencers.length,
+          truncated: Boolean(infRes?.data?.truncated),
+        },
+        analytics: {
+          loaded: analyticsCreators.length,
+          total: analyticsRes?.data?.total ?? analyticsCreators.length,
+          truncated: Boolean(analyticsRes?.data?.truncated),
+        },
+      };
+      coverage.anyTruncated = coverage.creators.truncated || coverage.influencers.truncated || coverage.analytics.truncated;
+      if (!serverQuery.q && !serverQuery.platform) {
+        setDirectoryWasPartial(coverage.anyTruncated);
+      }
 
       setError('');
       setBundle({
@@ -173,7 +321,7 @@ export default function InfluencerManagement() {
         automation,
         history,
         genreData,
-        infSummary: infRes?.success ? infRes.data?.summary : null,
+        coverage,
         analyticsOverview: overviewRes?.success ? overviewRes.data?.overview : null,
         collectionAdmission: infRes?.success ? infRes.data?.collectionAdmission : null,
       });
@@ -191,7 +339,7 @@ export default function InfluencerManagement() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [fetchKey, filters.status, view]);
+  }, [fetchKey, filters.status, view, effectiveServerQ, effectiveServerPlatform]);
 
   const unifiedCreators = useMemo(() => {
     if (!bundle) return [];
@@ -250,21 +398,44 @@ export default function InfluencerManagement() {
     () => unifiedCreators.filter((c) => c.status === 'active'),
     [unifiedCreators],
   );
+  const inspectedCreator = useMemo(
+    () => (inspected?.creatorId ? unifiedCreators.find((c) => c.id === inspected.creatorId) || null : null),
+    [inspected, unifiedCreators],
+  );
+  const inspectedAccount = useMemo(
+    () => (inspected?.accountId ? allAccounts.find((a) => a.id === inspected.accountId) || null : null),
+    [inspected, allAccounts],
+  );
+  const advancedFilterCount = [filterVerification, filterSync, filterPriority].filter(Boolean).length;
+  const activeChips = buildActiveChips({
+    q: filterQ,
+    status: filterStatus,
+    platform: filterPlatform,
+    verification: filterVerification,
+    synchronization: filterSync,
+    priority: filterPriority,
+    sort: filterSort,
+  });
+
+  function resetAllFilters() {
+    setFiltersOpen(false);
+    write({ q: '', status: 'active', platform: '', verification: '', synchronization: '', priority: '', sort: 'updated', page: 1 });
+  }
 
   return (
     <div className="ugc-influencers">
       <header className="ugc-inf-head">
         <div>
-          <p className="ugc-eyebrow">Influencer operations</p>
+          <p className="ugc-eyebrow">Creator operations</p>
           <h1>Influencers<span className="ugc-inf-period" aria-hidden="true">.</span></h1>
-          <p>Manage creators, connected Instagram and YouTube accounts, verification, and monitoring schedules.</p>
+          <p>Manage creator accounts, content collection, verification and monitoring.</p>
         </div>
         <button
           type="button"
           className="ugc-btn is-primary"
           onClick={() => { setOnboardingState({ initialCreator: null }); setNotice(''); setError(''); }}
         >
-          <LuPlus size={16} aria-hidden="true" /> Add influencer
+          <LuPlus size={15} aria-hidden="true" /> Add influencer
         </button>
       </header>
 
@@ -272,10 +443,18 @@ export default function InfluencerManagement() {
         loading={awaitingDirectory}
         error={error}
         overview={bundle?.analyticsOverview || null}
-        infSummary={bundle?.infSummary || null}
         filters={filters}
         onFilter={write}
       />
+
+      {formatCoverageNotices(bundle?.coverage).length > 0 ? (
+        <aside className="ugc-inf-coverage-banner" role="status">
+          <strong>Partial directory coverage</strong>
+          <p>
+            Loaded {formatCoverageNotices(bundle?.coverage).join(', ')}. Use search or platform filters to query the database directly; KPI totals above still cover all active records.
+          </p>
+        </aside>
+      ) : null}
 
       {showAdmission ? (
         <aside className="ugc-inf-notice" role="status">
@@ -313,10 +492,11 @@ export default function InfluencerManagement() {
         </header>
 
         <form
-          className="ugc-inf-toolbar"
+          className="ugc-filter-bar"
           key={`${filters.q}|${filters.status}|${filters.platform}|${filters.verification}|${filters.synchronization}|${filters.priority}|${filters.sort}`}
           onSubmit={(event) => {
             event.preventDefault();
+            setFiltersOpen(false);
             const form = new FormData(event.currentTarget);
             write({
               q: String(form.get('q') || ''),
@@ -330,90 +510,156 @@ export default function InfluencerManagement() {
             });
           }}
         >
-          <label className="ugc-inf-search">
-            <span className="ugc-sr">Search</span>
-            <LuSearch size={15} aria-hidden="true" />
-            <input name="q" defaultValue={filters.q} placeholder="Search creator, @username, organization, or tag" aria-label="Search by name, username, organization, or tag" />
-          </label>
-          <label className="ugc-inf-filter">
-            <span className="ugc-sr">Record status</span>
-            <select name="status" aria-label="Record status" defaultValue={filters.status}>
-              <option value="active">Active</option>
-              <option value="archived">Archived</option>
-              <option value="all">All records</option>
-            </select>
-          </label>
-          <label className="ugc-inf-filter">
-            <span className="ugc-sr">Platform</span>
-            <select name="platform" aria-label="Platform filter" defaultValue={filters.platform}>
-              <option value="">All platforms</option>
-              <option value="instagram">Instagram</option>
-              <option value="youtube">YouTube</option>
-            </select>
-          </label>
-          <label className="ugc-inf-filter">
-            <span className="ugc-sr">Verification</span>
-            <select name="verification" aria-label="Verification status" defaultValue={filters.verification}>
-              <option value="">Any verification</option>
-              <option value="verified">Verified</option>
-              <option value="pending_verification">Pending</option>
-              <option value="failed">Failed</option>
-            </select>
-          </label>
-          <label className="ugc-inf-filter">
-            <span className="ugc-sr">Synchronization</span>
-            <select name="synchronization" aria-label="Synchronization status" defaultValue={filters.synchronization}>
-              <option value="">Any synchronization</option>
-              <option value="enabled">Automatic on</option>
-              <option value="paused">Paused</option>
-              <option value="disabled">Automatic off</option>
-              <option value="pending_initial_collection">Pending collection</option>
-            </select>
-          </label>
-          <label className="ugc-inf-filter">
-            <span className="ugc-sr">Priority</span>
-            <select name="priority" aria-label="Priority filter" defaultValue={filters.priority}>
-              <option value="">Any priority</option>
-              <option value="high">High</option>
-              <option value="normal">Normal</option>
-              <option value="low">Low</option>
-            </select>
-          </label>
-          <label className="ugc-inf-filter">
-            <span className="ugc-sr">Sort</span>
-            <select name="sort" aria-label="Sort order" defaultValue={filters.sort}>
-              <option value="updated">Recently updated</option>
-              <option value="name">Name (A–Z)</option>
-              <option value="priority">Priority</option>
-              <option value="collected">Collected content</option>
-              <option value="followers">Instagram followers</option>
-            </select>
-          </label>
-          <button type="submit" className="ugc-btn">Apply</button>
-          {filtersActive ? (
-            <button
-              type="button"
-              className="ugc-btn"
-              onClick={() => write({ q: '', status: 'active', platform: '', verification: '', synchronization: '', priority: '', sort: 'updated', page: 1 })}
-            >
-              Reset
-            </button>
+          <div className="ugc-filter-row">
+            <label className="ugc-inf-search">
+              <span className="ugc-sr">Search</span>
+              <LuSearch size={15} aria-hidden="true" />
+              <input name="q" defaultValue={filters.q} placeholder="Search creator, @username, organization or tag" aria-label="Search by name, username, organization, or tag" />
+            </label>
+            <label className="ugc-inf-filter">
+              <span className="ugc-sr">Record status</span>
+              <select name="status" aria-label="Record status" defaultValue={filters.status}>
+                <option value="active">Active</option>
+                <option value="archived">Archived</option>
+                <option value="all">All records</option>
+              </select>
+            </label>
+            <label className="ugc-inf-filter">
+              <span className="ugc-sr">Platform</span>
+              <select name="platform" aria-label="Platform filter" defaultValue={filters.platform}>
+                <option value="">All platforms</option>
+                <option value="instagram">Instagram</option>
+                <option value="youtube">YouTube</option>
+              </select>
+            </label>
+            <label className="ugc-inf-filter">
+              <span className="ugc-sr">Sort</span>
+              <select name="sort" aria-label="Sort order" defaultValue={filters.sort}>
+                <option value="updated">Recently updated</option>
+                <option value="name">Name (A–Z)</option>
+                <option value="priority">Priority</option>
+                <option value="collected">Collected content</option>
+                <option value="followers">Instagram followers</option>
+              </select>
+            </label>
+            <div className="ugc-filter-popover-anchor" ref={filtersAnchorRef}>
+              <button
+                type="button"
+                className={`ugc-btn ugc-filter-toggle${filtersOpen || advancedFilterCount > 0 ? ' is-engaged' : ''}`}
+                aria-expanded={filtersOpen}
+                aria-haspopup="true"
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                <LuSlidersHorizontal size={14} aria-hidden="true" />
+                <span>Filters</span>
+                {advancedFilterCount > 0 ? <span className="ugc-filter-badge">{advancedFilterCount}</span> : null}
+              </button>
+              <div className="ugc-filter-popover" hidden={!filtersOpen} role="region" aria-label="Advanced filters">
+                <p className="ugc-filter-popover-title">Operational filters</p>
+                <label className="ugc-filter-field">
+                  <span>Verification</span>
+                  <select name="verification" aria-label="Verification status" defaultValue={filters.verification}>
+                    <option value="">Any verification</option>
+                    <option value="verified">Verified</option>
+                    <option value="pending_verification">Pending</option>
+                    <option value="failed">Failed</option>
+                  </select>
+                </label>
+                <label className="ugc-filter-field">
+                  <span>Synchronization</span>
+                  <select name="synchronization" aria-label="Synchronization status" defaultValue={filters.synchronization}>
+                    <option value="">Any synchronization</option>
+                    <option value="enabled">Automatic on</option>
+                    <option value="paused">Paused</option>
+                    <option value="disabled">Automatic off</option>
+                    <option value="pending_initial_collection">Pending collection</option>
+                  </select>
+                </label>
+                <label className="ugc-filter-field">
+                  <span>Priority</span>
+                  <select name="priority" aria-label="Priority filter" defaultValue={filters.priority}>
+                    <option value="">Any priority</option>
+                    <option value="high">High</option>
+                    <option value="normal">Normal</option>
+                    <option value="low">Low</option>
+                  </select>
+                </label>
+                <div className="ugc-filter-popover-foot">
+                  <button type="button" className="ugc-btn" onClick={() => setFiltersOpen(false)}>Close</button>
+                  <button type="submit" className="ugc-btn is-primary">Apply filters</button>
+                </div>
+              </div>
+            </div>
+            <button type="submit" className="ugc-btn">Apply</button>
+            {filtersActive ? (
+              <button type="button" className="ugc-btn" onClick={resetAllFilters}>
+                Reset
+              </button>
+            ) : null}
+          </div>
+
+          {activeChips.length > 0 ? (
+            <div className="ugc-active-chips" role="list" aria-label="Active filters">
+              {activeChips.map((chip) => (
+                <span key={chip.key} className="ugc-active-chip" role="listitem">
+                  <span><b>{chip.label}:</b> {chip.value}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${chip.label} filter`}
+                    onClick={() => write({ [chip.key]: chip.resetValue, page: 1 })}
+                  >
+                    <LuX size={12} aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
+              <button type="button" className="ugc-chips-clear" onClick={resetAllFilters}>
+                Clear all
+              </button>
+            </div>
           ) : null}
         </form>
 
         {awaitingDirectory ? (
-          <div className="ugc-inf-skel-list" role="status" aria-label="Loading influencers">
+          <div className="ugc-table-wrap ugc-skel-table-wrap" role="status" aria-label="Loading influencers">
             <p className="ugc-sr">Loading influencers</p>
-            <div className="ugc-skel is-row" />
-            <div className="ugc-skel is-row" />
-            <div className="ugc-skel is-row" />
+            {Array.from({ length: 5 }, (_, idx) => (
+              <div key={idx} className="ugc-skel-row">
+                <div className="ugc-skel-id">
+                  <span className="ugc-skel ugc-skel-avatar" />
+                  <div className="ugc-skel-stack">
+                    <span className="ugc-skel ugc-skel-line is-w65" />
+                    <span className="ugc-skel ugc-skel-line is-w45" />
+                  </div>
+                </div>
+                <span className="ugc-skel ugc-skel-line is-w70" />
+                <span className="ugc-skel ugc-skel-line is-w80" />
+                <span className="ugc-skel ugc-skel-line is-w75" />
+                <span className="ugc-skel ugc-skel-line is-w60" />
+                <span className="ugc-skel ugc-skel-line is-w50" />
+              </div>
+            ))}
           </div>
         ) : null}
 
         {!awaitingDirectory && activeItems.length === 0 ? (
           <div className="ugc-state">
-            <h3>{filtersActive ? 'No matching records' : 'No influencers yet'}</h3>
-            <p>{filtersActive ? 'No creators or accounts match these filters.' : 'Add an influencer or creator to start tracking social accounts.'}</p>
+            <h3>{filtersActive ? 'No matching influencers' : (error ? 'Unable to load directory' : 'No influencers registered')}</h3>
+            <p>
+              {filtersActive
+                ? 'Adjust your filters or search query to view matching accounts.'
+                : (error || 'Add an influencer to start tracking creator accounts and content.')}
+            </p>
+            {filtersActive ? (
+              <button type="button" className="ugc-btn" onClick={resetAllFilters}>Clear filters</button>
+            ) : (!error ? (
+              <button
+                type="button"
+                className="ugc-btn is-primary"
+                onClick={() => { setOnboardingState({ initialCreator: null }); setNotice(''); setError(''); }}
+              >
+                <LuPlus size={15} aria-hidden="true" /> Add influencer
+              </button>
+            ) : null)}
           </div>
         ) : null}
 
@@ -421,6 +667,7 @@ export default function InfluencerManagement() {
           <DirectoryView
             creators={pagedCreators}
             busyId={busyId}
+            onInspect={(creator) => setInspected({ creatorId: creator.id, accountId: null })}
             onAddAccountForCreator={(creator) => setOnboardingState({ initialCreator: creator })}
             onRequestVerification={(row) => runAction(row.id, () => requestUgcInfluencerVerification(row.id))}
             onRequestCollection={requestCollection}
@@ -439,6 +686,7 @@ export default function InfluencerManagement() {
           <AccountsView
             accounts={pagedAccounts}
             busyId={busyId}
+            onInspect={(row) => setInspected({ creatorId: row.creatorId, accountId: row.id })}
             onRequestVerification={(row) => runAction(row.id, () => requestUgcInfluencerVerification(row.id))}
             onRequestCollection={requestCollection}
             onSyncNow={(row) => runAction(row.id, () => postUgcOperation(row.id, 'synchronize', {}))}
@@ -456,6 +704,7 @@ export default function InfluencerManagement() {
             accounts={pagedAccounts}
             automation={bundle?.automation || null}
             busyId={busyId}
+            onInspect={(row) => setInspected({ creatorId: row.creatorId, accountId: row.id })}
             onPauseTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence === 'manual_only' ? 'twice_daily_ist' : (row.cadence || 'twice_daily_ist'), enabled: true, paused: true }))}
             onResumeTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: true, paused: false }))}
             onSyncNow={(row) => runAction(row.id, () => postUgcOperation(row.id, 'synchronize', {}))}
@@ -472,6 +721,23 @@ export default function InfluencerManagement() {
           </nav>
         </footer>
       </section>
+
+      {inspected && (inspectedCreator || inspectedAccount) ? (
+        <InfluencerInspectorDrawer
+          creator={inspectedCreator}
+          account={inspectedAccount}
+          busyId={busyId}
+          onClose={() => setInspected(null)}
+          onAddAccountForCreator={(creator) => setOnboardingState({ initialCreator: creator })}
+          onRequestVerification={(row) => runAction(row.id, () => requestUgcInfluencerVerification(row.id))}
+          onRequestCollection={requestCollection}
+          onSyncNow={(row) => runAction(row.id, () => postUgcOperation(row.id, 'synchronize', {}))}
+          onConfigureSchedule={(row) => setScheduling(row)}
+          onPauseTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence === 'manual_only' ? 'twice_daily_ist' : (row.cadence || 'twice_daily_ist'), enabled: true, paused: true }))}
+          onResumeTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence || 'twice_daily_ist', enabled: true, paused: false }))}
+          onEditAccount={(row) => setEditing(row)}
+        />
+      ) : null}
 
       {onboardingState ? (
         <InfluencerOnboarding

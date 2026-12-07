@@ -16,9 +16,9 @@ export const COLLECTION_LABELS = {
 
 export const TRACKING_LABELS = {
   enabled: 'Automatic tracking on',
-  paused: 'Paused',
-  disabled: 'Automatic tracking off',
-  restricted: 'YouTube automation restricted',
+  paused: 'Tracking paused',
+  disabled: 'Tracking off',
+  restricted: 'Automation restricted',
 };
 
 export const HISTORICAL_LABELS = {
@@ -36,6 +36,21 @@ export const HISTORICAL_LABELS = {
   cancelled: 'Historical collection cancelled',
 };
 
+export const HISTORICAL_SHORT_LABELS = {
+  requested: 'Historical requested',
+  awaiting_verification: 'Historical awaiting verification',
+  awaiting_cost_approval: 'Historical waiting confirmation',
+  authorized: 'Historical confirmed',
+  queued: 'Historical queued',
+  collecting: 'Historical collecting',
+  ingesting: 'Historical storing',
+  completed: 'Historical complete',
+  partially_completed: 'Historical partial',
+  budget_exhausted: 'Historical stopped',
+  failed: 'Historical failed',
+  cancelled: 'Historical cancelled',
+};
+
 export const HISTORICAL_RUNNING = new Set(['authorized', 'queued', 'collecting', 'ingesting']);
 
 export function countText(value, available = value != null) {
@@ -50,9 +65,9 @@ export function shortWhen(value) {
   if (!value) return 'Not scheduled';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Not scheduled';
-  const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(date);
-  const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(date);
-  return `${day}, ${time}`;
+  const day = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' }).format(date);
+  const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(date).toLowerCase();
+  return `${day} · ${time}`;
 }
 
 export function cadenceLabel(value) {
@@ -62,7 +77,7 @@ export function cadenceLabel(value) {
 export function identityLabel(status) {
   if (status === 'verified') return 'Verified';
   if (status === 'pending_verification') return 'Pending verification';
-  if (status === 'verification_failed') return 'Verification failed';
+  if (status === 'verification_failed') return 'Failed verification';
   if (!status) return 'Unavailable';
   return String(status).replaceAll('_', ' ');
 }
@@ -79,6 +94,25 @@ export function collectionTone(row) {
   if (row.latestCollectionStatus === 'completed') return 'ok';
   if (row.latestCollectionStatus === 'pending_initial_collection' || row.latestCollectionStatus === 'awaiting_verification' || row.latestCollectionStatus === 'collecting') return 'wait';
   return 'neutral';
+}
+
+export function nextSyncDisplay(row) {
+  if (!row) return { text: 'Unavailable', title: 'Account unavailable', tone: 'muted' };
+  if (row.status === 'archived') return { text: 'Not scheduled', title: 'Archived accounts are not scheduled.', tone: 'muted' };
+  if (row.platform === 'youtube') return { text: 'Restricted', title: 'YouTube synchronization remains restricted per operational policy.', tone: 'muted' };
+  if (row.identityStatus !== 'verified') return { text: 'Not scheduled', title: 'Verify account before scheduling synchronization.', tone: 'muted' };
+  if (row.automaticSynchronization === 'paused') return { text: 'Paused', title: 'Automatic synchronization is currently paused.', tone: 'wait' };
+  if (row.automaticSynchronization === 'disabled' && !row.nextEligibleSynchronization) {
+    return { text: 'Not scheduled', title: 'Automatic synchronization is turned off.', tone: 'muted' };
+  }
+  if (!row.nextEligibleSynchronization) {
+    return { text: 'Not scheduled', title: 'No upcoming eligibility window recorded.', tone: 'muted' };
+  }
+  return {
+    text: shortWhen(row.nextEligibleSynchronization),
+    title: `Next eligible synchronization window: ${formatTimestamp(row.nextEligibleSynchronization, 'Asia/Kolkata')} IST (eligibility window, not guaranteed execution).`,
+    tone: 'ready',
+  };
 }
 
 export function monitoringLine(row) {
