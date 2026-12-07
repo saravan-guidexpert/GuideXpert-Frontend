@@ -111,4 +111,94 @@ describe('creator intelligence workspace', () => {
     expect(screen.getByRole('region', { name: 'Selected content' })).toHaveTextContent('Second post')
     expect(screen.getByRole('region', { name: 'Selected content' })).not.toHaveTextContent('JEE mock test')
   })
+
+  it('renders V3 charcoal header, genre ring, missing-ranking state, and More navigation cleanly', () => {
+    const rich = {
+      ...selected,
+      engagement: {
+        followerBased: { status: 'insufficient_data', meanOfIndividualRates: null },
+        viewBased: { status: 'insufficient_data', meanOfIndividualRates: null },
+      },
+      performance: {
+        likes: { sum: 0, average: null, contributingCount: 0 },
+        comments: { sum: 7, average: 1.4, contributingCount: 5 },
+        views: { sum: 9176, average: 1835.2, contributingCount: 5 },
+        topPerforming: { sort: 'likes', rankedCount: 0, items: [] },
+      },
+      formats: {
+        items: [
+          { format: 'reel', count: 5, percentage: 71.43 },
+          { format: 'carousel', count: 2, percentage: 28.57 },
+        ],
+      },
+      genres: {
+        availability: 'present',
+        dominant: { genre: 'entertainment_comedy', status: 'insufficient_sample' },
+        sample: { content: 7, classified: 3, unclassified: 0, reviewRequired: 1, pending: 4, queued: 4 },
+        distribution: [
+          { genre: 'entertainment_comedy', name: 'Entertainment and Comedy', count: 2 },
+          { genre: 'music_dance', name: 'Music and Dance', count: 1 },
+        ],
+        contentIntelligence: {
+          availability: 'present',
+          sampleSize: 3,
+          nicheClaimAllowed: false,
+          nicheNote: 'Sample size is below 5 classified posts; niche claims are not warranted.',
+          topics: [{ id: 'comedy', count: 2 }],
+        },
+      },
+      dataQuality: {
+        metrics: {
+          likes: { present: 0, zero: 0, missing: 7, hidden: 0, unsupported: 0 },
+          comments: { present: 5, zero: 0, missing: 2, hidden: 0, unsupported: 0 },
+          views: { present: 5, zero: 0, missing: 2, hidden: 0, unsupported: 0 },
+        },
+      },
+    }
+
+    const { onChange } = renderStudio({
+      selected: rich,
+      accounts: [rich],
+      creatorRecord: { id: 'cr-1', displayName: 'GuideXpert', status: 'active', accounts: [{ id: 'acc', platform: 'instagram', handle: 'guidexpert.co.in', identityStatus: 'verified' }] },
+      influencerRows: [{ id: 'acc', automaticSynchronization: 'enabled' }],
+    })
+
+    expect(screen.getByText('9,176')).toBeInTheDocument()
+    expect(screen.getByText('Views available for 5 of 7 collected items.')).toBeInTheDocument()
+    expect(screen.getByText('42.86%')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '3 of 7 classified' })).toBeInTheDocument()
+    expect(screen.getByText('Limited classified sample')).toBeInTheDocument()
+    expect(screen.getByText('Automatic tracking on')).toBeInTheDocument()
+    expect(screen.getByText('Likes ranking unavailable')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Audience growth series' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Views' }))
+    expect(onChange).toHaveBeenCalledWith({ sort: 'views' })
+
+    fireEvent.click(screen.getByRole('button', { name: /More/ }))
+    expect(screen.getByRole('menuitem', { name: 'Posting activity' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Collection & Sync' }))
+    expect(onChange).toHaveBeenCalledWith({ section: 'collection' })
+  })
+
+  it('renders a compact audience sparkline only when multiple valid observations exist', () => {
+    const multiObs = {
+      ...selected,
+      growth: {
+        account: {
+          followers: {
+            observations: 3,
+            series: [
+              { observedAt: '2026-11-20T00:00:00.000Z', value: 280 },
+              { observedAt: '2026-11-28T00:00:00.000Z', value: 300 },
+              { observedAt: '2026-12-05T00:00:00.000Z', value: 319 },
+            ],
+          },
+        },
+      },
+    }
+    renderStudio({ selected: multiObs, accounts: [multiObs] })
+    expect(screen.getByText('3 observations')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Audience growth series' })).toBeInTheDocument()
+  })
 })

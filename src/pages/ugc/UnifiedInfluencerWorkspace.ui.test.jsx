@@ -479,13 +479,15 @@ describe('Unified Influencer Management Workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(mockApi.postUgcGenreReview).toHaveBeenCalledWith({ classificationId: 'cls-1', action: 'approve' }));
 
-    // Collection & Sync tab
-    fireEvent.click(screen.getByRole('button', { name: 'Collection & Sync' }));
+    // Collection & Sync tab (via More overflow navigation)
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Collection & Sync' }));
     expect(await screen.findByRole('heading', { name: /Synchronization & collection controls/ })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Prepare collection' })).toBeInTheDocument();
 
-    // Settings tab
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    // Settings tab (via More overflow navigation)
+    fireEvent.click(screen.getByRole('button', { name: /More/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }));
     expect(await screen.findByRole('heading', { name: 'Creator profile settings' })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Organization or brand'), { target: { value: 'New Org' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
