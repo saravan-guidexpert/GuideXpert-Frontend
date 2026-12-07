@@ -82,6 +82,30 @@ describe('historical collection panel', () => {
     }))
   })
 
+  it('shows discovery progress and queue counts with an unknown archive total', async () => {
+    const discovery = {
+      ...base,
+      status: 'queued',
+      providerReportedPosts: null,
+      estimate: { ...estimate, mode: 'discovery', scopeItems: null, batches: null, estimatedUsd: null },
+      progress: { ...base.progress, stored: 12, estimatedRemaining: null },
+    }
+    serve(discovery, { classificationMonitor: { available: true, queued: 7, classified: 5, eligible: 12, failed: 0 } })
+    const view = render(<HistoricalCollection accountId="a1" variant="detail" />)
+    expect(await screen.findByRole('heading', { name: 'Collecting' })).toBeInTheDocument()
+    expect(screen.getByText('Total available posts').nextElementSibling).toHaveTextContent('Unknown')
+    expect(screen.getByText('Stored').nextElementSibling).toHaveTextContent('12')
+    expect(screen.getByText('Queued').nextElementSibling).toHaveTextContent('7')
+    expect(screen.getByRole('img', { name: 'Coverage percentage unavailable' })).toHaveClass('is-busy')
+    expect(screen.queryByText(/100%/)).not.toBeInTheDocument()
+    view.unmount()
+
+    serve({ ...discovery, status: 'partially_completed', exhausted: true })
+    render(<HistoricalCollection accountId="a1" variant="detail" />)
+    expect(await screen.findByRole('heading', { name: 'Feed exhausted' })).toBeInTheDocument()
+    expect(screen.queryByText('Completed')).not.toBeInTheDocument()
+  })
+
   it('lets the administrator choose to classify the collected posts and sends that choice only', async () => {
     serve({ ...base, status: 'awaiting_cost_approval' })
     approveUgcHistoricalCollection.mockResolvedValue({ success: true, data: {} })
