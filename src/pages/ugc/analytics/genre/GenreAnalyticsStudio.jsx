@@ -89,6 +89,7 @@ export default function GenreAnalyticsStudio() {
         discovery={discovery}
         influencers={data?.influencers}
         content={data?.content}
+        youtubeContent={data?.youtubeContent}
         records={items}
         taxonomy={taxonomy}
         loading={loadingWorkspace}

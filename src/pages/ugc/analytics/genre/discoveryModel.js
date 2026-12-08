@@ -9,7 +9,38 @@ function readableTaxon(value) {
   return words.replace(/(^|\s)([a-z])/g, (_, space, letter) => `${space}${letter.toUpperCase()}`);
 }
 
+// YouTube cards read stored provider metadata only, never AI classification fields.
+function youtubePost(source, account) {
+  const video = source.youtube;
+  const published = video.publishedAt ? shortDate(video.publishedAt) : '';
+  return {
+    key: `${account?.accountId || 'sample'}-${source.contentId}`,
+    contentId: source.contentId,
+    platform: 'youtube',
+    format: source.format,
+    permalink: source.permalink,
+    thumbnail: video.thumbnail || null,
+    durationSeconds: video.durationSeconds,
+    creatorName: video.creatorName || account?.displayName || 'Creator name not stored',
+    creatorId: video.creatorId || account?.creatorId || '',
+    handle: '',
+    publishedLabel: published,
+    observedLabel: video.observedAt ? shortDate(video.observedAt) : '',
+    title: video.title || 'Title unavailable',
+    titleSource: 'stored',
+    caption: '',
+    likes: video.likes,
+    comments: video.comments,
+    views: video.views,
+    genreLabel: video.category || 'Category unavailable',
+    assigned: Boolean(video.category),
+    tags: video.tags || [],
+    topics: video.topics || [],
+  };
+}
+
 export function discoveryPostFromSources({ source, account, stored, workspaceRow, taxonomy }) {
+  if (source?.youtube) return youtubePost(source, account);
   const contentId = source?.contentId || source?.id || workspaceRow?.id || '';
   const format = source?.format && source.format !== 'unknown'
     ? source.format
