@@ -156,7 +156,7 @@ export default function TrackingView({
                     <div className="ugc-mon-cell">
                       <span className={`ugc-mon-status is-${collectionTone(row)}`}>
                         <i aria-hidden="true" />
-                        {isYouTube ? 'Manual / restricted' : (COLLECTION_LABELS[row.latestCollectionStatus] || row.latestCollectionStatus || 'Not started')}
+                        {COLLECTION_LABELS[row.latestCollectionStatus] || row.latestCollectionStatus || 'Not started'}
                       </span>
                       {hist ? (
                         <button
@@ -189,7 +189,7 @@ export default function TrackingView({
                   </td>
                   <td data-label="Controls">
                     <div className="ugc-inf-tracking-actions">
-                      {!isYouTube && row.status === 'active' && row.automaticSynchronization === 'enabled' ? (
+                      {row.status === 'active' && row.automaticSynchronization === 'enabled' ? (
                         <button
                           type="button"
                           className="ugc-action"
@@ -200,7 +200,7 @@ export default function TrackingView({
                           <LuPause size={13} aria-hidden="true" /> Pause
                         </button>
                       ) : null}
-                      {!isYouTube && row.status === 'active' && row.automaticSynchronization === 'paused' ? (
+                      {row.status === 'active' && row.automaticSynchronization === 'paused' ? (
                         <button
                           type="button"
                           className="ugc-action"
@@ -211,14 +211,14 @@ export default function TrackingView({
                           <LuPlay size={13} aria-hidden="true" /> Resume
                         </button>
                       ) : null}
-                      {!isYouTube && row.status === 'active' && row.automaticSynchronization === 'disabled' && row.identityStatus === 'verified' ? (
+                      {row.status === 'active' && (isYouTube || (row.automaticSynchronization === 'disabled' && row.identityStatus === 'verified')) ? (
                         <button
                           type="button"
                           className="ugc-action"
                           disabled={isBusy}
                           onClick={() => onConfigureSchedule(row)}
                         >
-                          Enable auto sync
+                          {isYouTube ? 'Configure auto sync' : 'Enable auto sync'}
                         </button>
                       ) : null}
                       {!isYouTube && row.status === 'active' ? (

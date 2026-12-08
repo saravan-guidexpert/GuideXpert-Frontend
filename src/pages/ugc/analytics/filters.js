@@ -40,6 +40,7 @@ export function useUgcFilters() {
     minViews: params.get('minViews') || '',
     minComments: params.get('minComments') || '',
     detailedGenre: params.get('detailedGenre') || '',
+    officialCategory: params.get('officialCategory') || '',
     evidenceMode: params.get('evidenceMode') || '',
     contentIntent: params.get('contentIntent') || '',
     undated: params.get('undated') || '',

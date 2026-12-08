@@ -233,10 +233,10 @@ export default function AccountsView({
                             <button
                               type="button"
                               role="menuitem"
-                              disabled
-                              title="YouTube automation and verification stay restricted per operational policy."
+                              disabled={row.status !== 'active' || busyId === row.id}
+                              onClick={() => { close(); onConfigureSchedule(row); }}
                             >
-                              Automation restricted (YouTube)
+                              Configure schedule
                             </button>
                           )}
                           <Link role="menuitem" to={`/ugc/admin/comparisons?subjects=account:${row.id}`} onClick={close}>Add to comparisons</Link>

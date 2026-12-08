@@ -8,6 +8,7 @@ import {
   createUgcCreatorAccount,
   finalizeUgcOnboarding,
   getUgcInfluencerStatus,
+  getUgcCreator,
   listUgcCreators,
   registerUgcInfluencer,
   requestUgcInfluencerVerification,
@@ -60,8 +61,8 @@ function normalizeYouTubeChannel(value) {
   const raw = String(value || '').trim();
   if (!raw || /[\s\\]/.test(raw) || raw.length > 500) return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^https:\/\//i.test(raw)) return null;
-  let candidate = raw;
-  if (!/^https:\/\//i.test(raw)) {
+  let candidate = /^UC[A-Za-z0-9_-]{22}$/.test(raw) ? `https://www.youtube.com/channel/${raw}` : raw;
+  if (!/^https:\/\//i.test(candidate)) {
     const handle = raw.replace(/^@/, '');
     if (!/^[A-Za-z0-9._-]{3,30}$/.test(handle)) return null;
     candidate = `https://www.youtube.com/@${handle}`;
@@ -262,6 +263,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
   const [platform, setPlatform] = useState('instagram');
   const [identity, setIdentity] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [youtubeAutoSync, setYoutubeAutoSync] = useState(true);
   const [displayName, setDisplayName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
   const [tags, setTags] = useState('');
@@ -271,6 +273,28 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
   const [error, setError] = useState('');
   const [registration, setRegistration] = useState(null);
   const [simpleOutcome, setSimpleOutcome] = useState(null);
+  const [youtubeProgress, setYoutubeProgress] = useState(null);
+  const youtubeCreatorId = simpleOutcome?.kind === 'youtube_linked' ? simpleOutcome.creatorId : null;
+  const youtubeAccountId = simpleOutcome?.accountId;
+  useEffect(() => {
+    if (!youtubeCreatorId || !youtubeAccountId) return undefined;
+    let stopped = false;
+    let timer;
+    async function refresh() {
+      try {
+        const result = await getUgcCreator(youtubeCreatorId);
+        if (stopped) return;
+        const account = result?.data?.creator?.accounts?.find((row) => row.id === youtubeAccountId);
+        if (account) {
+          setYoutubeProgress(account);
+          if (account.identityStatus === 'verified') setStep(3);
+        }
+      } catch { /* Keep the last observed status while retrying the read. */ }
+      if (!stopped) timer = setTimeout(refresh, 5000);
+    }
+    timer = setTimeout(refresh, 0);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [youtubeCreatorId, youtubeAccountId]);
   const [status, setStatus] = useState(null);
   const [finalizing, setFinalizing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -430,7 +454,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
   }
 
   async function submitYouTube(event) {
-    event.preventDefault();
+    event?.preventDefault();
     if (creatorMode === 'existing' && !selectedCreatorId) {
       setError('Select an existing creator before linking this YouTube channel.');
       return;
@@ -441,6 +465,10 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
     }
     if (!parsedYouTube) {
       setError('Enter a valid YouTube channel URL (e.g. https://www.youtube.com/@channel) or @handle.');
+      return;
+    }
+    if (step === 0) {
+      setStep(1);
       return;
     }
     const result = await guard(async () => {
@@ -458,7 +486,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
         targetCreatorId = created.data.creator.id;
         targetName = created.data.creator.displayName;
       }
-      const linked = await createUgcCreatorAccount(targetCreatorId, { profileUrl: parsedYouTube.url });
+      const linked = await createUgcCreatorAccount(targetCreatorId, { profileUrl: parsedYouTube.url, ...(!youtubeAutoSync ? { youtubeAutoSync: false } : {}) });
       if (!linked?.success) {
         return {
           ok: false,
@@ -488,6 +516,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
       }
       return;
     }
+    setStep(2);
     setSimpleOutcome({
       kind: 'youtube_linked',
       creatorId: result.creatorId,
@@ -577,7 +606,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
   const failedVerification = stage === 'verification_failed' || ['failed', 'ambiguous_submission', 'timed_out'].includes(operation);
   const running = !verified && (saving || ['submitting', 'submitted', 'running', 'verifying'].includes(operation) || stage === 'verifying');
   const verificationView = deriveVerificationState({ verified, failed: failedVerification && !saving, operation, running, finalizing });
-  const simpleFlow = accountlessMode || platform === 'youtube';
+  const simpleFlow = accountlessMode;
 
   const historicalRow = deriveHistoricalRow(status);
   const classificationRow = deriveClassificationRow(status, historicalRow);
@@ -587,7 +616,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
   function stepVisual(index) {
     if (index === step) return 'current';
     if (index > step) return 'upcoming';
-    if (index === 2 && !verified) return 'pending';
+    if (index === 2 && !verified && youtubeProgress?.identityStatus !== 'verified') return 'pending';
     return 'done';
   }
 
@@ -626,7 +655,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                 <p>
                   {accountlessMode
                     ? 'Create a creator profile first without connecting a social account. You can link Instagram or YouTube accounts later.'
-                    : 'YouTube channels register directly under the creator record. Live YouTube automation remains restricted.'}
+                    : 'YouTube uploads are collected after public channel verification when production collection is enabled.'}
                 </p>
               </div>
             ) : (
@@ -648,19 +677,19 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
               </ol>
             )}
             <p className="ugc-inf-step-foot" id="ugc-onboard-note">
-              Historical archive collection and AI classification start automatically after verification succeeds.
+              {platform === 'youtube' ? 'Public uploads and official YouTube categories are collected after verification. Custom genres require approval.' : 'Historical archive collection and AI classification start automatically after verification succeeds.'}
             </p>
           </aside>
 
           <div className="ugc-inf-stage">
             <div className="ugc-inf-stage-head">
               <p className="ugc-inf-kicker">
-                {simpleOutcome ? 'Complete' : (simpleFlow ? (accountlessMode ? 'Creator profile' : 'YouTube registration') : `Step ${String(step + 1).padStart(2, '0')} / 04`)}
+                {simpleFlow ? 'Creator profile' : `Step ${String(step + 1).padStart(2, '0')} / 04`}
               </p>
               <h3 tabIndex={-1} data-stage-title>
                 {simpleOutcome
                   ? (simpleOutcome.kind === 'youtube_partial' ? 'Creator created with account warning' : 'Registration saved')
-                  : (accountlessMode ? 'Create creator without social account' : (platform === 'youtube' ? 'YouTube channel registration' : STAGE_TITLES[step]))}
+                  : (accountlessMode ? 'Create creator without social account' : (platform === 'youtube' && step === 0 ? 'YouTube channel registration' : STAGE_TITLES[step]))}
               </h3>
             </div>
             <div className="ugc-inf-stage-body" key={`${step}-${accountlessMode}-${platform}-${simpleOutcome ? 'done' : 'form'}`}>
@@ -674,6 +703,11 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                     <div><dt>Creator</dt><dd>{simpleOutcome.displayName}</dd></div>
                     {simpleOutcome.organizationName ? <div><dt>Organization</dt><dd>{simpleOutcome.organizationName}</dd></div> : null}
                     {simpleOutcome.url ? <div><dt>YouTube channel</dt><dd>{simpleOutcome.url}</dd></div> : null}
+                    {youtubeCreatorId ? <>
+                      <div><dt>Verification</dt><dd>{youtubeProgress?.identityStatus === 'verified' ? 'Verified public channel' : 'Pending public channel verification'}</dd></div>
+                      <div><dt>Upload collection</dt><dd>{(youtubeProgress?.youtubeCollection?.status || 'queued').replaceAll('_', ' ')}</dd></div>
+                      {youtubeProgress?.youtubeCollection?.code ? <div><dt>Collection status</dt><dd>{youtubeProgress.youtubeCollection.code.replaceAll('_', ' ')}</dd></div> : null}
+                    </> : null}
                   </dl>
                 </div>
               ) : null}
@@ -773,7 +807,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                       {platform === 'youtube' ? (
                         <>
                           <p className="ugc-inf-callout" role="status">
-                            YouTube channels are registered under the creator record in pending verification. Automatic synchronization and live provider collection remain restricted.
+                            The background worker verifies the public channel and collects uploads when YouTube collection is active.
                           </p>
                           <label className="ugc-field-block is-required"><span>YouTube channel URL</span>
                             <input
@@ -784,6 +818,11 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                               required
                             />
                           </label>
+                        <label className="ugc-field-block"><span>Automatic synchronization</span>
+                          <select value={youtubeAutoSync ? 'on' : 'off'} onChange={(event) => setYoutubeAutoSync(event.target.value === 'on')}>
+                            <option value="on">On</option><option value="off">Off after initial collection</option>
+                          </select>
+                        </label>
                           {creatorMode === 'new' ? (
                             <details className="ugc-inf-notes">
                               <summary>Internal notes</summary>
@@ -839,7 +878,15 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                 </>
               ) : null}
 
-              {!simpleOutcome && step === 1 && parsed && !parsed.youtube ? (
+              {!simpleOutcome && step === 1 && platform === 'youtube' ? (
+                <dl className="ugc-inf-facts">
+                  <div><dt>YouTube channel</dt><dd>{parsedYouTube?.url}</dd></div>
+                  <div><dt>Initial collection</dt><dd>Accessible public uploads and official video categories</dd></div>
+                  <div><dt>Synchronization</dt><dd>{youtubeAutoSync ? '6:00 AM and 4:00 PM IST' : 'Off after initial collection'}</dd></div>
+                  <div><dt>Provider quota</dt><dd>Each profile and uploads page uses YouTube Data API quota.</dd></div>
+                </dl>
+              ) : null}
+              {!simpleOutcome && step === 1 && platform !== 'youtube' && parsed && !parsed.youtube ? (
                 <div className="ugc-inf-review-list">
                   <section className="ugc-inf-review">
                     <h3>Creator identity</h3>
@@ -881,7 +928,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                 </div>
               ) : null}
 
-              {step === 2 ? (
+              {step === 2 && platform !== 'youtube' ? (
                 <div className="ugc-inf-stage-stack">
                   <div className={`ugc-inf-statusblock is-${verificationView.tone}`}>
                     <strong>{verificationView.title}</strong>
@@ -897,7 +944,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                 </div>
               ) : null}
 
-              {step === 3 ? (
+              {step === 3 && platform !== 'youtube' ? (
                 <div className="ugc-inf-stage-stack">
                   <div className={`ugc-inf-statusblock is-${historicalRow.tone === 'bad' ? 'wait' : 'ok'}`}>
                     <strong>Successfully registered and verified</strong>
@@ -974,14 +1021,14 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
               <button type="submit" form="ugc-onboard-creator-only" className="ugc-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Create creator'}</button>
             ) : null}
             {!simpleOutcome && step === 0 && !accountlessMode && platform === 'youtube' ? (
-              <button type="submit" form="ugc-onboard-youtube" className="ugc-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Register YouTube channel'}</button>
+              <button type="submit" form="ugc-onboard-youtube" className="ugc-btn is-primary" disabled={saving}>{saving ? 'Saving…' : 'Review YouTube channel'}</button>
             ) : null}
             {!simpleOutcome && step === 0 && !accountlessMode && platform === 'instagram' ? (
               <button type="submit" form="ugc-onboard-account" className="ugc-btn is-primary">Review account</button>
             ) : null}
             {step === 1 ? <button type="button" className="ugc-btn" onClick={() => { setError(''); setStep(0); }}>Back</button> : null}
-            {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={submitRegistration} disabled={saving}>{saving ? 'Registering…' : 'Register influencer'}</button> : null}
-            {step === 2 ? (
+            {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={platform === 'youtube' ? submitYouTube : submitRegistration} disabled={saving}>{saving ? 'Registering…' : (platform === 'youtube' ? 'Register YouTube channel' : 'Register influencer')}</button> : null}
+            {step === 2 && platform !== 'youtube' ? (
               <button type="button" className="ugc-btn is-primary" onClick={requestVerification} disabled={saving || finalizing || verified}>
                 {saving ? 'Verifying…' : (finalizing ? 'Finalizing…' : (failedVerification ? 'Retry verification' : 'Request verification'))}
               </button>
@@ -994,7 +1041,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
             {step === 3 && registration?.creatorId ? (
               <Link className="ugc-btn" to={`/ugc/admin/creators/${registration.creatorId}?section=collection`}>View collection progress</Link>
             ) : null}
-            {step === 3 ? (
+            {step === 3 && platform !== 'youtube' ? (
               <button type="button" className="ugc-btn is-primary" onClick={() => onClose(Boolean(registration))}>Done</button>
             ) : null}
           </div>

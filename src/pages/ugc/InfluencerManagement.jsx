@@ -910,13 +910,13 @@ function ScheduleInfluencer({ row, onClose, onSaved }) {
   return (
     <WorkspaceDialog
       title={`Schedule @${row.username || 'influencer'}`}
-      note="Verified influencers are collected automatically at 6:00 AM and 4:00 PM IST."
+      note={row.platform === 'youtube' ? 'YouTube synchronization runs at 6:00 AM and 4:00 PM IST after initial collection.' : 'Verified influencers are collected automatically at 6:00 AM and 4:00 PM IST.'}
       onClose={onClose}
     >
       <form className="ugc-inf-form" onSubmit={onSubmit}>
         <label className="ugc-hist-check">
           <input type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} aria-label="Collect automatically" />
-          <span><strong>Collect automatically</strong>. The five latest posts are read and their metrics are updated at 6:00 AM and 4:00 PM IST.</span>
+          <span><strong>Collect automatically</strong>. {row.platform === 'youtube' ? 'Collect new uploads and periodically refresh stored videos.' : 'The five latest posts are read and their metrics are updated at 6:00 AM and 4:00 PM IST.'}</span>
         </label>
         {error ? <p className="ugc-onboard-error" role="alert">{error}</p> : null}
         <div className="ugc-inf-foot-actions">

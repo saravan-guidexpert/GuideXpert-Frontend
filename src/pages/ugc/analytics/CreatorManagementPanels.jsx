@@ -140,7 +140,7 @@ export function ConnectedAccountsSection({
 
                   <dl className="ugc-detail-account-facts">
                     <div><dt>Profile URL</dt><dd>{account.canonicalProfileUrl || 'Unavailable'}</dd></div>
-                    <div><dt>Sync state</dt><dd>{isIg ? (TRACKING_LABELS[inf?.automaticSynchronization || ops?.schedule?.automatic || 'disabled'] || 'Off') : 'YouTube automation restricted'}</dd></div>
+                    <div><dt>Sync state</dt><dd>{TRACKING_LABELS[inf?.automaticSynchronization || account.automaticSynchronization || ops?.schedule?.automatic || 'disabled'] || 'Off'}</dd></div>
                     {isIg && inf ? (
                       <>
                         <div><dt>Priority</dt><dd>{inf.priority || 'normal'}</dd></div>

@@ -329,7 +329,9 @@ export default function GenreIntelligenceTab({ data, error, loading }) {
           <div className="ugc-p3-gpanel-head">
             <div>
               <h3 id="ugc-genre-portfolio-title">Content portfolio</h3>
-              <p>Distribution of classified content</p>
+              <p>{genres.youtubeCategorizationRestricted
+                ? 'YouTube AI genres require recorded approval. Official YouTube categories are available in the content library.'
+                : 'Distribution of classified content'}</p>
             </div>
           </div>
           <GenrePortfolio

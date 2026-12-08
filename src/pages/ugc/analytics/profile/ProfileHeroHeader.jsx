@@ -53,10 +53,30 @@ function resolveTrackingSummary(creatorRecord, account, influencerRows, operatio
   const ops = opsById.get(account.id);
 
   if (account.platform === 'youtube') {
+    const collection = account.youtubeCollection;
+    const labels = {
+      processing: 'Collecting YouTube uploads',
+      completed: 'YouTube collection complete',
+      blocked: 'YouTube collection blocked',
+      partial: 'YouTube collection partial',
+    };
+    const preference = inf?.automaticSynchronization || account.automaticSynchronization;
+    if (['paused', 'disabled'].includes(preference)) {
+      return {
+        tone: preference === 'paused' ? 'warning' : 'muted',
+        label: TRACKING_LABELS[preference],
+        detail: collection?.completedAt ? `Last sync ${shortWhen(collection.completedAt)}` : '',
+      };
+    }
+    const details = [
+      collection?.code === 'quota_exhausted' ? 'YouTube quota exhausted' : null,
+      collection?.completedAt ? `Last sync ${shortWhen(collection.completedAt)}` : null,
+      collection?.nextAt && collection.status !== 'processing' ? `Next check ${shortWhen(collection.nextAt)}` : null,
+    ].filter(Boolean);
     return {
-      tone: 'warning',
-      label: 'YouTube automation restricted',
-      detail: inf?.lastSuccessfulSynchronization ? `Last sync ${shortWhen(inf.lastSuccessfulSynchronization)}` : '',
+      tone: collection?.status === 'completed' ? 'success' : 'warning',
+      label: labels[collection?.status] || (account.identityStatus === 'verified' ? 'Waiting for YouTube collection' : 'Waiting for YouTube verification'),
+      detail: details.join(' · '),
     };
   }
 
@@ -315,7 +335,7 @@ export default function ProfileHeroHeader({
               {kpis.map(([label, value, detail]) => (
                 <div key={label}>
                   <dt>{label}</dt>
-                  <dd title={value === 'Unavailable' ? `${label} are unavailable from the provider` : undefined}>
+                  <dd title={value === 'Unavailable' ? `${label} unavailable from the provider` : undefined}>
                     {value === 'Unavailable' ? <span aria-label={`${label} unavailable`}>—</span> : value}
                   </dd>
                   <span className="ugc-p3-hero-kpi-meta" title={detail}>{detail}</span>

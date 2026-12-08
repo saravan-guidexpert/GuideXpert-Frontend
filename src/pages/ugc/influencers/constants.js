@@ -99,10 +99,9 @@ export function collectionTone(row) {
 export function nextSyncDisplay(row) {
   if (!row) return { text: 'Unavailable', title: 'Account unavailable', tone: 'muted' };
   if (row.status === 'archived') return { text: 'Not scheduled', title: 'Archived accounts are not scheduled.', tone: 'muted' };
-  if (row.platform === 'youtube') return { text: 'Restricted', title: 'YouTube synchronization remains restricted per operational policy.', tone: 'muted' };
-  if (row.identityStatus !== 'verified') return { text: 'Not scheduled', title: 'Verify account before scheduling synchronization.', tone: 'muted' };
+  if (row.platform !== 'youtube' && row.identityStatus !== 'verified') return { text: 'Not scheduled', title: 'Verify account before scheduling synchronization.', tone: 'muted' };
   if (row.automaticSynchronization === 'paused') return { text: 'Paused', title: 'Automatic synchronization is currently paused.', tone: 'wait' };
-  if (row.automaticSynchronization === 'disabled' && !row.nextEligibleSynchronization) {
+  if (row.automaticSynchronization === 'disabled' && (row.platform === 'youtube' || !row.nextEligibleSynchronization)) {
     return { text: 'Not scheduled', title: 'Automatic synchronization is turned off.', tone: 'muted' };
   }
   if (!row.nextEligibleSynchronization) {
@@ -117,7 +116,6 @@ export function nextSyncDisplay(row) {
 
 export function monitoringLine(row) {
   if (!row) return 'Not scheduled';
-  if (row.platform === 'youtube') return 'YouTube automation restricted';
   if (!row.nextEligibleSynchronization || row.latestCollectionStatus === 'archived' || row.status === 'archived') {
     return 'Not scheduled';
   }
@@ -135,8 +133,8 @@ export function disableReason(row, action) {
   if (!row) return 'No account selected.';
   if (row.status === 'archived') return 'Archived accounts stay stored. This action is unavailable.';
   if (row.platform === 'youtube') {
-    if (['verify', 'collect', 'sync', 'schedule', 'pause', 'resume', 'edit'].includes(action)) {
-      return 'YouTube automation and verification stay restricted per operational policy.';
+    if (['verify', 'collect', 'sync', 'edit'].includes(action)) {
+      return 'This manual action is unavailable for YouTube.';
     }
   }
   if (action === 'verify' && row.identityStatus === 'verified') return 'This identity is already verified.';
