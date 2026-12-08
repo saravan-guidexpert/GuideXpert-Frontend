@@ -17,6 +17,7 @@ const mockApi = {
   postUgcGenreReview: vi.fn(),
   getUgcCreator: vi.fn(),
   getUgcAnalyticsCreator: vi.fn(),
+  getUgcCreatorGenrePortfolio: vi.fn(),
   listUgcAnalyticsContent: vi.fn(),
   createUgcCreator: vi.fn(),
   createUgcCreatorAccount: vi.fn(),
@@ -55,6 +56,7 @@ vi.mock('../../utils/adminApi', () => ({
   postUgcGenreReview: (...a) => mockApi.postUgcGenreReview(...a),
   getUgcCreator: (...a) => mockApi.getUgcCreator(...a),
   getUgcAnalyticsCreator: (...a) => mockApi.getUgcAnalyticsCreator(...a),
+  getUgcCreatorGenrePortfolio: (...a) => mockApi.getUgcCreatorGenrePortfolio(...a),
   listUgcAnalyticsContent: (...a) => mockApi.listUgcAnalyticsContent(...a),
   createUgcCreator: (...a) => mockApi.createUgcCreator(...a),
   createUgcCreatorAccount: (...a) => mockApi.createUgcCreatorAccount(...a),
@@ -409,7 +411,7 @@ describe('Unified Influencer Management Workspace', () => {
     await waitFor(() => expect(mockApi.archiveUgcCreator).toHaveBeenCalledWith('c-multi'));
   });
 
-  it('renders unified influencer detail sections including Connected Accounts, Genre Intelligence human review, Collection & Sync, and Settings', async () => {
+  it('renders unified influencer detail sections including Connected Accounts, Genre Intelligence analytics, Collection & Sync, and Settings', async () => {
     seedDefaultFixtures();
     mockApi.getUgcCreator.mockResolvedValue({
       success: true,
@@ -451,15 +453,17 @@ describe('Unified Influencer Management Workspace', () => {
         },
       },
     });
-    mockApi.listUgcAnalyticsContent.mockResolvedValue({
+    mockApi.getUgcCreatorGenrePortfolio.mockResolvedValue({
       success: true,
-      data: { content: { page: 1, pageSize: 10, total: 1, items: [{ contentId: 'post-99', platform: 'instagram', format: 'reel', title: { availability: 'missing' }, caption: { availability: 'present', value: 'Study hacks' }, permalink: { availability: 'present', value: 'https://www.instagram.com/reel/abc/' }, publishedAt: '2026-12-01T00:00:00.000Z', likes: { availability: 'present', value: 500 }, comments: { availability: 'present', value: 20 }, views: { availability: 'present', value: 3000 }, classification: { availability: 'present', status: 'classified', primaryGenre: 'education_learning', contentTitle: 'Study hacks reel', contentSummary: 'Quick exam tips', contentIntent: 'educational', topics: ['study'] } }] } },
+      data: { genrePortfolio: {
+        collected: 20,
+        classified: 15,
+        minimumNicheSample: 5,
+        views: { sum: 5000, contributingCount: 10 },
+        distribution: [{ genre: 'education_learning', name: 'Education and Learning', count: 15 }],
+        performance: [{ genre: 'education_learning', views: { sum: 5000, average: 500, contributingCount: 10 } }],
+      } },
     });
-    mockApi.getUgcGenreQueue.mockResolvedValue({
-      success: true,
-      data: { items: [{ classificationId: 'cls-1', creatorId: 'c-multi', primaryGenre: 'education_learning', contentTitle: 'Study hacks reel', reviewStatus: 'pending_review' }] },
-    });
-    mockApi.postUgcGenreReview.mockResolvedValue({ success: true });
     mockApi.getUgcHistoricalCollection.mockResolvedValue({ success: true, data: { activated: true, verified: true, collection: null } });
     mockApi.updateUgcCreator.mockResolvedValue({ success: true, data: { creator: { id: 'c-multi', displayName: 'Ananya Studio', organizationName: 'New Org', status: 'active', accounts: [] } } });
 
@@ -472,12 +476,30 @@ describe('Unified Influencer Management Workspace', () => {
     expect(await screen.findByRole('heading', { name: 'Connected platform accounts' })).toBeInTheDocument();
     expect(screen.getByText('@ananya_yt')).toBeInTheDocument();
 
-    // Genre Intelligence tab + Human Review Approve
     fireEvent.click(screen.getByRole('button', { name: 'Genre Intelligence' }));
-    expect(await screen.findByRole('heading', { name: 'Genre intelligence' })).toBeInTheDocument();
-    expect(screen.getAllByText('Study hacks reel').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(mockApi.postUgcGenreReview).toHaveBeenCalledWith({ classificationId: 'cls-1', action: 'approve' }));
+    expect(await screen.findByRole('heading', { name: 'Genre intelligence.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Content portfolio' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Human review' })).toHaveAttribute('href', '/ugc/admin/genres/review');
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(mockApi.getUgcGenreQueue).not.toHaveBeenCalled();
+    expect(mockApi.listUgcAnalyticsContent).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Avg. views' }));
+    expect(screen.getByRole('img', { name: /Avg. views: 500.*10 posts with view data/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Date range' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(mockApi.getUgcCreatorGenrePortfolio).toHaveBeenLastCalledWith(
+      'c-multi',
+      expect.objectContaining({
+        publishedFrom: expect.stringMatching(/T18:30:00.000Z$/),
+        publishedTo: expect.stringMatching(/T18:29:59.999Z$/),
+      }),
+      undefined,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    ));
+    expect(screen.getByRole('button', { name: 'Avg. views' })).toHaveAttribute('aria-pressed', 'true');
 
     // Collection & Sync tab (via More overflow navigation)
     fireEvent.click(screen.getByRole('button', { name: /More/ }));
