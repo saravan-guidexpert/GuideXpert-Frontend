@@ -30,10 +30,10 @@ function dateButtonLabel(from, to, timezone) {
   return `${start || end} – ${end || start}`;
 }
 
-function secondaryCount(filters) {
+function secondaryCount(filters, genreVariant) {
   return (filters.platform ? 1 : 0)
     + (filters.format ? 1 : 0)
-    + (filters.sort && filters.sort !== 'likes' ? 1 : 0)
+    + (genreVariant ? Number(filters.ownership !== 'associated') : Number(Boolean(filters.sort && filters.sort !== 'likes')))
     + (filters.observedAt ? 1 : 0)
     + (filters.timezone && filters.timezone !== 'Asia/Kolkata' ? 1 : 0);
 }
@@ -45,7 +45,9 @@ export default function ProfileFilterBar({
   modified,
   onChange,
   onReset,
+  variant = 'default',
 }) {
+  const genreVariant = variant === 'genre';
   const timezone = filters.timezone || 'Asia/Kolkata';
   const today = useMemo(() => dayKey(new Date(), timezone), [timezone]);
 
@@ -127,30 +129,32 @@ export default function ProfileFilterBar({
   }
 
   const inverted = filters.publishedFrom && filters.publishedTo && filters.publishedFrom > filters.publishedTo;
-  const extraCount = secondaryCount(filters);
+  const extraCount = secondaryCount(filters, genreVariant);
   const [draftStart, draftEnd] = rangeDraft;
   const effEnd = draftEnd || draftStart;
 
   return (
-    <div className="ugc-p3-perf-head">
+    <div className={`ugc-p3-perf-head${genreVariant ? ' is-genre' : ''}`}>
       <div className="ugc-p3-perf-title">
         <h2>{heading}</h2>
         <p>{subtitle}</p>
       </div>
 
       <div className="ugc-p3-perf-bar" role="region" aria-label="Analytics filters">
-        <label className="ugc-p3-inline-select">
-          <span className="ugc-sr">Ownership</span>
-          <select
-            aria-label="Ownership"
-            value={filters.ownership}
-            onChange={(event) => onChange({ ownership: event.target.value })}
-          >
-            <option value="associated">All associated</option>
-            <option value="owned">Owned</option>
-            <option value="collaborator">Collaborator-associated</option>
-          </select>
-        </label>
+        {genreVariant ? null : (
+          <label className="ugc-p3-inline-select">
+            <span className="ugc-sr">Ownership</span>
+            <select
+              aria-label="Ownership"
+              value={filters.ownership}
+              onChange={(event) => onChange({ ownership: event.target.value })}
+            >
+              <option value="associated">All associated</option>
+              <option value="owned">Owned</option>
+              <option value="collaborator">Collaborator-associated</option>
+            </select>
+          </label>
+        )}
 
         <div className="ugc-p3-popover-anchor" ref={calendarRef}>
           <button
@@ -274,6 +278,20 @@ export default function ProfileFilterBar({
           {filtersOpen ? (
             <div className="ugc-p3-popover ugc-p3-filters-popover" role="dialog" aria-label="More filters">
               <div className="ugc-p3-filters-grid">
+                {genreVariant ? (
+                  <label>
+                    <span>Ownership</span>
+                    <select
+                      aria-label="Ownership"
+                      value={filters.ownership}
+                      onChange={(event) => onChange({ ownership: event.target.value })}
+                    >
+                      <option value="associated">All associated</option>
+                      <option value="owned">Owned</option>
+                      <option value="collaborator">Collaborator-associated</option>
+                    </select>
+                  </label>
+                ) : null}
                 <label>
                   <span>Platform</span>
                   <select
@@ -299,19 +317,21 @@ export default function ProfileFilterBar({
                   </select>
                 </label>
 
-                <label>
-                  <span>Sort</span>
-                  <select
-                    aria-label="Sort"
-                    value={filters.sort}
-                    onChange={(event) => onChange({ sort: event.target.value })}
-                  >
-                    <option value="likes">Likes</option>
-                    <option value="comments">Comments</option>
-                    <option value="views">Views</option>
-                    <option value="publishedAt">Publication date</option>
-                  </select>
-                </label>
+                {!genreVariant && (
+                  <label>
+                    <span>Sort</span>
+                    <select
+                      aria-label="Sort"
+                      value={filters.sort}
+                      onChange={(event) => onChange({ sort: event.target.value })}
+                    >
+                      <option value="likes">Likes</option>
+                      <option value="comments">Comments</option>
+                      <option value="views">Views</option>
+                      <option value="publishedAt">Publication date</option>
+                    </select>
+                  </label>
+                )}
 
                 <label>
                   <span>Observation cutoff</span>
@@ -323,14 +343,16 @@ export default function ProfileFilterBar({
                   />
                 </label>
 
-                <label>
-                  <span>Timezone</span>
-                  <input
-                    aria-label="Timezone"
-                    value={filters.timezone}
-                    onChange={(event) => onChange({ timezone: event.target.value })}
-                  />
-                </label>
+                {!genreVariant && (
+                  <label>
+                    <span>Timezone</span>
+                    <input
+                      aria-label="Timezone"
+                      value={filters.timezone}
+                      onChange={(event) => onChange({ timezone: event.target.value })}
+                    />
+                  </label>
+                )}
               </div>
               <div className="ugc-p3-filters-foot">
                 <span className="ugc-p3-zone">Zone · {timezone}</span>

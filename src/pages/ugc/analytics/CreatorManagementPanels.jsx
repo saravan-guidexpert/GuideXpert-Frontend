@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LuArrowUpRight, LuBadgeCheck, LuCheck, LuPause, LuPlay, LuPlus, LuRefreshCw } from 'react-icons/lu';
+import { LuArrowUpRight, LuBadgeCheck, LuPause, LuPlay, LuPlus, LuRefreshCw } from 'react-icons/lu';
 import {
   archiveUgcCreator,
   archiveUgcCreatorAccount,
   archiveUgcInfluencer,
   configureUgcInfluencerSchedule,
-  postUgcGenreReview,
   postUgcOperation,
   requestUgcInfluencerCollection,
   requestUgcInfluencerVerification,
@@ -19,11 +18,7 @@ import {
 import HistoricalCollection from '../HistoricalCollection.jsx';
 import { shortWhen, TRACKING_LABELS } from '../influencers/constants';
 import { ConfirmDialog, PlatformGlyph } from '../influencers/sharedUi';
-import { formatTimestamp, textValue } from './format';
-import GenreCoverage from './GenreCoverage';
-import { FALLBACK_GENRES, genreName, shortDate, stateLabel } from './genre/constants';
-
-const GENRE_TAXONOMY = FALLBACK_GENRES.map(([id, name]) => ({ id, name }));
+import { formatTimestamp } from './format';
 
 export function ConnectedAccountsSection({
   creator,
@@ -296,188 +291,6 @@ export function ConnectedAccountsSection({
           }}
         />
       ) : null}
-    </div>
-  );
-}
-
-export function GenreIntelligenceSection({
-  creatorId,
-  selected,
-  content,
-  queueItems,
-  timezone,
-  onReviewSaved,
-}) {
-  const [correcting, setCorrecting] = useState(null);
-  const [primaryGenre, setPrimaryGenre] = useState('');
-  const [secondaryGenre, setSecondaryGenre] = useState('');
-  const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
-
-  const items = content?.content?.items || [];
-  const creatorQueue = (queueItems || []).filter((row) => !creatorId || !row.creatorId || row.creatorId === creatorId);
-  const genres = selected?.genres || null;
-
-  async function submitReview(classificationId, action, extra = {}) {
-    if (!classificationId || saving) return;
-    setSaving(true);
-    setNotice('');
-    setError('');
-    const res = await postUgcGenreReview({
-      classificationId,
-      action,
-      ...extra,
-    });
-    setSaving(false);
-    if (!res?.success) {
-      setError(res?.message || 'Review could not be saved.');
-      return;
-    }
-    setCorrecting(null);
-    setNotice('Human review saved.');
-    onReviewSaved?.();
-  }
-
-  return (
-    <div className="ugc-studio-stack">
-      <div className="ugc-ci-performance-head">
-        <div>
-          <h2>Genre intelligence</h2>
-          <p>Stored genre distributions, AI titles and summaries, topics, content intent, and human review.</p>
-        </div>
-        <Link className="ugc-studio-btn" to="/ugc/admin/genres/review">
-          Open Genre review queue <LuArrowUpRight size={14} aria-hidden="true" />
-        </Link>
-      </div>
-
-      {notice ? <p className="ugc-inf-toast" role="status">{notice}</p> : null}
-      {error ? <p className="ugc-inf-toast is-error" role="alert">{error}</p> : null}
-
-      <GenreCoverage genres={genres} className="ugc-studio-card" />
-
-      {creatorQueue.length > 0 ? (
-        <section className="ugc-studio-card">
-          <h3>Review queue for this creator</h3>
-          <div className="ugc-detail-genre-list">
-            {creatorQueue.slice(0, 10).map((row) => {
-              const cid = row.classificationId || row.id;
-              const title = row.contentTitle || row.caption || 'Classified content';
-              const genreLabel = genreName(GENRE_TAXONOMY, row.primaryGenre) || row.primaryGenre || 'Unclassified';
-              return (
-                <article key={cid} className="ugc-detail-genre-item">
-                  <div>
-                    <strong>{title}</strong>
-                    <p>
-                      Primary: <b>{genreLabel}</b>
-                      {row.secondaryGenres?.length ? ` · Secondary: ${row.secondaryGenres.map((g) => genreName(GENRE_TAXONOMY, g) || g).join(', ')}` : ''}
-                      {row.contentIntent ? ` · Intent: ${row.contentIntent}` : ''}
-                      {row.reviewStatus ? ` · Review: ${stateLabel(row.reviewStatus)}` : ''}
-                    </p>
-                    {row.contentSummary ? <p className="ugc-detail-summary">{row.contentSummary}</p> : null}
-                    {row.topics?.length ? <p className="ugc-detail-topics">Topics: {row.topics.join(', ')}</p> : null}
-                  </div>
-                  {cid ? (
-                    <div className="ugc-detail-account-actions">
-                      <button type="button" className="ugc-btn is-primary" disabled={saving} onClick={() => submitReview(cid, 'approve')}>
-                        <LuCheck size={13} aria-hidden="true" /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        className="ugc-btn"
-                        disabled={saving}
-                        onClick={() => {
-                          setCorrecting(row);
-                          setPrimaryGenre(row.primaryGenre || '');
-                          setSecondaryGenre(row.secondaryGenres?.[0] || '');
-                          setNote('');
-                        }}
-                      >
-                        Correct
-                      </button>
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      {correcting ? (
-        <section className="ugc-studio-card" aria-label="Correct classification">
-          <h3>Correct genre classification</h3>
-          <form
-            className="ugc-inf-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitReview(correcting.classificationId || correcting.id, 'correct', {
-                primaryGenre,
-                secondaryGenres: secondaryGenre ? [secondaryGenre] : [],
-                note: note || undefined,
-              });
-            }}
-          >
-            <div className="ugc-inf-split">
-              <label className="ugc-field-block is-required"><span>Primary genre</span>
-                <select value={primaryGenre} onChange={(e) => setPrimaryGenre(e.target.value)} required>
-                  <option value="">Select genre…</option>
-                  {GENRE_TAXONOMY.filter((g) => g.id !== 'unclassified').map((g) => (
-                    <option key={g.id} value={g.id}>{g.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="ugc-field-block"><span>Secondary genre</span>
-                <select value={secondaryGenre} onChange={(e) => setSecondaryGenre(e.target.value)}>
-                  <option value="">None</option>
-                  {GENRE_TAXONOMY.filter((g) => g.id !== 'unclassified').map((g) => (
-                    <option key={g.id} value={g.id}>{g.name}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <label className="ugc-field-block"><span>Review note</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>
-            <div className="ugc-inf-foot-actions">
-              <button type="button" className="ugc-btn" onClick={() => setCorrecting(null)}>Cancel</button>
-              <button type="submit" className="ugc-btn is-primary" disabled={saving || !primaryGenre}>Save correction</button>
-            </div>
-          </form>
-        </section>
-      ) : null}
-
-      <section className="ugc-studio-card">
-        <h3>Classified content in sample</h3>
-        {!items.length ? (
-          <p className="ugc-studio-empty">No collected content in this sample.</p>
-        ) : (
-          <div className="ugc-detail-genre-list">
-            {items.map((item) => {
-              const cls = item.classification?.availability === 'present' ? item.classification : null;
-              const title = cls?.contentTitle || textValue(item.title) || textValue(item.caption) || 'Untitled content';
-              const primary = cls?.primaryGenre ? (genreName(GENRE_TAXONOMY, cls.primaryGenre) || cls.primaryGenre) : 'Unclassified';
-              return (
-                <article key={item.contentId || item.platformContentId} className="ugc-detail-genre-item">
-                  <div>
-                    <Link className="ugc-inf-name-link" to={`/ugc/admin/content/${item.contentId}`}>
-                      <strong>{title}</strong>
-                    </Link>
-                    <p>
-                      {shortDate(item.publishedAt, timezone)} · Primary: <b>{primary}</b>
-                      {cls?.detailedGenre ? ` · ${cls.detailedGenre}` : ''}
-                      {cls?.contentIntent ? ` · Intent: ${cls.contentIntent}` : ''}
-                      {cls?.reviewStatus ? ` · Review: ${stateLabel(cls.reviewStatus)}` : ''}
-                    </p>
-                    {cls?.contentSummary ? <p className="ugc-detail-summary">{cls.contentSummary}</p> : null}
-                    {cls?.topics?.length ? <p className="ugc-detail-topics">Topics: {cls.topics.join(', ')}</p> : null}
-                  </div>
-                  <Link className="ugc-action" to={`/ugc/admin/content/${item.contentId}`}>Inspect</Link>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
     </div>
   );
 }

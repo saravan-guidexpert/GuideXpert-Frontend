@@ -164,16 +164,18 @@ describe('comparison workspace', () => {
     expect(postUgcComparisonAi).not.toHaveBeenCalled()
     expect(postUgcComparisonRefresh).not.toHaveBeenCalled()
 
+    fireEvent.click(screen.getAllByRole('button', { name: /Add influencer/ })[0])
     fireEvent.click(await screen.findByRole('button', { name: 'Add Alpha' }))
     fireEvent.click(screen.getByRole('button', { name: 'Expand accounts for Beta' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add youtube beta' }))
-    expect(await screen.findByText('27.2248%')).toBeInTheDocument()
+    expect((await screen.findAllByText('27.2248%')).length).toBeGreaterThan(0)
     expect(postUgcComparisonAi).not.toHaveBeenCalled()
     expect(getUgcComparison).toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText('Search by name or handle'), { target: { value: 'alpha' } })
     await waitFor(() => expect(listUgcAnalyticsCreators).toHaveBeenCalledWith(expect.objectContaining({ q: 'alpha' }), undefined, expect.any(Object)))
     expect(postUgcComparisonAi).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Close add influencer dialog' }))
 
     fireEvent.click(screen.getByRole('tab', { name: 'Discovery' }))
     fireEvent.click(screen.getByRole('button', { name: 'Run discovery' }))
@@ -218,7 +220,7 @@ describe('comparison workspace', () => {
 
     renderPage('/ugc/admin/comparisons?subjects=creator:c1,creator:c2&ownership=owned')
     expect(await screen.findByRole('alert')).toHaveTextContent('The comparison query is not valid.')
-    fireEvent.click(screen.getByRole('button', { name: 'Data filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     expect(screen.getByLabelText('Ownership').value).toBe('owned')
     expect(postUgcComparisonAi).not.toHaveBeenCalled()
 

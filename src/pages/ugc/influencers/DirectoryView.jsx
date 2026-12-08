@@ -1,18 +1,19 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LuArrowUpRight, LuPlus } from 'react-icons/lu';
+import { LuArrowUpRight } from 'react-icons/lu';
 import { formatCompactNumber, formatNumber } from '../analytics/format';
 import { InstagramLogo, YouTubeLogo } from '../workspace/platformLogos';
 import {
   COLLECTION_LABELS,
   collectionTone,
   countText,
-  disableReason,
   HISTORICAL_RUNNING,
   HISTORICAL_SHORT_LABELS,
   nextSyncDisplay,
   TRACKING_LABELS,
 } from './constants';
-import { ActionMenu, Portrait } from './sharedUi';
+import { Portrait } from './sharedUi';
+import InfluencerActionMenu from './InfluencerActionMenu';
 import { percent } from './workspaceModel';
 
 function PlatformIcon({ platform, size = 13 }) {
@@ -155,18 +156,10 @@ export default function DirectoryView({
   creators,
   busyId,
   onInspect,
-  onAddAccountForCreator,
-  onRequestVerification,
-  onRequestCollection,
-  onSyncNow,
-  onConfigureSchedule,
-  onPauseTracking,
-  onResumeTracking,
-  onEditAccount,
-  onConfirmArchiveAccount,
-  onConfirmArchiveCreator,
-  onConfirmRestoreCreator,
+  collectionAdmission,
+  ...actions
 }) {
+  const [openMenuId, setOpenMenuId] = useState(null);
   return (
     <div className="ugc-table-wrap">
       <table className="ugc-table ugc-inf-dir-table">
@@ -284,123 +277,19 @@ export default function DirectoryView({
                     <Link className="ugc-open-link" to={`/ugc/admin/creators/${creator.id}`}>
                       Open <LuArrowUpRight size={13} aria-hidden="true" />
                     </Link>
-                    <ActionMenu name={creator.displayName} busy={isBusy} meta={ig || creator.primaryAccount}>
-                      {(close) => (
-                        <>
-                          <button type="button" role="menuitem" onClick={() => { close(); onInspect(creator); }}>Inspect details</button>
-                          {primary ? (
-                            <Link role="menuitem" to={`/ugc/admin/accounts/${primary.id}`} onClick={close}>Open account</Link>
-                          ) : null}
-                          <Link role="menuitem" to={`/ugc/admin/creators/${creator.id}`} onClick={close}>View analytics</Link>
-                          <Link role="menuitem" to={`/ugc/admin/creators/${creator.id}?section=collection`} onClick={close}>View collection progress</Link>
-                          {primary ? (
-                            <Link role="menuitem" to={`/ugc/admin/sync?accountId=${primary.id}`} onClick={close}>Inspect synchronization</Link>
-                          ) : null}
-                          <Link role="menuitem" to={`/ugc/admin/creators/${creator.id}?section=accounts`} onClick={close}>Manage accounts</Link>
-                          {creator.status === 'active' ? (
-                            <button type="button" role="menuitem" onClick={() => { close(); onAddAccountForCreator(creator); }}>
-                              <LuPlus size={13} aria-hidden="true" /> Link platform account
-                            </button>
-                          ) : null}
-                          {ig ? (
-                            <>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                title={disableReason(ig, 'verify') || undefined}
-                                disabled={ig.status === 'archived' || ig.identityStatus === 'verified' || busyId === ig.id}
-                                onClick={() => { close(); onRequestVerification(ig); }}
-                              >
-                                Verify account
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                title={disableReason(ig, 'collect') || undefined}
-                                disabled={ig.status === 'archived' || ig.identityStatus !== 'verified' || busyId === ig.id}
-                                onClick={() => { close(); onRequestCollection(ig); }}
-                              >
-                                Initial collection
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                title={disableReason(ig, 'sync') || undefined}
-                                disabled={ig.status === 'archived' || busyId === ig.id}
-                                onClick={() => { close(); onSyncNow(ig); }}
-                              >
-                                Sync now
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                title={disableReason(ig, 'schedule') || undefined}
-                                disabled={ig.status === 'archived'}
-                                onClick={() => { close(); onConfigureSchedule(ig); }}
-                              >
-                                Configure schedule
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                title={disableReason(ig, 'pause') || undefined}
-                                disabled={ig.automaticSynchronization !== 'enabled'}
-                                onClick={() => { close(); onPauseTracking(ig); }}
-                              >
-                                Pause automatic tracking
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                title={disableReason(ig, 'resume') || undefined}
-                                disabled={ig.automaticSynchronization !== 'paused'}
-                                onClick={() => { close(); onResumeTracking(ig); }}
-                              >
-                                Resume automatic tracking
-                              </button>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                title={disableReason(ig, 'edit') || undefined}
-                                disabled={ig.status === 'archived'}
-                                onClick={() => { close(); onEditAccount(ig); }}
-                              >
-                                Edit metadata
-                              </button>
-                              <Link role="menuitem" to={`/ugc/admin/comparisons?subjects=account:${ig.id}`} onClick={close}>Add to comparisons</Link>
-                              <button
-                                type="button"
-                                role="menuitem"
-                                title={disableReason(ig, 'archive') || undefined}
-                                disabled={ig.status === 'archived' || busyId === ig.id}
-                                onClick={() => { close(); onConfirmArchiveAccount(ig); }}
-                              >
-                                Archive account
-                              </button>
-                            </>
-                          ) : null}
-                          {creator.status === 'active' ? (
-                            <button
-                              type="button"
-                              role="menuitem"
-                              disabled={busyId === creator.id}
-                              onClick={() => { close(); onConfirmArchiveCreator(creator); }}
-                            >
-                              Archive creator
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              role="menuitem"
-                              disabled={busyId === creator.id}
-                              onClick={() => { close(); onConfirmRestoreCreator(creator); }}
-                            >
-                              Restore creator
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </ActionMenu>
+                    <InfluencerActionMenu
+                      creator={creator}
+                      account={primary}
+                      instagram={ig}
+                      busy={isBusy}
+                      busyId={busyId}
+                      collectionAdmission={collectionAdmission}
+                      open={openMenuId === creator.id}
+                      onOpen={() => setOpenMenuId(creator.id)}
+                      onClose={() => setOpenMenuId((current) => current === creator.id ? null : current)}
+                      actions={actions}
+                      onInspect={onInspect}
+                    />
                   </div>
                 </td>
               </tr>

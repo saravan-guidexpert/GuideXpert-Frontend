@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { LuSlidersHorizontal, LuX } from 'react-icons/lu';
+import { humanize } from './helpers';
 
 export default function DataFilters({
   open,
@@ -30,32 +31,38 @@ export default function DataFilters({
   }, [open, onToggle]);
 
   const chips = [];
-  if (applied.platform) chips.push(['platform', `Platform: ${applied.platform}`]);
-  if (applied.ownership && applied.ownership !== 'associated') chips.push(['ownership', `Ownership: ${applied.ownership}`]);
-  if (applied.format) chips.push(['format', `Format: ${applied.format}`]);
-  if (applied.from) chips.push(['from', `From: ${applied.from.slice(0, 10)}`]);
-  if (applied.to) chips.push(['to', `To: ${applied.to.slice(0, 10)}`]);
-  if (applied.cutoff) chips.push(['cutoff', `Cutoff: ${applied.cutoff.slice(0, 10)}`]);
-  if (applied.tz && applied.tz !== 'Asia/Kolkata') chips.push(['tz', `Timezone: ${applied.tz}`]);
+  if (applied.platform) chips.push(['platform', humanize(applied.platform)]);
+  if (applied.ownership && applied.ownership !== 'associated') chips.push(['ownership', humanize(applied.ownership)]);
+  if (applied.format) chips.push(['format', humanize(applied.format)]);
+  if (applied.from) chips.push(['from', `From ${applied.from.slice(0, 10)}`]);
+  if (applied.to) chips.push(['to', `To ${applied.to.slice(0, 10)}`]);
+  if (applied.cutoff) chips.push(['cutoff', `Cutoff ${applied.cutoff.slice(0, 10)}`]);
+  if (applied.tz && applied.tz !== 'Asia/Kolkata') chips.push(['tz', applied.tz]);
 
   return (
-    <>
+    <div className="ugc-cmp-filter-zone">
       <div className="ugc-cmp-pop" ref={panelRef}>
         <button
           type="button"
-          className="ugc-cmp-btn"
+          className={`ugc-cmp-btn ugc-cmp-filter-trigger${chips.length ? ' is-active' : ''}`}
+          aria-label="Filters"
           aria-expanded={open}
           aria-controls="cmp-data-filters"
           onClick={() => onToggle(!open)}
         >
           <LuSlidersHorizontal size={14} aria-hidden="true" />
-          Data filters
+          Filters
+          {chips.length ? <span className="ugc-cmp-filter-count">{chips.length}</span> : null}
         </button>
+
         {open ? (
           <form id="cmp-data-filters" className="ugc-cmp-pop-panel" onSubmit={onApply} aria-label="Data filters">
             <div className="ugc-cmp-pop-head">
-              <strong>Analytical filters</strong>
-              <button type="button" className="ugc-cmp-btn is-ghost" aria-label="Close filters" onClick={() => onToggle(false)}>
+              <div>
+                <strong>Analytical filters</strong>
+                <p>Applied to the deterministic comparison only. No provider request is made.</p>
+              </div>
+              <button type="button" className="ugc-cmp-icon-button" aria-label="Close filters" onClick={() => onToggle(false)}>
                 <LuX size={16} aria-hidden="true" />
               </button>
             </div>
@@ -87,6 +94,7 @@ export default function DataFilters({
                     <option value="carousel">Carousel</option>
                     <option value="video">Video</option>
                     <option value="reel">Reel</option>
+                    <option value="short">Short</option>
                   </select>
                 </label>
               </div>
@@ -133,7 +141,7 @@ export default function DataFilters({
             </div>
 
             <div className="ugc-cmp-pop-actions">
-              <button type="button" className="ugc-cmp-btn" onClick={onReset}>Reset</button>
+              <button type="button" className="ugc-cmp-btn is-ghost" onClick={onReset}>Reset</button>
               <button type="submit" className="ugc-cmp-btn is-primary">Apply filters</button>
             </div>
           </form>
@@ -141,7 +149,7 @@ export default function DataFilters({
       </div>
 
       {chips.length ? (
-        <ul className="ugc-cmp-chips" aria-label="Applied filters" style={{ width: '100%', marginTop: 10 }}>
+        <ul className="ugc-cmp-chips" aria-label="Applied filters">
           {chips.map(([key, label]) => (
             <li key={key}>
               <button type="button" onClick={() => onClearKey(key)}>
@@ -152,6 +160,6 @@ export default function DataFilters({
           ))}
         </ul>
       ) : null}
-    </>
+    </div>
   );
 }

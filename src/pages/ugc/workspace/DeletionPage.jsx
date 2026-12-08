@@ -16,6 +16,7 @@ import { formatNumber, formatTimestamp } from '../analytics/format';
 import { InstagramLogo, YouTubeLogo } from './platformLogos';
 import { OpsEmpty, OpsPageHeader } from './operationsUi';
 import PrivacyRequestsTab from './PrivacyRequestsTab';
+import './operationsCenter.css';
 import './accountDeletion.css';
 
 const TABS = [
@@ -108,7 +109,7 @@ function impactRows(counts = {}) {
   };
 }
 
-function ConfirmDeletionDialog({ open, preview, value, setValue, password, setPassword, error, busy, onClose, onConfirm }) {
+function ConfirmDeletionDialog({ open, preview, error, busy, onClose, onConfirm }) {
   const closeRef = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -128,18 +129,10 @@ function ConfirmDeletionDialog({ open, preview, value, setValue, password, setPa
         <p className="ops-eyebrow">Permanent GuideXpert removal</p>
         <h2 id="al-delete-title">Delete this account’s stored data?</h2>
         <p id="al-delete-copy">This action removes eligible data from GuideXpert for <strong>{preview?.identity?.creatorName}</strong>. It does not delete the social account or source content from Instagram or YouTube.</p>
-        <label className="ops-field al-confirm-field">
-          <span>Type DELETE to confirm</span>
-          <input value={value} onChange={(event) => setValue(event.target.value)} autoComplete="off" spellCheck="false" disabled={busy} />
-        </label>
-        <label className="ops-field al-confirm-field">
-          <span>Super Admin password</span>
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" disabled={busy} />
-        </label>
         {error ? <div className="al-inline-error" role="alert">{error}</div> : null}
         <div className="al-modal-actions">
           <button className="ops-btn is-ghost" type="button" disabled={busy} onClick={onClose}>Cancel</button>
-          <button className="ops-btn is-danger" type="button" disabled={busy || value !== 'DELETE' || !password} onClick={onConfirm}>{busy ? 'Submitting…' : 'Confirm deletion'}</button>
+          <button className="ops-btn is-danger" type="button" disabled={busy} onClick={onConfirm}>{busy ? 'Submitting…' : 'Confirm deletion'}</button>
         </div>
       </section>
     </div>
@@ -311,8 +304,6 @@ export default function DeletionPage() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmationText, setConfirmationText] = useState('');
-  const [password, setPassword] = useState('');
   const [confirmError, setConfirmError] = useState('');
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -462,8 +453,6 @@ export default function DeletionPage() {
     setPreview(null);
     setPreviewError('');
     setConfirmOpen(false);
-    setConfirmationText('');
-    setPassword('');
     setConfirmError('');
   }
 
@@ -474,8 +463,6 @@ export default function DeletionPage() {
     const result = await confirmUgcAccountDeletion({
       accountId: preview.accountId,
       confirmationKey: preview.confirmationKey,
-      typeToConfirm: confirmationText,
-      password,
     });
     setConfirmBusy(false);
     if (!result.success) {
@@ -557,7 +544,7 @@ export default function DeletionPage() {
       </section>
 
       <ImpactDrawer preview={preview} loading={previewLoading} error={previewError} onClose={closePreview} onContinue={() => { setConfirmOpen(true); setConfirmError(''); }} />
-      <ConfirmDeletionDialog open={confirmOpen} preview={preview} value={confirmationText} setValue={setConfirmationText} password={password} setPassword={setPassword} error={confirmError} busy={confirmBusy} onClose={() => setConfirmOpen(false)} onConfirm={submitDeletion} />
+      <ConfirmDeletionDialog open={confirmOpen} preview={preview} error={confirmError} busy={confirmBusy} onClose={() => setConfirmOpen(false)} onConfirm={submitDeletion} />
     </main>
   );
 }

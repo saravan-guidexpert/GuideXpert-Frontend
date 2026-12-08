@@ -176,6 +176,10 @@ export const getUgcAnalyticsCreator = async (creatorId, params, token = getStore
   return adminRequest(`/ugc/analytics/creators/${encodeURIComponent(creatorId)}${ugcQuery(params)}`, readOptions(options), token);
 };
 
+export const getUgcCreatorGenrePortfolio = async (creatorId, params, token = getStoredToken(), options = {}) => {
+  return adminRequest(`/ugc/analytics/creators/${encodeURIComponent(creatorId)}/genre-portfolio${ugcQuery(params)}`, readOptions(options), token);
+};
+
 export const getUgcAnalyticsAccount = async (accountId, params, token = getStoredToken(), options = {}) => {
   return adminRequest(`/ugc/analytics/accounts/${encodeURIComponent(accountId)}${ugcQuery(params)}`, readOptions(options), token);
 };
