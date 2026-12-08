@@ -297,6 +297,12 @@ describe('4-step influencer onboarding wizard', () => {
     getUgcInfluencerStatus.mockResolvedValue(status({ status: 'queued' }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry verification' })); });
     expect(screen.getByRole('button', { name: 'Verification queued' })).toBeDisabled();
+    getUgcInfluencerStatus.mockResolvedValue(status({ status: 'queued', retryable: true, title: 'Temporary provider failure',
+      message: 'YouTube did not answer in time. Recovery is scheduled.', nextRetryAt: '2026-12-08T10:00:00.000Z' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(screen.getByText('Temporary provider failure')).toBeInTheDocument();
+    expect(screen.getByText(/Next retry: .* IST/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry verification' })).toBeEnabled();
     getUgcInfluencerStatus.mockResolvedValue(status({ status: 'verifying' }));
     await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
     expect(screen.getByRole('progressbar', { name: 'Identity verification progress' })).toBeInTheDocument();

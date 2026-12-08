@@ -145,13 +145,18 @@ function creatorOptionLabel(creator) {
   return `${creator.displayName}${org}${handles ? ` (${handles})` : ''}`;
 }
 
-function deriveVerificationState({ verified, failed, operation, running, finalizing, platform, retryable }) {
+function deriveVerificationState({ verified, failed, operation, running, finalizing, platform, retryable, failure }) {
   const provider = platform === 'youtube' ? 'YouTube' : 'Instagram';
   if (verified && finalizing) {
     return { tone: 'wait', title: 'Finalizing registration', detail: 'Applying automatic historical collection, classification, and synchronization settings.' };
   }
   if (verified) {
     return { tone: 'ok', title: 'Verification successful', detail: `Public ${provider} identity verified and stored.` };
+  }
+  if (failure?.title) {
+    const next = failure.nextRetryAt
+      ? ` Next retry: ${new Date(failure.nextRetryAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.` : '';
+    return { tone: failed ? 'bad' : 'wait', title: failure.title, detail: `${failure.message || ''}${next}` };
   }
   if (failed) {
     return { tone: 'bad', title: 'Verification failed', detail: retryable ? 'Public profile identity could not be confirmed. You can retry verification.' : 'Public profile identity could not be confirmed. Review the verification status.' };
@@ -586,7 +591,9 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
   const running = !verified && (saving || ['submitting', 'submitted', 'running', 'verifying'].includes(operation) || stage === 'verifying');
   const youtube = platform === 'youtube';
   const retryable = !youtube || status?.operation?.retryable === true;
-  const verificationView = deriveVerificationState({ verified, failed: failedVerification && !saving, operation, running, finalizing, platform, retryable });
+  const verificationView = deriveVerificationState({ verified, failed: failedVerification && !saving, operation, running, finalizing, platform, retryable, failure: youtube && !running ? status?.operation : null });
+  const retryAvailable = retryable && (failedVerification || (youtube && operation === 'queued'));
+  const waitingInQueue = youtube && operation === 'queued' && !retryable;
   const verifiedHandle = status?.identity?.username ? `@${status.identity.username.replace(/^@/, '')}` : null;
   const simpleFlow = accountlessMode;
 
@@ -1036,8 +1043,8 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
             {step === 1 ? <button type="button" className="ugc-btn" onClick={() => { setError(''); setStep(0); }}>Back</button> : null}
             {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={platform === 'youtube' ? submitYouTube : submitRegistration} disabled={saving}>{saving ? 'Registering…' : (platform === 'youtube' ? 'Register YouTube channel' : 'Register influencer')}</button> : null}
             {step === 2 ? (
-              <button type="button" className="ugc-btn is-primary" onClick={requestVerification} disabled={saving || finalizing || verified || (youtube && (running || operation === 'queued' || (failedVerification && !retryable)))}>
-                {saving ? 'Verifying…' : (finalizing ? 'Finalizing…' : (youtube && operation === 'queued' ? 'Verification queued' : (youtube && running ? 'Verifying…' : (failedVerification && retryable ? 'Retry verification' : 'Request verification'))))}
+              <button type="button" className="ugc-btn is-primary" onClick={requestVerification} disabled={saving || finalizing || verified || (youtube && (running || waitingInQueue || (failedVerification && !retryable)))}>
+                {saving ? 'Verifying…' : (finalizing ? 'Finalizing…' : (waitingInQueue ? 'Verification queued' : (youtube && running ? 'Verifying…' : (retryAvailable ? 'Retry verification' : 'Request verification'))))}
               </button>
             ) : null}
             {step === 3 && canRetryFinalization ? (
