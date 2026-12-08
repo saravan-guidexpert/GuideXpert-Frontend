@@ -60,6 +60,14 @@ function resolveTrackingSummary(creatorRecord, account, influencerRows, operatio
       blocked: 'YouTube collection blocked',
       partial: 'YouTube collection partial',
     };
+    const preference = inf?.automaticSynchronization || account.automaticSynchronization;
+    if (['paused', 'disabled'].includes(preference)) {
+      return {
+        tone: preference === 'paused' ? 'warning' : 'muted',
+        label: TRACKING_LABELS[preference],
+        detail: collection?.completedAt ? `Last sync ${shortWhen(collection.completedAt)}` : '',
+      };
+    }
     const details = [
       collection?.code === 'quota_exhausted' ? 'YouTube quota exhausted' : null,
       collection?.completedAt ? `Last sync ${shortWhen(collection.completedAt)}` : null,

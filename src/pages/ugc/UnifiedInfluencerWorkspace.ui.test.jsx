@@ -319,11 +319,10 @@ describe('Unified Influencer Management Workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.getByText('Ananya Studio')).toBeInTheDocument();
 
-    // Switch to Accounts view (YouTube restriction preserved!)
+    // Switch to Accounts view
     fireEvent.click(screen.getByRole('button', { name: 'Accounts' }));
     expect(await screen.findByRole('heading', { name: 'Connected accounts' })).toBeInTheDocument();
     expect(screen.getByText('@ananya_yt')).toBeInTheDocument();
-    expect(screen.getAllByText('Automation restricted').length).toBeGreaterThan(0);
 
     // Switch to Tracking view and pause/resume
     fireEvent.click(screen.getByRole('button', { name: 'Tracking' }));
@@ -332,6 +331,12 @@ describe('Unified Influencer Management Workspace', () => {
     expect(screen.getByText('provider timeout')).toBeInTheDocument();
 
     mockApi.configureUgcInfluencerSchedule.mockResolvedValue({ success: true, data: { message: 'Resumed.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Configure auto sync' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Collect automatically' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(mockApi.configureUgcInfluencerSchedule).toHaveBeenCalledWith('yt-1', { cadence: 'twice_daily_ist', enabled: true, paused: false });
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Resume tracking for @rohantalks' }));
     await waitFor(() => {
       expect(mockApi.configureUgcInfluencerSchedule).toHaveBeenCalledWith('ig-2', { cadence: 'twice_daily_ist', enabled: true, paused: false });

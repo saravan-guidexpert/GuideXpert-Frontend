@@ -106,15 +106,15 @@ function resolveAccountRow(account, creator, maps) {
   const identityStatus = inf?.identityStatus || account.identityStatus || ops?.identityStatus || 'pending_verification';
   const status = inf?.status || account.status || ops?.accountStatus || 'active';
 
-  const automaticSynchronization = isYouTube
-    ? 'restricted'
-    : (inf?.automaticSynchronization
-      || (auto?.automaticSync?.paused ? 'paused' : (auto?.automaticSync?.enabled ? 'enabled' : null))
-      || ops?.schedule?.automatic
-      || 'disabled');
+  const automaticSynchronization = inf?.automaticSynchronization
+    || (auto?.automaticSync?.paused ? 'paused' : (auto?.automaticSync?.enabled ? 'enabled' : null))
+    || account.automaticSynchronization
+    || ops?.schedule?.automatic
+    || 'disabled';
 
   const lastSuccessfulSynchronization = latestIso([
     inf?.lastSuccessfulSynchronization,
+    account.youtubeCollection?.completedAt,
     auto?.automaticSync?.lastSucceededAt,
     ops?.schedule?.lastSucceededAt,
     ops?.synchronization?.status === 'completed' ? ops.synchronization.completedAt : null,
@@ -122,16 +122,17 @@ function resolveAccountRow(account, creator, maps) {
   ]);
 
   const nextEligibleSynchronization = isYouTube
-    ? null
+    ? (account.youtubeCollection?.nextAt || null)
     : (inf?.nextEligibleSynchronization
       || auto?.automaticSync?.nextEligibleAt
       || ops?.schedule?.nextEligibleAt
       || null);
 
-  const latestCollectionStatus = inf?.latestCollectionStatus
-    || (status === 'archived' ? 'archived'
-      : identityStatus !== 'verified' ? 'awaiting_verification'
-        : (collectedContent > 0 ? 'completed' : (ops?.state === 'collecting' ? 'collecting' : 'not_started')));
+  const latestCollectionStatus = status === 'archived' ? 'archived'
+    : (inf?.latestCollectionStatus || (account.youtubeCollection?.status === 'processing'
+      ? 'collecting' : account.youtubeCollection?.status)
+      || (identityStatus !== 'verified' ? 'awaiting_verification'
+        : (collectedContent > 0 ? 'completed' : (ops?.state === 'collecting' ? 'collecting' : 'not_started'))));
 
   const latestAttempt = history[0] || ops?.synchronization || null;
   const consecutiveFailures = Number.isFinite(auto?.automaticSync?.consecutiveFailures)
