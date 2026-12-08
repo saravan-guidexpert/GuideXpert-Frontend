@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import * as adminApi from '../../../../utils/adminApi';
 import { getUgcGenreDiscovery, getUgcGenreQueue, getUgcGenreWorkspace, postUgcGenreReview } from '../../../../utils/adminApi';
 import { dayBoundary } from '../../workspace/contentStudioDates';
-import { EMPTY_FILTERS, FALLBACK_GENRES, listField, readFilters } from './constants';
+import { EMPTY_FILTERS, FALLBACK_GENRES, listField, normalizeFilters, readFilters } from './constants';
 
 export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = false } = {}) {
   const [params, setParams] = useSearchParams();
@@ -42,6 +42,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
     publishedFrom: dayBoundary(filtersForRead.publishedFrom, timezone),
     publishedTo: dayBoundary(filtersForRead.publishedTo || filtersForRead.publishedFrom, timezone, true),
     evidenceLevel: filtersForRead.evidenceLevel || undefined,
+    officialCategory: filtersForRead.officialCategory || undefined,
   }), [timezone]);
 
   const discoveryQuery = useCallback((filtersForRead) => ({
@@ -64,6 +65,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
     contentFormat: filtersForRead.contentFormat || undefined,
     language: filtersForRead.language || undefined,
     contentIntent: filtersForRead.contentIntent || undefined,
+    officialCategory: filtersForRead.officialCategory || undefined,
   }), [timezone]);
 
   useEffect(() => {
@@ -204,7 +206,8 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
     };
   }, [loadDiscovery, filters, discoveryQuery]);
 
-  function applyFilters(nextFilters) {
+  function applyFilters(requested) {
+    const nextFilters = normalizeFilters(requested);
     const next = new URLSearchParams(params);
     Object.keys(EMPTY_FILTERS).forEach((key) => {
       const value = String(nextFilters[key] || '').trim();

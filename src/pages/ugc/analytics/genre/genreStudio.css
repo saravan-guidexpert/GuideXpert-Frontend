@@ -969,6 +969,20 @@
   font-size: 12px;
 }
 
+.ugc-discovery-native {
+  color: var(--genre-text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ugc-discovery-native summary {
+  cursor: pointer;
+}
+
+.ugc-discovery-native p {
+  margin: 6px 0 0;
+}
+
 .ugc-discovery-groups {
   display: grid;
   gap: 14px;

@@ -8,6 +8,7 @@ export default function GenreDiscovery({
   discovery,
   influencers,
   content,
+  youtubeContent,
   records,
   loading,
 }) {
@@ -31,6 +32,7 @@ export default function GenreDiscovery({
       <DiscoveryResults
         discovery={discovery}
         content={content}
+        youtubeContent={youtubeContent}
         influencers={influencers}
         records={records}
         taxonomy={taxonomy}
@@ -42,7 +44,7 @@ export default function GenreDiscovery({
   );
 }
 
-function DiscoveryResults({ discovery, content, influencers, records, taxonomy, loading }) {
+function DiscoveryResults({ discovery, content, youtubeContent, influencers, records, taxonomy, loading }) {
   const storedById = useMemo(() => {
     const map = new Map();
     (records || []).forEach((item) => {
@@ -64,7 +66,12 @@ function DiscoveryResults({ discovery, content, influencers, records, taxonomy, 
   const matched = accounts.flatMap((account) => (account.matchedContent || []).map((item) => ({ account, item })));
   const reported = accounts.reduce((sum, account) => sum + (Number(account.matchedPosts) || 0), 0);
   const matchedKeys = new Set(matched.map(({ item }) => `${item.contentId}|${item.format || ''}|${item.permalink?.value || ''}`));
-  const sample = (content || []).filter((row) => !matchedKeys.has(`${row.id}|${row.format || ''}|${row.permalink?.value || ''}`));
+  // YouTube rows come from stored provider metadata, so they replace any classification-based rows.
+  const videos = youtubeContent || [];
+  const rows = videos.length
+    ? [...(content || []).filter((row) => row.platform !== 'youtube'), ...videos.map((video) => ({ ...video, id: video.contentId }))]
+    : (content || []);
+  const sample = rows.filter((row) => !matchedKeys.has(`${row.id}|${row.format || ''}|${row.permalink?.value || ''}`));
 
   return (
     <>
@@ -99,13 +106,13 @@ function DiscoveryResults({ discovery, content, influencers, records, taxonomy, 
                       )}
                       {account.platform === 'youtube' ? ' · YouTube' : account.platform === 'instagram' ? ' · Instagram' : ''}
                       {account.matchedPosts != null ? ` · matched posts ${account.matchedPosts}` : ''}
-                      {` · fit ${account.fit || 'unavailable'}`}
+                      {account.platform === 'youtube' ? '' : ` · fit ${account.fit || 'unavailable'}`}
                       {account.reason ? ` (${account.reason})` : ''}
-                      {` · strong fit ${account.strong ? 'yes' : 'no'}`}
+                      {account.platform === 'youtube' ? '' : ` · strong fit ${account.strong ? 'yes' : 'no'}`}
                     </p>
                     {(account.matchReasons || []).length ? (
                       <p className="ugc-genre-meta">
-                        Reasons: {account.matchReasons.map((reason) => `${reason.kind}=${reason.value}`).join(', ')}
+                        Reasons: {account.matchReasons.map((reason) => `${reason.kind === 'officialCategory' ? 'category' : reason.kind}=${reason.value}`).join(', ')}
                       </p>
                     ) : null}
                     {posts.length ? (
@@ -150,7 +157,7 @@ function DiscoveryResults({ discovery, content, influencers, records, taxonomy, 
               <DiscoveryContentCard
                 key={`content-${row.id}`}
                 post={discoveryPostFromSources({
-                  source: { contentId: row.id, platform: row.platform, format: row.format, permalink: row.permalink },
+                  source: row.youtube ? row : { contentId: row.id, platform: row.platform, format: row.format, permalink: row.permalink },
                   account: null,
                   stored: storedById.get(String(row.id)),
                   workspaceRow: row,

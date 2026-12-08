@@ -116,6 +116,10 @@ export default function DiscoveryContentCard({ post }) {
   if (post.handle) identity.push(post.handle);
   if (post.publishedLabel) identity.push(post.publishedLabel);
   else identity.push('Date not stored');
+  const youtube = post.platform === 'youtube' && Array.isArray(post.tags);
+  const nativeDetails = youtube
+    ? [['Tags', post.tags], ['Topics', post.topics]].filter(([, values]) => values.length)
+    : [];
 
   return (
     <article className="ugc-discovery-card" aria-label={post.title}>
@@ -155,9 +159,9 @@ export default function DiscoveryContentCard({ post }) {
       <div className={`ugc-discovery-intel${post.assigned ? ' is-assigned' : ''}`}>
         <div className="ugc-discovery-intel-head">
           <p className="ugc-discovery-kicker">Genre <span>intelligence</span></p>
-          <p className={`ugc-discovery-status ${statusTone(post.status)}`}>
+          <p className={`ugc-discovery-status ${youtube ? (post.assigned ? 'is-positive' : 'is-neutral') : statusTone(post.status)}`}>
             <span aria-hidden="true" />
-            {post.statusLabel}
+            {youtube ? 'Official category' : post.statusLabel}
           </p>
         </div>
         <div className="ugc-discovery-taxonomy">
@@ -168,23 +172,39 @@ export default function DiscoveryContentCard({ post }) {
               <strong>{post.subgenreLabel}</strong>
             </p>
           ) : null}
+          {youtube ? (
+            <p className="ugc-discovery-subgenre">
+              <span>Genre source</span>
+              <strong>YouTube</strong>
+            </p>
+          ) : null}
         </div>
         <dl>
           <div>
             <dt>Format</dt>
             <dd>{formatLabel(post.format)}</dd>
           </div>
-          <div>
-            <dt>Classification evidence</dt>
-            <dd>
-              {post.contentId ? (
-                <Link to={`/ugc/admin/content/${post.contentId}`}>Inspect details</Link>
-              ) : (
-                'Not in this response'
-              )}
-            </dd>
-          </div>
+          {youtube ? null : (
+            <div>
+              <dt>Classification evidence</dt>
+              <dd>
+                {post.contentId ? (
+                  <Link to={`/ugc/admin/content/${post.contentId}`}>Inspect details</Link>
+                ) : (
+                  'Not in this response'
+                )}
+              </dd>
+            </div>
+          )}
         </dl>
+        {nativeDetails.length ? (
+          <details className="ugc-discovery-native">
+            <summary>{nativeDetails.map(([name]) => name).join(' and ')}</summary>
+            {nativeDetails.map(([name, values]) => (
+              <p key={name}><strong>{name}:</strong> {values.join(', ')}</p>
+            ))}
+          </details>
+        ) : null}
         {post.evidenceNote ? <p className="ugc-discovery-limit">{post.evidenceNote}</p> : null}
         <div className="ugc-discovery-actions">
           <OriginalLinkActions
@@ -193,6 +213,7 @@ export default function DiscoveryContentCard({ post }) {
             permalink={post.permalink}
             platform={post.platform}
             format={post.format}
+            label={youtube ? 'Watch video' : undefined}
           />
         </div>
       </div>
