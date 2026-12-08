@@ -396,7 +396,8 @@ describe('Unified Influencer Management Workspace', () => {
     await screen.findByText('Ananya Studio');
 
     // Archive account action
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ananya Studio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Account actions for Ananya Studio' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account operations' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive account' }));
     expect(await screen.findByRole('dialog', { name: /Archive @ananya_ig/ })).toBeInTheDocument();
     expect(screen.getByText(/parent creator and other connected accounts stay active/i)).toBeInTheDocument();
@@ -404,7 +405,8 @@ describe('Unified Influencer Management Workspace', () => {
     await waitFor(() => expect(mockApi.archiveUgcInfluencer).toHaveBeenCalledWith('ig-1'));
 
     // Archive creator action
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ananya Studio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Account actions for Ananya Studio' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account operations' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Archive creator' }));
     expect(await screen.findByRole('dialog', { name: /Archive creator "Ananya Studio"/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Archive creator' }));
@@ -685,7 +687,8 @@ describe('Unified Influencer Management Workspace', () => {
     renderWorkspace('/ugc/admin/influencers');
     await screen.findByText('Ananya Studio');
     const beforeCalls = mockApi.getUgcAnalyticsOverview.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: 'Actions for Ananya Studio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Account actions for Ananya Studio' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Account operations' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Pause automatic tracking' }));
     await waitFor(() => {
       expect(mockApi.getUgcAnalyticsOverview.mock.calls.length).toBeGreaterThan(beforeCalls);

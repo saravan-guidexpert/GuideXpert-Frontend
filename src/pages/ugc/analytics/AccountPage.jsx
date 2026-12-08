@@ -60,32 +60,34 @@ export default function UgcAccountAnalyticsPage() {
     });
   }, [accountId, filters.page, key]);
 
+  const usePerformanceFixture = params.get('performanceFixture') === '1';
+  const perfKey = `${accountId}:${filters.timezone || 'Asia/Kolkata'}`;
+
   useEffect(() => {
-    if (params.get('performanceFixture') === '1') {
-      setPerformance({ accountId, data: buildPerformanceFixture() });
-      return undefined;
-    }
+    if (usePerformanceFixture) return undefined;
     let active = true;
-    setPerformance(null);
     getUgcAccountChanges(accountId, { comparison: 'previous_latest', timezone: filters.timezone || 'Asia/Kolkata' }).then((result) => {
       if (!active) return;
       if (!result || result.success === false) {
         const stale = result && (result.status === 404 || /not found|cannot get/i.test(result.message || ''));
         setPerformance({
-          accountId,
+          key: perfKey,
           error: stale
             ? 'This API process does not expose historical performance yet.'
             : (result && result.message) || 'Stored performance could not be loaded.',
         });
-      } else setPerformance({ accountId, data: result.data });
+      } else setPerformance({ key: perfKey, data: result.data });
     });
     return () => {
       active = false;
     };
-  }, [accountId, filters.timezone, params]);
+  }, [accountId, filters.timezone, perfKey, usePerformanceFixture]);
 
   const ready = report?.accountId === accountId && report?.key === key ? report : null;
   const contentReady = content?.accountId === accountId && content?.key === key && content?.page === filters.page ? content : null;
+  const perfReady = usePerformanceFixture
+    ? { data: buildPerformanceFixture(), error: '' }
+    : (performance?.key === perfKey ? performance : null);
 
   return (
     <AccountStudio
@@ -99,9 +101,9 @@ export default function UgcAccountAnalyticsPage() {
       search={search}
       onChange={update}
       onReset={() => update({ ...DEFAULTS, page: '1' })}
-      performance={performance?.accountId === accountId ? performance.data || null : null}
-      performanceError={performance?.accountId === accountId ? performance.error || '' : ''}
-      performanceLoading={performance?.accountId !== accountId}
+      performance={perfReady?.data || null}
+      performanceError={perfReady?.error || ''}
+      performanceLoading={!perfReady}
     />
   );
 }

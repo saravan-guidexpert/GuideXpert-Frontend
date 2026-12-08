@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   getUgcComparison,
@@ -9,15 +9,16 @@ import {
   postUgcComparisonAi,
   postUgcComparisonRefresh,
 } from '../../../utils/adminApi';
+import AddInfluencerDialog from './comparison/AddInfluencerDialog';
 import AiAnalysisWorkspace from './comparison/AiAnalysisWorkspace';
 import CampaignBriefWorkspace from './comparison/CampaignBriefWorkspace';
 import CampaignIntelligence from './comparison/CampaignIntelligence';
 import ComparisonHeader from './comparison/ComparisonHeader';
-import ComparisonMatrix from './comparison/ComparisonMatrix';
+import ComparisonWorkspace from './comparison/ComparisonWorkspace';
 import DiscoveryWorkspace from './comparison/DiscoveryWorkspace';
 import MethodologyDisclosure from './comparison/MethodologyDisclosure';
 import SavedReportsDrawer from './comparison/SavedReportsDrawer';
-import SubjectBrowser from './comparison/SubjectBrowser';
+import SelectedSubjects from './comparison/SelectedSubjects';
 import WorkspaceNav from './comparison/WorkspaceNav';
 import {
   EMPTY_DISCOVERY,
@@ -25,13 +26,15 @@ import {
   FILTER_KEYS,
   MAX_SUBJECTS,
 } from './comparison/constants';
-import { parseSubjects } from './comparison/helpers';
+import { creatorIdForToken, parseSubjects } from './comparison/helpers';
 import './comparison/comparisonStudio.css';
+
+const EMPTY_RESULT = { key: '', report: null, error: '', loading: false };
 
 export default function ComparisonPage() {
   const [params, setParams] = useSearchParams();
   const subjectKey = params.get('subjects') || '';
-  const subjects = parseSubjects(subjectKey);
+  const subjects = useMemo(() => parseSubjects(subjectKey), [subjectKey]);
   const comparisonKey = ['subjects', 'platform', 'ownership', 'format', 'from', 'to', 'cutoff', 'tz']
     .map((key) => params.get(key) || '')
     .join('|');
@@ -39,6 +42,7 @@ export default function ComparisonPage() {
   const [workspace, setWorkspace] = useState('compare');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [reportsOpen, setReportsOpen] = useState(false);
+  const [selectorOpen, setSelectorOpen] = useState(false);
   const [directoryPlatform, setDirectoryPlatform] = useState(() => params.get('platform') || '');
   const [draft, setDraft] = useState(() => ({
     platform: params.get('platform') || '',
@@ -51,10 +55,11 @@ export default function ComparisonPage() {
     q: params.get('q') || '',
   }));
   const [directory, setDirectory] = useState([]);
+  const [directoryPage, setDirectoryPage] = useState(1);
+  const [directoryTotal, setDirectoryTotal] = useState(0);
   const [searching, setSearching] = useState(false);
-  const [report, setReport] = useState(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [result, setResult] = useState(EMPTY_RESULT);
   const [objective, setObjective] = useState('educational_campaigns');
   const [requirements, setRequirements] = useState(EMPTY_REQUIREMENTS);
   const [discoveryDraft, setDiscoveryDraft] = useState(EMPTY_DISCOVERY);
@@ -69,28 +74,43 @@ export default function ComparisonPage() {
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      setSearching(true);
+      if (directoryPage === 1) setSearching(true);
+      else setLoadingMore(true);
       listUgcAnalyticsCreators({
         q: draft.q || undefined,
         platform: directoryPlatform || undefined,
+        page: directoryPage,
         pageSize: 8,
-      }, undefined, { signal: controller.signal }).then((result) => {
+      }, undefined, { signal: controller.signal }).then((response) => {
         if (controller.signal.aborted) return;
-        setDirectory(result.success ? result.data.creators || [] : []);
+        const creators = response.success ? response.data.creators || [] : [];
+        setDirectory((previous) => {
+          if (directoryPage === 1) return creators;
+          const seen = new Set(previous.map((creator) => creator.creatorId));
+          return [...previous, ...creators.filter((creator) => !seen.has(creator.creatorId))];
+        });
+        setDirectoryTotal(response.success
+          ? Number(response.data?.total ?? creators.length)
+          : creators.length);
         setSearching(false);
-      }).catch((err) => {
-        if (err?.name === 'AbortError') return;
+        setLoadingMore(false);
+      }).catch((error) => {
+        if (error?.name === 'AbortError') return;
         setSearching(false);
+        setLoadingMore(false);
       });
-    }, 250);
+    }, directoryPage === 1 ? 250 : 0);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [draft.q, directoryPlatform]);
+  }, [draft.q, directoryPlatform, directoryPage]);
 
   useEffect(() => {
-    if (subjects.length < 2) return undefined;
+    if (subjects.length < 2) {
+      setResult({ key: comparisonKey, report: null, error: '', loading: false });
+      return undefined;
+    }
     const controller = new AbortController();
     const platform = params.get('platform') || undefined;
     const ownership = params.get('ownership') || undefined;
@@ -99,11 +119,8 @@ export default function ComparisonPage() {
     const publishedTo = params.get('to') || undefined;
     const observedAt = params.get('cutoff') || undefined;
     const timezoneParam = params.get('tz') || undefined;
-    Promise.resolve().then(() => {
-      if (controller.signal.aborted) return;
-      setLoading(true);
-      setError('');
-    });
+
+    setResult({ key: comparisonKey, report: null, error: '', loading: true });
     getUgcComparison({
       subjects: subjects.join(','),
       platform,
@@ -113,30 +130,37 @@ export default function ComparisonPage() {
       publishedTo,
       observedAt,
       timezone: timezoneParam,
-    }, undefined, { signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted || result.aborted) return;
-      setLoading(false);
-      if (!result.success) {
-        setReport(null);
-        setError(result.message || 'The comparison could not be loaded.');
+    }, undefined, { signal: controller.signal }).then((response) => {
+      if (controller.signal.aborted || response.aborted) return;
+      if (!response.success) {
+        setResult({
+          key: comparisonKey,
+          report: null,
+          error: response.message || 'The comparison could not be loaded.',
+          loading: false,
+        });
         return;
       }
-      setReport(result.data);
-    }).catch((err) => {
-      if (err?.name === 'AbortError') return;
-      setLoading(false);
-      setError('The comparison could not be loaded.');
+      setResult({ key: comparisonKey, report: response.data, error: '', loading: false });
+    }).catch((error) => {
+      if (error?.name === 'AbortError') return;
+      setResult({
+        key: comparisonKey,
+        report: null,
+        error: 'The comparison could not be loaded.',
+        loading: false,
+      });
     });
     return () => controller.abort();
-    // comparisonKey encodes subjects + analytical filter params used above.
+    // comparisonKey encodes subjects + every analytical filter used above.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional URL fingerprint dependency
-  }, [comparisonKey, subjectKey]);
+  }, [comparisonKey]);
 
   useEffect(() => {
     const controller = new AbortController();
-    getUgcComparisonHistory({ limit: 12 }, undefined, { signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted || result.aborted) return;
-      if (result.success) setHistory(result.data?.comparisons || result.comparisons || []);
+    getUgcComparisonHistory({ limit: 12 }, undefined, { signal: controller.signal }).then((response) => {
+      if (controller.signal.aborted || response.aborted) return;
+      if (response.success) setHistory(response.data?.comparisons || response.comparisons || []);
     }).catch(() => {});
     return () => controller.abort();
   }, [aiReport?.id]);
@@ -151,12 +175,40 @@ export default function ComparisonPage() {
   }
 
   function toggleSubject(token) {
+    if (!token) return { ok: false, reason: 'invalid' };
     if (subjects.includes(token)) {
       write({ subjects: subjects.filter((item) => item !== token).join(',') });
-      return;
+      return { ok: true, removed: true };
     }
-    if (subjects.length >= MAX_SUBJECTS) return;
+    if (subjects.length >= MAX_SUBJECTS) return { ok: false, reason: 'limit' };
+    const creatorId = creatorIdForToken(token, directory);
+    if (creatorId) {
+      const conflict = subjects.find((existing) => (
+        existing !== token && creatorIdForToken(existing, directory) === creatorId
+      ));
+      if (conflict) return { ok: false, reason: 'scope_conflict' };
+    }
     write({ subjects: [...subjects, token].join(',') });
+    return { ok: true };
+  }
+
+  function clearSubjects() {
+    write({ subjects: '' });
+  }
+
+  function updateDirectorySearch(q) {
+    setDraft((current) => ({ ...current, q }));
+    if (directoryPage !== 1) setDirectoryPage(1);
+  }
+
+  function updateDirectoryPlatform(platform) {
+    setDirectoryPlatform(platform);
+    if (directoryPage !== 1) setDirectoryPage(1);
+  }
+
+  function openSelector() {
+    if (directoryPage !== 1) setDirectoryPage(1);
+    setSelectorOpen(true);
   }
 
   function applyFilters(event) {
@@ -186,20 +238,23 @@ export default function ComparisonPage() {
       q: draft.q,
     };
     setDraft(nextDraft);
-    write(Object.fromEntries(FILTER_KEYS.map((key) => [key, key === 'ownership' ? '' : ''])));
+    write(Object.fromEntries(FILTER_KEYS.map((key) => [key, ''])));
     setFiltersOpen(false);
   }
 
   function clearFilterKey(key) {
-    const nextDraft = { ...draft, [key]: key === 'ownership' ? 'associated' : key === 'tz' ? 'Asia/Kolkata' : '' };
+    const nextDraft = {
+      ...draft,
+      [key]: key === 'ownership' ? 'associated' : key === 'tz' ? 'Asia/Kolkata' : '',
+    };
     setDraft(nextDraft);
-    write({ [key]: key === 'ownership' ? 'associated' : '' });
+    write({ [key]: key === 'ownership' || key === 'tz' ? '' : '' });
   }
 
   async function runDiscovery(event) {
     event.preventDefault();
     setDiscovering(true);
-    const result = await getUgcGenreDiscovery({
+    const response = await getUgcGenreDiscovery({
       dominantGenre: discoveryDraft.dominantGenre || undefined,
       secondaryGenre: discoveryDraft.secondaryGenre || undefined,
       detailedGenre: discoveryDraft.detailedGenre || undefined,
@@ -212,7 +267,7 @@ export default function ComparisonPage() {
       followerMin: discoveryDraft.followerMin || undefined,
       followerMax: discoveryDraft.followerMax || undefined,
     });
-    setDiscovery(result);
+    setDiscovery(response);
     setDiscovering(false);
   }
 
@@ -248,29 +303,29 @@ export default function ComparisonPage() {
         budget: requirements.budget || undefined,
       },
     };
-    const result = await postUgcComparisonAi(payload);
+    const response = await postUgcComparisonAi(payload);
     setAiBusy(false);
-    if (!result.success) {
-      setAiError(result.message || 'The AI comparison could not be generated.');
+    if (!response.success) {
+      setAiError(response.message || 'The AI comparison could not be generated.');
       setWorkspace('ai');
       return;
     }
-    setAiReport(result.comparison || result.data?.comparison || null);
+    setAiReport(response.comparison || response.data?.comparison || null);
     setAiMeta({
-      cached: result.cached === true || result.reusedExistingReport === true,
-      mayIncurAiExpenditure: result.mayIncurAiExpenditure === true,
+      cached: response.cached === true || response.reusedExistingReport === true,
+      mayIncurAiExpenditure: response.mayIncurAiExpenditure === true,
     });
     setWorkspace('ai');
   }
 
   async function openHistory(id) {
     setAiError('');
-    const result = await getUgcComparisonHistoryItem(id);
-    if (!result.success) {
-      setAiError(result.message || 'The saved comparison could not be opened.');
+    const response = await getUgcComparisonHistoryItem(id);
+    if (!response.success) {
+      setAiError(response.message || 'The saved comparison could not be opened.');
       return;
     }
-    setAiReport(result.comparison || result.data?.comparison || null);
+    setAiReport(response.comparison || response.data?.comparison || null);
     setAiMeta({ cached: true, mayIncurAiExpenditure: false, fromHistory: true });
     setReportsOpen(false);
     setWorkspace('ai');
@@ -280,16 +335,16 @@ export default function ComparisonPage() {
     if (aiBusy) return;
     setAiBusy(true);
     setAiError('');
-    const result = await postUgcComparisonRefresh(id);
+    const response = await postUgcComparisonRefresh(id);
     setAiBusy(false);
-    if (!result.success) {
-      setAiError(result.message || 'Updated analysis was refused.');
+    if (!response.success) {
+      setAiError(response.message || 'Updated analysis was refused.');
       return;
     }
-    setAiReport(result.comparison || result.data?.comparison || null);
+    setAiReport(response.comparison || response.data?.comparison || null);
     setAiMeta({
-      cached: result.cached === true,
-      mayIncurAiExpenditure: result.mayIncurAiExpenditure === true,
+      cached: response.cached === true,
+      mayIncurAiExpenditure: response.mayIncurAiExpenditure === true,
       refreshed: true,
     });
     setReportsOpen(false);
@@ -298,9 +353,10 @@ export default function ComparisonPage() {
 
   const timezone = params.get('tz') || draft.tz || 'Asia/Kolkata';
   const search = params.toString();
-  const activeReport = subjects.length < 2 ? null : report;
-  const activeError = subjects.length < 2 ? '' : error;
-  const activeLoading = subjects.length >= 2 && loading;
+  const keyMatches = result.key === comparisonKey;
+  const activeReport = subjects.length >= 2 && keyMatches ? result.report : null;
+  const activeError = subjects.length >= 2 && keyMatches ? result.error : '';
+  const activeLoading = subjects.length >= 2 && (!keyMatches || result.loading);
   const applied = {
     platform: params.get('platform') || '',
     ownership: params.get('ownership') || 'associated',
@@ -311,54 +367,52 @@ export default function ComparisonPage() {
     tz: params.get('tz') || 'Asia/Kolkata',
   };
 
+  const campaign = (
+    <CampaignIntelligence
+      objective={objective}
+      requirements={requirements}
+      subjects={subjects}
+      aiBusy={aiBusy}
+      aiMeta={aiMeta}
+      onEditBrief={() => setWorkspace('campaign')}
+      onGenerate={generateAi}
+    />
+  );
+
   return (
     <div className="ugc-comparison">
       <ComparisonHeader onOpenReports={() => setReportsOpen(true)} />
       <WorkspaceNav active={workspace} onChange={setWorkspace} />
 
+      <SelectedSubjects
+        subjects={subjects}
+        report={activeReport}
+        directory={directory}
+        timezone={timezone}
+        search={search}
+        onAdd={openSelector}
+        onRemove={toggleSubject}
+        onClear={clearSubjects}
+      />
+
       {workspace === 'compare' ? (
-        <>
-          <div className="ugc-cmp-workspace">
-            <SubjectBrowser
-              directory={directory}
-              searching={searching}
-              subjects={subjects}
-              draftQ={draft.q}
-              onSearchChange={(q) => setDraft({ ...draft, q })}
-              platformFilter={directoryPlatform}
-              onPlatformFilter={setDirectoryPlatform}
-              onToggleSubject={toggleSubject}
-              onClear={() => write({ subjects: '' })}
-              timezone={timezone}
-            />
-            <ComparisonMatrix
-              subjects={subjects}
-              report={activeReport}
-              loading={activeLoading}
-              error={activeError}
-              timezone={timezone}
-              search={search}
-              onRemoveSubject={(token) => write({ subjects: subjects.filter((item) => item !== token).join(',') })}
-              filtersOpen={filtersOpen}
-              onFiltersToggle={setFiltersOpen}
-              draft={draft}
-              setDraft={setDraft}
-              applied={applied}
-              onApplyFilters={applyFilters}
-              onResetFilters={resetFilters}
-              onClearFilterKey={clearFilterKey}
-            />
-          </div>
-          <CampaignIntelligence
-            objective={objective}
-            requirements={requirements}
-            subjects={subjects}
-            aiBusy={aiBusy}
-            aiMeta={aiMeta}
-            onEditBrief={() => setWorkspace('campaign')}
-            onGenerate={generateAi}
-          />
-        </>
+        <ComparisonWorkspace
+          subjects={subjects}
+          report={activeReport}
+          loading={activeLoading}
+          error={activeError}
+          timezone={timezone}
+          filtersOpen={filtersOpen}
+          onFiltersToggle={setFiltersOpen}
+          draft={draft}
+          setDraft={setDraft}
+          applied={applied}
+          onApplyFilters={applyFilters}
+          onResetFilters={resetFilters}
+          onClearFilterKey={clearFilterKey}
+          onAdd={openSelector}
+          campaign={campaign}
+        />
       ) : null}
 
       {workspace === 'discovery' ? (
@@ -411,6 +465,24 @@ export default function ComparisonPage() {
         aiBusy={aiBusy}
         onOpen={openHistory}
         onRefresh={refreshHistory}
+      />
+
+      <AddInfluencerDialog
+        open={selectorOpen}
+        onClose={() => setSelectorOpen(false)}
+        directory={directory}
+        searching={searching}
+        subjects={subjects}
+        draftQ={draft.q}
+        onSearchChange={updateDirectorySearch}
+        platformFilter={directoryPlatform}
+        onPlatformFilter={updateDirectoryPlatform}
+        onToggleSubject={toggleSubject}
+        onClear={clearSubjects}
+        timezone={timezone}
+        total={directoryTotal}
+        loadingMore={loadingMore}
+        onLoadMore={() => setDirectoryPage((page) => page + 1)}
       />
     </div>
   );

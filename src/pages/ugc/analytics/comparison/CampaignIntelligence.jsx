@@ -1,4 +1,4 @@
-import { LuSparkles } from 'react-icons/lu';
+import { LuArrowRight, LuSparkles } from 'react-icons/lu';
 import { MIN_COMPARE_SUBJECTS, OBJECTIVES } from './constants';
 import { objectiveLabel } from './helpers';
 
@@ -12,11 +12,11 @@ export default function CampaignIntelligence({
   onGenerate,
 }) {
   const ready = subjects.length >= MIN_COMPARE_SUBJECTS;
-  const briefLine = [
-    objectiveLabel(objective, OBJECTIVES),
+  const briefBits = [
     requirements.desiredGenres || null,
     requirements.preferredFormat || null,
-  ].filter(Boolean).join(' · ');
+    requirements.desiredLanguage || null,
+  ].filter(Boolean);
 
   let availability = 'Live execution stays disabled until UGC_AI_COMPARISON_ENABLED and financial admission allow it.';
   if (!ready) availability = 'Select at least two influencers before generating AI analysis.';
@@ -26,22 +26,28 @@ export default function CampaignIntelligence({
 
   return (
     <section className="ugc-cmp-intel" aria-label="Campaign intelligence">
+      <span className="ugc-cmp-intel-glow" aria-hidden="true" />
       <div className="ugc-cmp-intel-icon" aria-hidden="true">
-        <LuSparkles size={16} />
+        <LuSparkles size={18} />
       </div>
       <div className="ugc-cmp-intel-copy">
-        <h2>Campaign intelligence</h2>
+        <span className="ugc-cmp-intel-eyebrow">Campaign brief</span>
+        <h2>Turn stored evidence into a campaign decision</h2>
         <p>
-          Campaign brief
-          {briefLine ? `: ${briefLine}` : ' is ready to refine.'}
-          {' '}
-          AI analysis runs only after an explicit Generate AI Comparison action.
+          {objectiveLabel(objective, OBJECTIVES)}
+          {briefBits.length ? ` · ${briefBits.join(' · ')}` : ' · Add creative direction in the brief workspace.'}
         </p>
+        <ul className="ugc-cmp-intel-chips" aria-label="Brief summary">
+          <li>{objectiveLabel(objective, OBJECTIVES)}</li>
+          {requirements.desiredTopics ? <li>{requirements.desiredTopics}</li> : null}
+          {requirements.targetPerformance ? <li>{requirements.targetPerformance}</li> : null}
+        </ul>
         <p className="ugc-cmp-intel-note">{availability}</p>
       </div>
       <div className="ugc-cmp-intel-actions">
-        <button type="button" className="ugc-cmp-btn" onClick={onEditBrief}>
+        <button type="button" className="ugc-cmp-btn is-intel-ghost" onClick={onEditBrief}>
           Edit brief
+          <LuArrowRight size={13} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -52,6 +58,7 @@ export default function CampaignIntelligence({
         >
           {aiBusy ? 'Generating…' : 'Generate AI comparison'}
         </button>
+        <span className="ugc-cmp-intel-footnote">AI runs only after an explicit click.</span>
       </div>
     </section>
   );
