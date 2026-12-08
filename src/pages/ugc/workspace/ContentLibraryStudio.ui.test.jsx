@@ -362,7 +362,8 @@ describe('Content Studio V2 UI', () => {
     await screen.findByRole('heading', { name: /Content studio/i });
 
     const kpiRegion = screen.getByRole('region', { name: 'Content summary' });
-    expect(within(kpiRegion).getAllByText('Restricted').length).toBe(3);
+    expect(within(kpiRegion).queryByText('Restricted')).not.toBeInTheDocument();
+    expect(within(kpiRegion).queryByText('Classified content')).not.toBeInTheDocument();
 
     const activityRegion = screen.getByRole('region', { name: 'Recent content activity' });
     expect(within(activityRegion).getByText(/Activity breakdowns are not available for YouTube/i)).toBeInTheDocument();

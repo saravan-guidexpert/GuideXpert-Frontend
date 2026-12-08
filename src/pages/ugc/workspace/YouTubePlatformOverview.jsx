@@ -47,7 +47,7 @@ export function AnalyticsAvailability({ items, report }) {
     ['Channel identity', identity ? 'Available' : 'Unavailable'],
     ['Raw channel statistics', raw ? 'Available' : 'Unavailable'],
     ['Derived performance', items.length ? 'Not offered' : report.policy?.derivedAnalytics === 'approved' || report.youtubePolicy?.derivedAnalytics === 'approved' ? 'Approved' : 'Availability varies'],
-    ['Subscriber history', blockedHistory ? 'Restricted' : history?.observations > 1 ? 'Available' : 'Insufficient history'],
+    ['Subscriber history', blockedHistory ? 'Not offered' : history?.observations > 1 ? 'Available' : 'Insufficient history'],
   ];
   return (
     <section className="ytp-panel" aria-label="Analytics availability">

@@ -802,7 +802,7 @@ function MediaCard({ item, timezone, preferredActivity, onOpen }) {
             ) : null}
             {statusChip ? (
               <span
-                className={`cs-class-badge is-${cls.tone}`}
+                className={`cs-class-badge is-${cls.tone}${item.platform === 'youtube' ? ' is-youtube' : ''}`}
                 title={cls.statusLabel && cls.genreLabel ? `${cls.genreLabel} · ${cls.statusLabel}` : statusChip}
               >
                 {statusChip}
@@ -954,18 +954,20 @@ function Masthead({ view, onView }) {
 
 function Summary({ summary, loading, platform }) {
   const value = (key) => (summary ? formatNumber(summary[key] || 0) : 'Unavailable');
-  const scoped = (key) => (platform === 'youtube' ? 'Restricted' : value(key));
   const stats = [
     ['Matching content', value('matching'), 'Across matching records', LuLayers, 'accent'],
     ['Instagram', value('instagram'), 'Distinct stored posts', LuInstagram, 'instagram'],
     ['YouTube', value('youtube'), 'Distinct retained videos', LuYoutube, 'youtube'],
-    ['Published in period', scoped('published'), 'Dated Instagram posts', LuCalendar, 'accent'],
-    ['Publishing creators', scoped('publishingCreators'), 'Distinct Instagram publishers', LuUsers, 'accent'],
-    ['Classified content', scoped('classified'), 'Stored classifications', LuTag, 'accent'],
+    // These three count Instagram only, so the YouTube view leaves them out.
+    ...(platform === 'youtube' ? [] : [
+      ['Published in period', value('published'), 'Dated Instagram posts', LuCalendar, 'accent'],
+      ['Publishing creators', value('publishingCreators'), 'Distinct Instagram publishers', LuUsers, 'accent'],
+      ['Classified content', value('classified'), 'Stored classifications', LuTag, 'accent'],
+    ]),
   ];
 
   return (
-    <section className="cs-kpis" aria-label="Content summary" aria-busy={loading ? 'true' : 'false'}>
+    <section className={`cs-kpis${platform === 'youtube' ? ' is-youtube' : ''}`} aria-label="Content summary" aria-busy={loading ? 'true' : 'false'}>
       {stats.map(([label, metricValue, scope, StatIcon, tone]) => {
         const CardIcon = StatIcon;
         return (
