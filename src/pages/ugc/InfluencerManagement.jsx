@@ -114,6 +114,7 @@ async function fetchPagedCollection(fetchPage, extractList, extractTotal, maxPag
 function fetchAllCreators(status, query = {}) {
   const base = {
     status: status || 'active',
+    directory: 'true',
     limit: String(DIRECTORY_PAGE_SIZE),
     ...(query.q ? { q: query.q } : {}),
     ...(query.platform ? { platform: query.platform } : {}),
@@ -314,6 +315,7 @@ export default function InfluencerManagement() {
       setError('');
       setBundle({
         creators,
+        creatorListAvailable: creatorsRes?.success === true,
         influencers,
         analyticsCreators,
         operationsAccounts,
@@ -340,6 +342,16 @@ export default function InfluencerManagement() {
       window.clearTimeout(timer);
     };
   }, [fetchKey, filters.status, view, effectiveServerQ, effectiveServerPlatform]);
+
+  useEffect(() => {
+    const refresh = () => setRefreshKey((value) => value + 1);
+    window.addEventListener('ugc-account-lifecycle-changed', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('ugc-account-lifecycle-changed', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   const unifiedCreators = useMemo(() => {
     if (!bundle) return [];

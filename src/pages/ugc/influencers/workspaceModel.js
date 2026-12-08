@@ -104,7 +104,7 @@ function resolveAccountRow(account, creator, maps) {
     : (typeof ana?.collected === 'number' ? ana.collected : (typeof ops?.collectedCount === 'number' ? ops.collectedCount : null));
 
   const identityStatus = inf?.identityStatus || account.identityStatus || ops?.identityStatus || 'pending_verification';
-  const status = inf?.status || account.status || ops?.accountStatus || 'active';
+  const status = account.status || inf?.status || ops?.accountStatus || 'active';
 
   const automaticSynchronization = inf?.automaticSynchronization
     || (auto?.automaticSync?.paused ? 'paused' : (auto?.automaticSync?.enabled ? 'enabled' : null))
@@ -200,6 +200,7 @@ function genreLookup(genreData) {
 
 export function buildUnifiedCreators({
   creators = [],
+  creatorListAvailable = false,
   influencers = [],
   analyticsCreators = [],
   operationsAccounts = [],
@@ -207,6 +208,12 @@ export function buildUnifiedCreators({
   history = [],
   genreData = null,
 } = {}) {
+  const deleted = new Set([
+    ...influencers, ...operationsAccounts, ...automationAccounts,
+    ...creators.flatMap((row) => row.accounts || []),
+    ...analyticsCreators.flatMap((row) => row.accounts || []),
+  ].filter((row) => row.deletionStatus != null).map((row) => String(row.accountId || row.id)));
+  const visible = (row) => !deleted.has(String(row.accountId || row.id));
   const infByAccount = new Map((influencers || []).map((row) => [row.id, row]));
   const anaByCreator = new Map((analyticsCreators || []).map((row) => [row.creatorId, row]));
   const anaByAccount = new Map();
@@ -230,9 +237,9 @@ export function buildUnifiedCreators({
 
   // Fallback: if creators list wasn't returned (e.g. legacy mock tests), synthesize creator groups from influencers.
   let sourceCreators = creators;
-  if ((!sourceCreators || sourceCreators.length === 0) && influencers.length > 0) {
+  if (!creatorListAvailable && (!sourceCreators || sourceCreators.length === 0) && influencers.length > 0) {
     const grouped = new Map();
-    for (const row of influencers) {
+    for (const row of influencers.filter(visible)) {
       const cid = row.creatorId || row.id;
       if (!grouped.has(cid)) {
         grouped.set(cid, {
@@ -260,16 +267,19 @@ export function buildUnifiedCreators({
     sourceCreators = [...grouped.values()];
   }
 
-  return sourceCreators.map((creator) => {
+  return sourceCreators.flatMap((creator) => {
     const anaCreator = anaByCreator.get(creator.id) || null;
     const rawAccounts = creator.accounts || [];
-    const accounts = rawAccounts.map((acc) => resolveAccountRow(acc, creator, maps));
+    const accounts = rawAccounts.filter(visible).map((acc) => resolveAccountRow(acc, creator, maps));
+    if (rawAccounts.length && !accounts.length) return [];
+    const scopeChanged = (creator.accountCount ?? rawAccounts.length) !== (anaCreator?.accountCount ?? accounts.length)
+      || accounts.length !== rawAccounts.length;
     const igAccounts = accounts.filter((a) => a.platform === 'instagram');
     const ytAccounts = accounts.filter((a) => a.platform === 'youtube');
     const verification = normalizeVerification(accounts);
 
     const collectedValues = accounts.map((a) => a.collectedContent).filter((v) => Number.isInteger(v));
-    const totalCollected = typeof anaCreator?.collected?.tracked === 'number'
+    const totalCollected = !scopeChanged && typeof anaCreator?.collected?.tracked === 'number'
       ? anaCreator.collected.tracked
       : (collectedValues.length ? collectedValues.reduce((sum, v) => sum + v, 0) : null);
 
@@ -304,7 +314,7 @@ export function buildUnifiedCreators({
       organizationName: creator.organizationName || '',
       notes: creator.notes || '',
       status: creator.status || 'active',
-      accountCount: creator.accountCount ?? accounts.length,
+      accountCount: Math.max(accounts.length, (creator.accountCount ?? rawAccounts.length) - (rawAccounts.length - accounts.length)),
       accounts,
       igAccounts,
       ytAccounts,
@@ -328,7 +338,11 @@ export function buildUnifiedCreators({
 export function filterCreators(creators, filters) {
   const needle = String(filters.q || '').trim().toLowerCase().replace(/^@/, '');
   return (creators || []).filter((creator) => {
-    if (filters.status && filters.status !== 'all' && creator.status !== filters.status) return false;
+    if (filters.status && filters.status !== 'all') {
+      const matchesStatus = creator.status === filters.status && !creator.accounts.length
+        || creator.accounts.some((account) => (creator.status === 'archived' ? 'archived' : account.status) === filters.status);
+      if (!matchesStatus) return false;
+    }
     if (filters.platform && !creator.accounts.some((a) => a.platform === filters.platform)) return false;
     if (filters.verification) {
       if (filters.verification === 'verified' && !creator.accounts.some((a) => a.identityStatus === 'verified')) return false;
@@ -386,7 +400,7 @@ export function flattenAccountRows(creators) {
 export function filterAccounts(accounts, filters) {
   const needle = String(filters.q || '').trim().toLowerCase().replace(/^@/, '');
   return (accounts || []).filter((row) => {
-    if (filters.status && filters.status !== 'all' && row.status !== filters.status) return false;
+    if (filters.status && filters.status !== 'all' && (row.creatorStatus === 'archived' ? 'archived' : row.status) !== filters.status) return false;
     if (filters.platform && row.platform !== filters.platform) return false;
     if (filters.verification) {
       if (filters.verification === 'verified' && row.identityStatus !== 'verified') return false;

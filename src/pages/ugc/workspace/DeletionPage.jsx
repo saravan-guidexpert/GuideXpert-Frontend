@@ -395,6 +395,7 @@ export default function DeletionPage() {
             idlePolls = 0;
           }
           if (changed || periodic) setDirectoryRevision((value) => value + 1);
+          if (changed) window.dispatchEvent(new Event('ugc-account-lifecycle-changed'));
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -417,6 +418,7 @@ export default function DeletionPage() {
   const hasDirectoryFilters = useMemo(() => Boolean(search || platform || verification || sync), [search, platform, verification, sync]);
 
   function afterLifecycleChange(message) {
+    window.dispatchEvent(new Event('ugc-account-lifecycle-changed'));
     setNotice(message);
     setRefreshKey((value) => value + 1);
     clearTimeout(noticeTimer.current);
