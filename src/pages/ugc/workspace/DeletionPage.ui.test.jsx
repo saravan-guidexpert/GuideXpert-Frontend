@@ -7,6 +7,8 @@ vi.mock('../../../utils/adminApi', () => ({
   listUgcLifecycleAccounts: vi.fn(),
   listUgcAccountDeletionHistory: vi.fn(),
   listUgcPendingAccountDeletions: vi.fn(),
+  createUgcAccountDeletionPreview: vi.fn(),
+  confirmUgcAccountDeletion: vi.fn(),
   advanceUgcAccountDeletion: vi.fn(),
   getUgcStatus: vi.fn(),
   listUgcDeletionRequests: vi.fn(),
@@ -19,6 +21,8 @@ import {
   getUgcStatus,
   listUgcAccountDeletionHistory,
   listUgcPendingAccountDeletions,
+  createUgcAccountDeletionPreview,
+  confirmUgcAccountDeletion,
   advanceUgcAccountDeletion,
   listUgcDeletionRequests,
   listUgcLifecycleAccounts,
@@ -124,4 +128,59 @@ describe('UGC deletion requests', () => {
     expect(advanceUgcAccountDeletion).not.toHaveBeenCalled()
   })
 
+  it('confirms account deletion without typing DELETE or password inputs', async () => {
+    mockWorkspace()
+    getUgcStatus.mockResolvedValue({ success: true, data: { operator: { role: 'Super Admin' } } })
+    listUgcLifecycleAccounts.mockResolvedValue({
+      success: true,
+      data: {
+        page: 1,
+        pages: 1,
+        total: 1,
+        accounts: [{
+          id: 'acc-rakesh',
+          creatorName: 'rakesh',
+          username: '_rakeshhh.xo',
+          platform: 'instagram',
+          verificationStatus: 'verified',
+          collectedPosts: 7,
+          classifiedPosts: 3,
+          synchronizationStatus: 'enabled',
+          status: 'active',
+        }],
+      },
+    })
+    createUgcAccountDeletionPreview.mockResolvedValue({
+      success: true,
+      data: {
+        preview: {
+          accountId: 'acc-rakesh',
+          confirmationKey: 'c'.repeat(40),
+          identity: { creatorName: 'rakesh', username: '_rakeshhh.xo', platform: 'instagram' },
+          counts: { willDelete: {}, retained: {}, pending: { classificationJobs: {} } },
+        },
+      },
+    })
+    confirmUgcAccountDeletion.mockResolvedValue({ success: true, data: { deletion: { id: 'del-1', status: 'requested' } } })
+
+    render(<MemoryRouter><DeletionPage /></MemoryRouter>)
+
+    const actionsSummary = await screen.findByLabelText('Actions for rakesh')
+    fireEvent.click(actionsSummary)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete GuideXpert data' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }))
+
+    expect(screen.getByRole('heading', { name: 'Delete this account’s stored data?' })).toBeTruthy()
+    expect(screen.queryByLabelText(/Type DELETE to confirm/i)).toBeNull()
+    expect(screen.queryByLabelText(/Super Admin password/i)).toBeNull()
+
+    const confirmBtn = screen.getByRole('button', { name: 'Confirm deletion' })
+    expect(confirmBtn).not.toBeDisabled()
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => expect(confirmUgcAccountDeletion).toHaveBeenCalledWith({
+      accountId: 'acc-rakesh',
+      confirmationKey: 'c'.repeat(40),
+    }))
+  })
 })
