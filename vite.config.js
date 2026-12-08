@@ -2,6 +2,7 @@ import process from 'node:process'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { isProductionVercelBuild } from './scripts/vercel-output.mjs'
 
 // Default: deployed backend so `npm run dev` works without a local Node server.
 // For local API: copy `.env.development.local.example` → `.env.development.local` and set
@@ -31,7 +32,10 @@ export default defineConfig(({ mode }) => {
     console.info(`[vite] dev proxy: /api/crm-auth and /api/crm → ${localApi}`)
   }
 
+  const hostedBuild = Boolean(process.env.VERCEL || process.env.VERCEL_ENV || process.env.GUIDEXPERT_VERCEL_BUILD)
+  const previewBuild = hostedBuild && !isProductionVercelBuild(process.env)
   return {
+    define: { __GUIDEXPERT_PREVIEW_BUILD__: JSON.stringify(previewBuild) },
     plugins: [react(), tailwindcss()],
     server: {
       proxy: {
