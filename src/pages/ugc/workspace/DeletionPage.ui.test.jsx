@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../../utils/adminApi', () => ({
@@ -28,11 +28,13 @@ import DeletionPage from './DeletionPage'
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.clearAllMocks()
 })
 
 describe('UGC deletion requests', () => {
   function mockWorkspace() {
+    listUgcPendingAccountDeletions.mockResolvedValue({ success: true, data: { deletions: [] } })
     getUgcAccountLifecycleDashboard.mockResolvedValue({ success: true, data: { counts: {} } })
     listUgcLifecycleAccounts.mockResolvedValue({ success: true, data: { accounts: [], page: 1, pages: 0, total: 0 } })
     listUgcAccountDeletionHistory.mockResolvedValue({ success: true, data: { deletions: [] } })
@@ -96,4 +98,30 @@ describe('UGC deletion requests', () => {
     await waitFor(() => expect(listUgcPendingAccountDeletions).toHaveBeenCalled())
     expect(advanceUgcAccountDeletion).not.toHaveBeenCalled()
   })
+
+  it('refreshes history and counters when the last pending deletion completes', async () => {
+    vi.useFakeTimers()
+    mockWorkspace()
+    listUgcPendingAccountDeletions.mockResolvedValue({
+      success: true, data: { deletions: [{ id: 'deletion-1', status: 'processing' }] },
+    })
+    render(<MemoryRouter><DeletionPage /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('tab', { name: 'Deletion history' }))
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+    expect(screen.getByText(/1 deletion in the recoverable processing queue/i)).toBeTruthy()
+    expect(screen.getByText('No account deletions recorded.')).toBeTruthy()
+
+    listUgcPendingAccountDeletions.mockResolvedValue({ success: true, data: { deletions: [] } })
+    listUgcAccountDeletionHistory.mockResolvedValue({
+      success: true, data: { deletions: [{ id: 'deletion-1', reference: 'AD-COMPLETE', status: 'completed' }] },
+    })
+    getUgcAccountLifecycleDashboard.mockResolvedValue({ success: true, data: { counts: { permanentlyDeleted: 1 } } })
+
+    await act(async () => vi.advanceTimersByTimeAsync(4000))
+    expect(screen.getByText('AD-COMPLETE')).toBeTruthy()
+    expect(screen.getByText('Permanently deleted').parentElement.querySelector('strong').textContent).toBe('1')
+    expect(screen.queryByText(/recoverable processing queue/i)).toBeNull()
+    expect(advanceUgcAccountDeletion).not.toHaveBeenCalled()
+  })
+
 })

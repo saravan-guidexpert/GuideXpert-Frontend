@@ -304,7 +304,7 @@ export const confirmUgcAccountDeletion = async (payload, token = getStoredToken(
 };
 
 export const advanceUgcAccountDeletion = async (deletionId, token = getStoredToken()) => {
-  return adminRequest(`/ugc/account-lifecycle/deletions/${encodeURIComponent(deletionId)}/advance`, { method: 'POST', body: '{}' }, token);
+  return adminRequest(`/ugc/account-lifecycle/deletions/${encodeURIComponent(deletionId)}/advance`, { method: 'POST', body: JSON.stringify({ resume: true }) }, token);
 };
 
 export const getUgcComparison = async (params, token = getStoredToken(), options = {}) => {
