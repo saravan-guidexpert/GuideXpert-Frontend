@@ -269,6 +269,7 @@ describe('4-step influencer onboarding wizard', () => {
     fireEvent.change(screen.getByLabelText('Platform'), { target: { value: 'youtube' } });
     fireEvent.change(screen.getByLabelText(/Display name/), { target: { value: 'Campus YT' } });
     fireEvent.change(screen.getByLabelText(/YouTube channel URL/), { target: { value: '@campusyt' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review YouTube channel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Register YouTube channel' }));
 
     expect(await screen.findByText(/YouTube channel @campusyt was linked/)).toBeInTheDocument();

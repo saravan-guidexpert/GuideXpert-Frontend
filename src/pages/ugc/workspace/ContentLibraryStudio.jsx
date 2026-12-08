@@ -147,6 +147,13 @@ function labelFromKey(value) {
 
 function classificationDisplay(item) {
   const cls = item.classification;
+  if (item.platform === 'youtube' && item.officialCategory) {
+    return {
+      statusLabel: item.officialCategory.label ? `YouTube category: ${item.officialCategory.label}` : 'YouTube category unavailable',
+      tone: 'muted',
+      genreLabel: null,
+    };
+  }
   if (!cls || cls.availability === 'withheld') return { statusLabel: null, tone: 'muted', genreLabel: null };
   if (cls.availability === 'unavailable') return { statusLabel: 'Unclassified', tone: 'muted', genreLabel: null };
   const rawStatus = cls.status || (cls.primaryGenre ? 'classified' : 'not_classified');
@@ -229,6 +236,7 @@ function advancedCount(filters) {
   if (filters.format) count += 1;
   if (filters.observedAt) count += 1;
   if (filters.timezone && filters.timezone !== 'Asia/Kolkata') count += 1;
+  if (filters.officialCategory) count += 1;
   if (filters.primaryGenre) count += 1;
   if (filters.secondaryGenre) count += 1;
   if (filters.topic) count += 1;
@@ -1018,6 +1026,7 @@ function Command({
   if (filters.publishedFrom || filters.publishedTo) chips.push({ id: 'published', label: `${filters.publishedFrom || 'Start'} – ${filters.publishedTo || 'Now'}`, clear: { publishedFrom: '', publishedTo: '' } });
   if (filters.observedAt) chips.push({ id: 'cutoff', label: `Cutoff ${filters.observedAt}`, clear: { observedAt: '' } });
   if (filters.timezone && filters.timezone !== 'Asia/Kolkata') chips.push({ id: 'timezone', label: filters.timezone, clear: { timezone: 'Asia/Kolkata' } });
+  if (filters.officialCategory) chips.push({ id: 'officialCategory', label: `YouTube category ${filters.officialCategory}`, clear: { officialCategory: '' } });
   if (filters.primaryGenre) chips.push({ id: 'primaryGenre', label: `Genre ${labelFromKey(filters.primaryGenre)}`, clear: { primaryGenre: '' } });
   if (filters.secondaryGenre) chips.push({ id: 'secondaryGenre', label: `Secondary ${labelFromKey(filters.secondaryGenre)}`, clear: { secondaryGenre: '' } });
   if (filters.topic) chips.push({ id: 'topic', label: `Topic ${filters.topic}`, clear: { topic: '' } });
@@ -1287,6 +1296,9 @@ function Advanced({ id, filters: applied, creators, onChange: apply, onClose, on
 
         <fieldset className="cs-filter-group">
           <legend>Content attributes</legend>
+          <label>YouTube category
+            <input aria-label="YouTube category" value={filters.officialCategory || ''} maxLength={120} onChange={(event) => onChange({ officialCategory: event.target.value })} />
+          </label>
           <div className="cs-filter-pair">
             <label>
               Format

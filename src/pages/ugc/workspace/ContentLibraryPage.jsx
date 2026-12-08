@@ -35,7 +35,7 @@ export default function ContentLibraryPage() {
     publishedTo: dayBoundary(filters.publishedTo, zone, true),
     observedAt: dayBoundary(filters.observedAt, zone, true),
     q: filters.q, creatorId: filters.creator, accountId: filters.account,
-    primaryGenre: filters.primaryGenre, secondaryGenre: filters.secondaryGenre, detailedGenre: filters.detailedGenre,
+    officialCategory: filters.officialCategory, primaryGenre: filters.primaryGenre, secondaryGenre: filters.secondaryGenre, detailedGenre: filters.detailedGenre,
     topic: filters.topic, language: filters.language, classificationStatus: filters.classificationStatus, reviewStatus: filters.reviewStatus,
     minLikes: filters.minLikes, maxLikes: filters.maxLikes, minViews: filters.minViews, minComments: filters.minComments,
     evidenceMode: filters.evidenceMode, contentIntent: filters.contentIntent, undated: filters.undated,

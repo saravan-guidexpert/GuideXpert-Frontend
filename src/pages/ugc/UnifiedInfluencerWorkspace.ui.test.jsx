@@ -356,6 +356,7 @@ describe('Unified Influencer Management Workspace', () => {
     fireEvent.change(within(dialog).getByLabelText('Existing creator'), { target: { value: 'c-ig-only' } });
     fireEvent.change(within(dialog).getByLabelText('Platform'), { target: { value: 'youtube' } });
     fireEvent.change(within(dialog).getByLabelText('YouTube channel URL'), { target: { value: 'https://www.youtube.com/@rohantalks' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Review YouTube channel' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Register YouTube channel' }));
 
     await waitFor(() => {
