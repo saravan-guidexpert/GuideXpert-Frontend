@@ -189,27 +189,25 @@ body:has(.ugc-shell[data-theme="dark"]) { background: #121418; }
 .ugc-brand {
   display: flex;
   flex: none;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 4px;
   height: 60px;
   padding: 0 16px;
 }
 
-.ugc-sidebar.is-collapsed .ugc-brand { justify-content: center; padding-inline: 0; }
-
-.ugc-mark {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: var(--ugc-radius-sm);
-  background: var(--accent);
-  color: #fff;
+.ugc-brand-logo {
+  width: auto;
+  height: 28px;
+  max-width: 100%;
+  object-fit: contain;
 }
 
-.ugc-brand strong { display: block; color: var(--stage-ink); font-size: 14px; font-weight: 600; line-height: 1.2; }
-.ugc-brand span { display: block; margin-top: 1px; color: var(--stage-muted); font-size: 11px; line-height: 1.2; }
+.ugc-sidebar.is-collapsed .ugc-brand { padding-inline: 6px; }
+.ugc-sidebar.is-collapsed .ugc-brand-logo { height: 24px; }
+
+.ugc-brand span { color: var(--stage-muted); font-size: 11px; line-height: 1.2; }
 
 .ugc-nav {
   flex: 1;
