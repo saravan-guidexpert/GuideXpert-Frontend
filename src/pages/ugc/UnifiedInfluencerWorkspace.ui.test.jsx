@@ -367,7 +367,7 @@ describe('Unified Influencer Management Workspace', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Register YouTube channel' }));
 
     await waitFor(() => {
-      expect(mockApi.createUgcCreatorAccount).toHaveBeenCalledWith('c-ig-only', { profileUrl: 'https://www.youtube.com/@rohantalks' });
+      expect(mockApi.createUgcCreatorAccount).toHaveBeenCalledWith('c-ig-only', { profileUrl: 'https://www.youtube.com/@rohantalks', deferYouTubeVerification: true });
     });
     expect(mockApi.createUgcCreator).not.toHaveBeenCalled();
     expect(await screen.findByText(/pending verification/i)).toBeInTheDocument();
