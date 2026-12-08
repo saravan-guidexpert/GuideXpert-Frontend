@@ -11,12 +11,12 @@ import {
   CollectionSyncSection,
   ConnectedAccountsSection,
   CreatorSettingsSection,
-  GenreIntelligenceSection,
 } from './CreatorManagementPanels';
 import InfluencerOnboarding from '../InfluencerOnboarding';
 import OriginalLinkActions from '../OriginalLink.jsx';
 import { resolveThumbnail } from '../originalLink.js';
 import { FALLBACK_GENRES, genreName, shortDate, stateLabel } from './genre/constants';
+import GenreIntelligenceTab from './profile/GenreIntelligenceTab';
 import ProfileFilterBar from './profile/ProfileFilterBar';
 import ProfileHeroHeader from './profile/ProfileHeroHeader';
 import ProfileNavTabs from './profile/ProfileNavTabs';
@@ -414,7 +414,7 @@ export default function CreatorStudio({
   influencerRows = [],
   operationsAccounts = [],
   syncHistory = [],
-  genreQueue = [],
+  genrePortfolio,
   filters,
   search,
   content,
@@ -427,7 +427,7 @@ export default function CreatorStudio({
   const requested = filters.section || 'overview';
   const managementSections = new Set(['accounts', 'collection', 'settings']);
   const canRenderWithoutAnalytics = Boolean(creatorRecord && (managementSections.has(requested) || !selected));
-  const section = (!selected && creatorRecord && !managementSections.has(requested)) ? 'accounts' : requested;
+  const section = (!selected && creatorRecord && requested !== 'genres' && !managementSections.has(requested)) ? 'accounts' : requested;
   const effectiveName = creatorName || creatorRecord?.displayName || 'Influencer';
 
   const sectionMeta = {
@@ -437,13 +437,14 @@ export default function CreatorStudio({
     engagement: ['Engagement filters', 'Filter rate calculations'],
     posting: ['Posting activity filters', 'Filter weekday and hourly distribution'],
     formats: ['Format filters', 'Filter collected media format counts'],
-    genres: ['Genre filters', 'Filter classified creator content'],
+    genres: ['Genre intelligence.', 'Content categories and audience performance.'],
   };
   const [filterHeading, filterSub] = sectionMeta[section] || sectionMeta.overview;
+  const genreActive = section === 'genres';
 
   return (
     <div className="ugc-studio ugc-profile-v3">
-      {loading && !creatorRecord ? (
+      {loading && !creatorRecord && !selected ? (
         <div className="ugc-p3-skel-wrap" role="status" aria-label="Loading creator analytics">
           <div className="ugc-p3-skel-hero" />
           <div className="ugc-p3-skel-tabs" />
@@ -477,7 +478,7 @@ export default function CreatorStudio({
           />
           <ProfileNavTabs section={section} onChange={onChange} />
 
-          {ANALYTICS_SECTIONS.has(section) && selected ? (
+          {ANALYTICS_SECTIONS.has(section) && (selected || genreActive) ? (
             <ProfileFilterBar
               heading={filterHeading}
               subtitle={filterSub}
@@ -485,6 +486,7 @@ export default function CreatorStudio({
               modified={filtersModified(filters)}
               onChange={onChange}
               onReset={onReset}
+              variant={genreActive ? 'genre' : 'default'}
             />
           ) : null}
 
@@ -509,15 +511,8 @@ export default function CreatorStudio({
             />
           ) : null}
 
-          {section === 'genres' ? (
-            <GenreIntelligenceSection
-              creatorId={creatorRecord?.id}
-              selected={selected}
-              content={content}
-              queueItems={genreQueue}
-              timezone={filters.timezone}
-              onReviewSaved={onRefresh}
-            />
+          {genreActive ? (
+            <GenreIntelligenceTab data={genrePortfolio?.data} error={genrePortfolio?.error} loading={!genrePortfolio} />
           ) : null}
 
           {section === 'settings' ? (
