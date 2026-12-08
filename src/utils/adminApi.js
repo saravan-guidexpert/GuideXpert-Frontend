@@ -319,7 +319,7 @@ export const postUgcComparisonAi = async (payload, token = getStoredToken(), opt
   return adminRequest('/ugc/analytics/comparisons/ai', {
     method: 'POST',
     body: JSON.stringify(payload || {}),
-    ...readOptions(options),
+    signal: options.signal,
   }, token);
 };
 
@@ -335,7 +335,7 @@ export const postUgcComparisonRefresh = async (id, token = getStoredToken(), opt
   return adminRequest(`/ugc/analytics/comparisons/history/${encodeURIComponent(id)}/refresh`, {
     method: 'POST',
     body: '{}',
-    ...readOptions(options),
+    signal: options.signal,
   }, token);
 };
 
