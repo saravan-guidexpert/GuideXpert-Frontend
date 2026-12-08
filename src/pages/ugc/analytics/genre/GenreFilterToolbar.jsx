@@ -406,7 +406,7 @@ export default function GenreFilterToolbar({
               </>
             ) : (
               <>
-                <option value="">All genres and categories</option>
+                <option value="">All genres</option>
                 <optgroup label="Instagram genres">{genreOptions}</optgroup>
                 <optgroup label="YouTube categories">{categoryOptions}</optgroup>
               </>
