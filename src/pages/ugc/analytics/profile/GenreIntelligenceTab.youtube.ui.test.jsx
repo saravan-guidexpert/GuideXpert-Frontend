@@ -21,4 +21,15 @@ describe('Genre Intelligence for YouTube', () => {
     expect(screen.getByText('YouTube categories')).toBeInTheDocument();
     expect(screen.getByText('Instagram AI genre classification')).toBeInTheDocument();
   });
+
+  it('shows approved AI genres and subgenres separately, with shares only when supplied', () => {
+    const ai = { classified: 2, distribution: [{ genre: 'education_learning', name: 'Education & Learning', count: 2 }],
+      subgenres: [{ genre: 'education_learning', genreName: 'Education & Learning', subgenre: 'Algebra', count: 1 }] };
+    view({ aiScope: false, youtube: { ...youtube, ai } });
+    expect(screen.getByText('YouTube categories')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'YouTube AI genres' })).toBeInTheDocument();
+    expect(screen.getByText('Education & Learning · Algebra')).toBeInTheDocument();
+    expect(screen.getByText('1 not classified yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/%/)).not.toBeInTheDocument();
+  });
 });

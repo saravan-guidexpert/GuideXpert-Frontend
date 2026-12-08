@@ -276,6 +276,42 @@ function YouTubeCategories({ youtube, creatorId, filters }) {
   );
 }
 
+// Present only when YouTube categorization is approved. Shares arrive only when ratios are approved too.
+function YouTubeAiGenres({ ai, collected }) {
+  const waiting = collected - ai.classified;
+  const rows = (list, label) => list.map((row, index) => (
+    <li key={`${row.genre}:${row.subgenre || ''}`} className="ugc-p3-grow">
+      <i style={{ background: GENRE_COLORS[index % GENRE_COLORS.length] }} aria-hidden="true" />
+      <span className="ugc-p3-gname">{label(row)}</span>
+      <span className="ugc-p3-gcount">{formatNumber(row.count)} {row.count === 1 ? 'video' : 'videos'}</span>
+      {typeof row.percentage === 'number' ? <span className="ugc-p3-gpct">{Math.round(row.percentage)}%</span> : null}
+    </li>
+  ));
+  return (
+    <section className="ugc-p3-gpanel ugc-p3-gportfolio" aria-labelledby="ugc-genre-youtube-ai-title">
+      <div className="ugc-p3-gpanel-head">
+        <div>
+          <h3 id="ugc-genre-youtube-ai-title">YouTube AI genres</h3>
+          <p>GuideXpert AI classification, separate from YouTube’s own categories.</p>
+        </div>
+      </div>
+      {!ai.distribution.length
+        ? <PerformanceEmpty message="No YouTube videos classified yet." />
+        : <ul className="ugc-p3-grows">{rows(ai.distribution, genreLabel)}</ul>}
+      {ai.subgenres.length > 0 && (
+        <>
+          <h4>Subgenres</h4>
+          <ul className="ugc-p3-grows">{rows(ai.subgenres, (row) => `${row.genreName} · ${row.subgenre}`)}</ul>
+        </>
+      )}
+      {waiting > 0 ? <p className="ugc-p3-gunclassified">{formatNumber(waiting)} not classified yet.</p> : null}
+      <Link className="ugc-p3-greview" to="/ugc/admin/genres/review">
+        Open Human review <LuArrowUpRight size={13} aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
+
 export default function GenreIntelligenceTab({ data, error, loading, creatorId, filters }) {
   const [metric, setMetric] = useState('views');
   const [showAll, setShowAll] = useState(false);
@@ -331,7 +367,12 @@ export default function GenreIntelligenceTab({ data, error, loading, creatorId, 
   if (error || !genres) return <p className="ugc-studio-warn" role="alert">{error || 'Genre intelligence could not be loaded.'}</p>;
 
   const youtubePanel = genres.youtube
-    ? <YouTubeCategories youtube={genres.youtube} creatorId={creatorId} filters={filters} /> : null;
+    ? (
+      <>
+        <YouTubeCategories youtube={genres.youtube} creatorId={creatorId} filters={filters} />
+        {genres.youtube.ai ? <YouTubeAiGenres ai={genres.youtube.ai} collected={genres.youtube.collected} /> : null}
+      </>
+    ) : null;
   // YouTube-only creators have no AI portfolio to describe.
   if (genres.aiScope === false) return <div className="ugc-p3-gtab">{youtubePanel}</div>;
 

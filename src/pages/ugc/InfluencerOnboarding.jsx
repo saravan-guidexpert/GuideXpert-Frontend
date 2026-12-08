@@ -608,7 +608,8 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
           ? { tone: 'running', label: 'Collecting', detail: `${youtubeCollection.pagesCollected} upload pages processed.` }
           : { tone: 'wait', label: 'Queued', detail: 'Public uploads are queued for background collection.' };
   const historicalRow = youtube ? youtubeHistorical : deriveHistoricalRow(status);
-  const classificationRow = youtube ? null : deriveClassificationRow(status, historicalRow);
+  const classificationRow = !youtube ? deriveClassificationRow(status, historicalRow)
+    : status?.youtubeClassification === 'enabled' ? { tone: 'ok', label: 'Enabled', detail: 'Collected videos are queued for AI genre classification.' } : null;
   const syncRow = deriveSyncRow(status, youtube ? youtubeAutoSync : autoSync);
   const officialCount = youtubeCollection?.officialCategoriesCollected;
   const categoryLabel = officialCount > 0 ? `${officialCount} categorized`
