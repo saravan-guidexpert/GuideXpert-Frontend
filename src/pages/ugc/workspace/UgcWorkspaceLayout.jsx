@@ -16,7 +16,6 @@ import {
   LuSearch,
   LuSettings,
   LuZap,
-  LuSparkles,
   LuTags,
   LuX,
 } from 'react-icons/lu';
@@ -193,13 +192,12 @@ function Sidebar({ collapsed, user, onNavigate }) {
   return (
     <>
       <div className="ugc-brand">
-        <span className="ugc-mark" aria-hidden="true"><LuSparkles size={16} /></span>
-        {collapsed ? null : (
-          <div>
-            <strong>GuideXpert</strong>
-            <span>UGC Analytics</span>
-          </div>
-        )}
+        <img
+          className="ugc-brand-logo"
+          src="https://res.cloudinary.com/dfqdb1xws/image/upload/v1773394005/GuideXpert_Logo_inbaz5.png"
+          alt="GuideXpert"
+        />
+        {collapsed ? null : <span>UGC Analytics</span>}
       </div>
       <nav className="ugc-nav" aria-label="UGC">
         {GROUPS.map((group) => (
