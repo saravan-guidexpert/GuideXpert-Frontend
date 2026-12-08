@@ -51,7 +51,7 @@ function modeCountUnit(mode, count) {
 export function ContentActivity({ filters, onChange, totals, loading, onRefresh, refreshed }) {
   const youtubeScoped = filters.platform === 'youtube';
   const summaryNote = youtubeScoped
-    ? 'YouTube activity breakdowns are approval-gated.'
+    ? 'Activity breakdowns are not available for YouTube.'
     : `Activity counts cover Instagram. ${totals ? `${formatNumber(totals.creators || 0)} creators published in this window.` : 'Monitor newly published, collected and updated content.'}`;
 
   return (
@@ -371,8 +371,8 @@ export default function ContentPublishingCalendar({
         <footer className="cs-legend">
           <span>
             {restricted
-              ? 'YouTube calendar counts are withheld pending approval.'
-              : 'Instagram observed activity · YouTube date distributions are approval-gated.'}
+              ? 'Calendar counts are not available for YouTube.'
+              : 'Instagram observed activity · YouTube dates are not counted.'}
           </span>
           <span>Timezone: {filters.timezone}</span>
         </footer>
@@ -390,8 +390,8 @@ export default function ContentPublishingCalendar({
           {restricted ? (
             <div className="cs-empty-date">
               <LuCalendar size={22} aria-hidden="true" />
-              <strong>YouTube calendar restricted</strong>
-              <p>YouTube calendar activity is withheld pending approval. Use Gallery, Explorer, or Table to browse retained videos.</p>
+              <strong>No YouTube calendar</strong>
+              <p>Calendar activity is not available for YouTube. Use Gallery, Explorer, or Table to browse retained videos.</p>
             </div>
           ) : children}
         </aside>

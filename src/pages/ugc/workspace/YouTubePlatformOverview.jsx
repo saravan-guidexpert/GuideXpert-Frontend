@@ -16,9 +16,6 @@ export function YouTubePlatformKpiGrid({ overview, timezone, onRetry }) {
       <button type="button" className="ugc-btn" onClick={onRetry}>Retry platform totals</button>
     </section>;
   }
-  const policy = overview.data.youtubePolicy;
-  const approval = policy?.derivedAnalytics === 'approved' ? 'Approved'
-    : policy?.derivedAnalytics === 'approval_pending' ? 'Pending' : 'Unavailable';
   const rows = [
     ['Connected channels', count(data.connectedChannels), 'Active tracked channels'],
     ['Verified channels', count(data.verifiedChannels), 'Identity verified in GuideXpert'],
@@ -27,7 +24,6 @@ export function YouTubePlatformKpiGrid({ overview, timezone, onRetry }) {
     ['Channels with samples', count(data.channelsWithSamples) + ' of ' + count(data.connectedChannels), 'At least one retained video'],
     ['Views available', count(data.videosWithViews) + ' of ' + count(data.collectedVideos), count(data.channelsWithViews) + ' channels with video views'],
     ['Latest observation', stamp(data.latestObservedAt, timezone), timezone],
-    ['Derived analytics', approval, 'YouTube approval status'],
   ];
   return (
     <section className="ytp-platform" aria-label="YouTube platform totals">
@@ -50,13 +46,13 @@ export function AnalyticsAvailability({ items, report }) {
   const availability = [
     ['Channel identity', identity ? 'Available' : 'Unavailable'],
     ['Raw channel statistics', raw ? 'Available' : 'Unavailable'],
-    ['Derived performance', items.length ? 'Pending approval' : report.policy?.derivedAnalytics === 'approved' || report.youtubePolicy?.derivedAnalytics === 'approved' ? 'Approved' : 'Availability varies'],
-    ['Subscriber history', blockedHistory ? 'Restricted' : history?.observations > 1 ? 'Available' : 'Insufficient history'],
+    ['Derived performance', items.length ? 'Not offered' : report.policy?.derivedAnalytics === 'approved' || report.youtubePolicy?.derivedAnalytics === 'approved' ? 'Approved' : 'Availability varies'],
+    ['Subscriber history', blockedHistory ? 'Not offered' : history?.observations > 1 ? 'Available' : 'Insufficient history'],
   ];
   return (
     <section className="ytp-panel" aria-label="Analytics availability">
       <div className="ytp-section-title"><LuLock aria-hidden="true" /><h2>Analytics availability</h2></div>
-      {items.length > 0 && <p>Derived performance metrics are currently withheld.</p>}
+      {items.length > 0 && <p>Derived performance metrics are not offered for YouTube.</p>}
       <dl className="ytp-availability">
         {availability.map(([label, status]) => (
           <div key={label}><dt>{label}</dt><dd data-availability={status}>{status}</dd></div>
@@ -99,7 +95,7 @@ export function CollectionIntelligence({ report, timezone }) {
         <div><dt>Latest sample publication</dt><dd>{stamp(published, zone)}</dd></div>
         <div><dt>Latest stored observation</dt><dd>{stamp(observed, zone)}</dd></div>
       </dl>
-      <p>{zone} · Coverage describes the retained sample. {report.performance?.topPerforming?.status === 'withheld' ? 'Ranking requires approval.' : 'Ranking requires an eligible recorded metric.'}</p>
+      <p>{zone} · Coverage describes the retained sample. {report.performance?.topPerforming?.status === 'withheld' ? 'Ranking is not offered for YouTube.' : 'Ranking requires an eligible recorded metric.'}</p>
     </section>
   );
 }

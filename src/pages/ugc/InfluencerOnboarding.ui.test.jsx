@@ -297,6 +297,12 @@ describe('4-step influencer onboarding wizard', () => {
     getUgcInfluencerStatus.mockResolvedValue(status({ status: 'queued' }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry verification' })); });
     expect(screen.getByRole('button', { name: 'Verification queued' })).toBeDisabled();
+    getUgcInfluencerStatus.mockResolvedValue(status({ status: 'queued', retryable: true, title: 'Temporary provider failure',
+      message: 'YouTube did not answer in time. Recovery is scheduled.', nextRetryAt: '2026-12-08T10:00:00.000Z' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(screen.getByText('Temporary provider failure')).toBeInTheDocument();
+    expect(screen.getByText(/Next retry: .* IST/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry verification' })).toBeEnabled();
     getUgcInfluencerStatus.mockResolvedValue(status({ status: 'verifying' }));
     await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
     expect(screen.getByRole('progressbar', { name: 'Identity verification progress' })).toBeInTheDocument();
@@ -314,7 +320,9 @@ describe('4-step influencer onboarding wizard', () => {
     expect(screen.getByText('Step 4 of 4')).toBeInTheDocument();
     expect(screen.getByText('Campus TV')).toBeInTheDocument();
     expect(screen.getByText('7 categorized')).toBeInTheDocument();
-    expect(screen.getByText('Approval pending')).toBeInTheDocument();
+    expect(screen.queryByText('Approval pending')).not.toBeInTheDocument();
+    expect(screen.queryByText('AI genre classification')).not.toBeInTheDocument();
+    expect(screen.getByText(/Genre source: YouTube/)).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Historical video collection progress' })).toBeInTheDocument();
     expect(requestUgcInfluencerVerification).toHaveBeenCalledTimes(2);
     expect(finalizeUgcOnboarding).not.toHaveBeenCalled();

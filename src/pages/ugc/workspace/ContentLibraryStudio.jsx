@@ -147,9 +147,9 @@ function labelFromKey(value) {
 
 function classificationDisplay(item) {
   const cls = item.classification;
-  if (item.platform === 'youtube' && item.officialCategory) {
+  if (item.platform === 'youtube') {
     return {
-      statusLabel: item.officialCategory.label ? `YouTube category: ${item.officialCategory.label}` : 'YouTube category unavailable',
+      statusLabel: `YouTube category: ${item.officialCategory?.label || 'Uncategorized'}`,
       tone: 'muted',
       genreLabel: null,
     };
@@ -416,6 +416,7 @@ export default function ContentLibraryStudio({
         onPlatform={selectPlatform}
         directorySearch={directorySearch}
         onDirectorySearch={onDirectorySearch}
+        officialCategories={result?.studio?.officialCategories}
       />
       {result?.truncated ? (
         <p className="ugc-lib-note">
@@ -801,7 +802,7 @@ function MediaCard({ item, timezone, preferredActivity, onOpen }) {
             ) : null}
             {statusChip ? (
               <span
-                className={`cs-class-badge is-${cls.tone}`}
+                className={`cs-class-badge is-${cls.tone}${item.platform === 'youtube' ? ' is-youtube' : ''}`}
                 title={cls.statusLabel && cls.genreLabel ? `${cls.genreLabel} · ${cls.statusLabel}` : statusChip}
               >
                 {statusChip}
@@ -953,18 +954,20 @@ function Masthead({ view, onView }) {
 
 function Summary({ summary, loading, platform }) {
   const value = (key) => (summary ? formatNumber(summary[key] || 0) : 'Unavailable');
-  const scoped = (key) => (platform === 'youtube' ? 'Restricted' : value(key));
   const stats = [
     ['Matching content', value('matching'), 'Across matching records', LuLayers, 'accent'],
     ['Instagram', value('instagram'), 'Distinct stored posts', LuInstagram, 'instagram'],
     ['YouTube', value('youtube'), 'Distinct retained videos', LuYoutube, 'youtube'],
-    ['Published in period', scoped('published'), 'Dated Instagram posts', LuCalendar, 'accent'],
-    ['Publishing creators', scoped('publishingCreators'), 'Distinct Instagram publishers', LuUsers, 'accent'],
-    ['Classified content', scoped('classified'), 'Stored classifications', LuTag, 'accent'],
+    // These three count Instagram only, so the YouTube view leaves them out.
+    ...(platform === 'youtube' ? [] : [
+      ['Published in period', value('published'), 'Dated Instagram posts', LuCalendar, 'accent'],
+      ['Publishing creators', value('publishingCreators'), 'Distinct Instagram publishers', LuUsers, 'accent'],
+      ['Classified content', value('classified'), 'Stored classifications', LuTag, 'accent'],
+    ]),
   ];
 
   return (
-    <section className="cs-kpis" aria-label="Content summary" aria-busy={loading ? 'true' : 'false'}>
+    <section className={`cs-kpis${platform === 'youtube' ? ' is-youtube' : ''}`} aria-label="Content summary" aria-busy={loading ? 'true' : 'false'}>
       {stats.map(([label, metricValue, scope, StatIcon, tone]) => {
         const CardIcon = StatIcon;
         return (
@@ -997,6 +1000,7 @@ function Command({
   today,
   directorySearch,
   onDirectorySearch,
+  officialCategories,
 }) {
   const popRef = useRef(null);
   const dateRef = useRef(null);
@@ -1179,6 +1183,7 @@ function Command({
               id="ugc-lib-filter-panel"
               filters={filters}
               creators={creators}
+              officialCategories={officialCategories}
               directorySearch={directorySearch}
               onDirectorySearch={onDirectorySearch}
               onChange={onChange}
@@ -1230,7 +1235,7 @@ function Command({
   );
 }
 
-function Advanced({ id, filters: applied, creators, onChange: apply, onClose, onReset, directorySearch, onDirectorySearch }) {
+function Advanced({ id, filters: applied, creators, onChange: apply, onClose, onReset, directorySearch, onDirectorySearch, officialCategories = [] }) {
   const [filters, setFilters] = useState(applied);
   const onChange = (patch) => setFilters((current) => ({ ...current, ...patch }));
   const accounts = (creators || []).flatMap((creator) => (creator.accounts || []).map((account) => ({ ...account, creatorId: creator.id })));
@@ -1297,7 +1302,11 @@ function Advanced({ id, filters: applied, creators, onChange: apply, onClose, on
         <fieldset className="cs-filter-group">
           <legend>Content attributes</legend>
           <label>YouTube category
-            <input aria-label="YouTube category" value={filters.officialCategory || ''} maxLength={120} onChange={(event) => onChange({ officialCategory: event.target.value })} />
+            <select aria-label="YouTube category" value={filters.officialCategory || ''} onChange={(event) => onChange({ officialCategory: event.target.value })}>
+              <option value="">All categories</option>
+              {[...new Set([...officialCategories, 'Uncategorized', filters.officialCategory].filter(Boolean))]
+                .map((label) => <option key={label} value={label}>{label}</option>)}
+            </select>
           </label>
           <div className="cs-filter-pair">
             <label>
@@ -2152,10 +2161,10 @@ function Methodology() {
         <ul>
           <li>The library lists collected content. It is not the complete history of a platform account, and it is not a provider-reported lifetime total.</li>
           <li>Views and plays may be unavailable or unsupported. A dash keeps that state. A shown zero is an observed zero.</li>
-          <li>Instagram engagement uses observed interactions and the available follower or view denominator. YouTube derived engagement is approval-gated.</li>
+          <li>Instagram engagement uses observed interactions and the available follower or view denominator. Derived engagement is not calculated for YouTube. YouTube genres are the official YouTube categories.</li>
           <li>Publishing uses the provider publication timestamp. Collection uses immutable record creation. Updates use stored metric observations. Classification uses the active result’s completion time.</li>
           <li>Content format is not a semantic genre. An ownership difference does not by itself prove an official collaboration.</li>
-          <li>Platform and activity counts use the complete eligible population before paging. Calendar and activity counts omit approval-gated YouTube distributions.</li>
+          <li>Platform and activity counts use the complete eligible population before paging. Calendar and activity counts do not include YouTube.</li>
           <li>Stream order follows the active sort and page. It is not a separate recommendation or quality ranking. Format artwork is shown only when a stored preview is unavailable.</li>
         </ul>
       </details>

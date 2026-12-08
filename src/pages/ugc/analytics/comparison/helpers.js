@@ -15,7 +15,7 @@ export function engagementText(value) {
 
 export function metricText(metric, percent) {
   if (!metric) return 'Unavailable';
-  if (metric.status === 'withheld') return 'Approval pending';
+  if (metric.status === 'withheld') return 'Not shown';
   if (metric.status === 'unsupported') return 'Unsupported';
   if (metric.status === 'missing') return 'Missing';
   if (metric.status === 'insufficient_data') return 'Insufficient data';
@@ -179,7 +179,7 @@ export function metricState(metric, percent = false) {
     return {
       state: 'restricted',
       text: 'Restricted',
-      title: 'The server withholds this value until derived analytics approval is granted.',
+      title: 'This derived value is not calculated for YouTube.',
     };
   }
   if (status === 'unsupported') {

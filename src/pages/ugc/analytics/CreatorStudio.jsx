@@ -512,7 +512,7 @@ export default function CreatorStudio({
           ) : null}
 
           {genreActive ? (
-            <GenreIntelligenceTab data={genrePortfolio?.data} error={genrePortfolio?.error} loading={!genrePortfolio} />
+            <GenreIntelligenceTab data={genrePortfolio?.data} error={genrePortfolio?.error} loading={!genrePortfolio} creatorId={creatorRecord?.id} filters={filters} />
           ) : null}
 
           {section === 'settings' ? (

@@ -2991,3 +2991,14 @@
     margin-left: 0;
   }
 }
+
+@media (min-width: 1081px) {
+  .ugc-lib.ugc-studio-v2 .cs-kpis.is-youtube {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ugc-lib.ugc-studio-v2 .cs-class-badge.is-youtube {
+  white-space: normal;
+  overflow: visible;
+}
