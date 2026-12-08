@@ -112,7 +112,7 @@ function DiscoveryResults({ discovery, content, youtubeContent, influencers, rec
                     </p>
                     {(account.matchReasons || []).length ? (
                       <p className="ugc-genre-meta">
-                        Reasons: {account.matchReasons.map((reason) => `${reason.kind}=${reason.value}`).join(', ')}
+                        Reasons: {account.matchReasons.map((reason) => `${reason.kind === 'officialCategory' ? 'category' : reason.kind}=${reason.value}`).join(', ')}
                       </p>
                     ) : null}
                     {posts.length ? (

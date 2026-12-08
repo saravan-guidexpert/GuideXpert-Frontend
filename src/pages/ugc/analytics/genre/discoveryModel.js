@@ -23,7 +23,7 @@ function youtubePost(source, account) {
     durationSeconds: video.durationSeconds,
     creatorName: video.creatorName || account?.displayName || 'Creator name not stored',
     creatorId: video.creatorId || account?.creatorId || '',
-    handle: '',
+    handle: video.handle ? `@${String(video.handle).replace(/^@+/, '')}` : '',
     publishedLabel: published,
     observedLabel: video.observedAt ? shortDate(video.observedAt) : '',
     title: video.title || 'Title unavailable',

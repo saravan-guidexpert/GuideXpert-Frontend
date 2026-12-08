@@ -45,7 +45,7 @@ export default function GenreAnalyticsStudio() {
       : workspace.message)
     : (data?.reason || 'Nothing in this sample has been classified.');
 
-  const filterKey = `${filters.publishedFrom}|${filters.publishedTo}|${filters.creatorId}|${filters.platform}|${filters.genre}|${filters.status}|${filters.keyword}|${filters.evidenceLevel}|${filters.dominantGenre}|${filters.secondaryGenre}|${filters.topic}|${filters.contentFormat}|${filters.language}|${filters.contentIntent}|${filters.followerMin}|${filters.followerMax}|${filters.engagementMin}|${filters.coverageMin}|${filters.freshnessHours}`;
+  const filterKey = `${filters.publishedFrom}|${filters.publishedTo}|${filters.creatorId}|${filters.platform}|${filters.genre}|${filters.status}|${filters.keyword}|${filters.evidenceLevel}|${filters.dominantGenre}|${filters.secondaryGenre}|${filters.topic}|${filters.contentFormat}|${filters.language}|${filters.contentIntent}|${filters.followerMin}|${filters.followerMax}|${filters.engagementMin}|${filters.coverageMin}|${filters.freshnessHours}|${filters.officialCategory}`;
 
   return (
     <div className="ugc-genre">
@@ -56,6 +56,7 @@ export default function GenreAnalyticsStudio() {
         filters={filters}
         creators={creators}
         taxonomy={taxonomy}
+        youtubeCategories={data?.youtubeCategories}
         timezone={timezone}
         onApply={applyFilters}
         onReset={resetFilters}
@@ -87,7 +88,9 @@ export default function GenreAnalyticsStudio() {
 
       <GenreDiscovery
         discovery={discovery}
-        influencers={data?.influencers}
+        influencers={filters.officialCategory
+          ? [...new Map((data?.youtubeContent || []).map(({ youtube }) => [youtube.creatorId, { id: youtube.creatorId, label: youtube.creatorName }])).values()]
+          : data?.influencers}
         content={data?.content}
         youtubeContent={data?.youtubeContent}
         records={items}

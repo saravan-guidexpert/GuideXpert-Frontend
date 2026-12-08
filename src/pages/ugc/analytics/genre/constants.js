@@ -40,7 +40,22 @@ export const EMPTY_FILTERS = {
   contentFormat: '',
   language: '',
   contentIntent: '',
+  officialCategory: '',
 };
+
+// Filters that read AI classifications or compare creators. Stored YouTube videos cannot answer them.
+export const AI_FILTER_KEYS = [
+  'genre', 'status', 'evidenceLevel', 'dominantGenre', 'secondaryGenre', 'language', 'contentIntent',
+  'followerMin', 'followerMax', 'engagementMin', 'coverageMin', 'freshnessHours',
+];
+
+// A hidden filter must never keep narrowing the results.
+export function normalizeFilters(filters) {
+  const next = { ...filters };
+  if (next.platform === 'instagram') next.officialCategory = '';
+  if (next.platform === 'youtube' || next.officialCategory) AI_FILTER_KEYS.forEach((key) => { next[key] = ''; });
+  return next;
+}
 
 export const PRIMARY_FILTER_KEYS = ['publishedFrom', 'publishedTo', 'creatorId', 'platform', 'genre', 'status'];
 
@@ -61,7 +76,7 @@ export const ADVANCED_FILTER_KEYS = [
 ];
 
 export function readFilters(params) {
-  return Object.fromEntries(Object.keys(EMPTY_FILTERS).map((key) => [key, params.get(key) || '']));
+  return normalizeFilters(Object.fromEntries(Object.keys(EMPTY_FILTERS).map((key) => [key, params.get(key) || ''])));
 }
 
 export function listField(value) {
