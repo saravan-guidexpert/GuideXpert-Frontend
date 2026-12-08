@@ -6,6 +6,7 @@ import UgcWorkspaceLayout from './workspace/UgcWorkspaceLayout'
 import InfluencerManagement from './InfluencerManagement'
 
 const listUgcInfluencers = vi.fn()
+const listUgcCreators = vi.fn(async () => ({ success: false }))
 const listUgcAnalyticsCreators = vi.fn()
 const requestUgcInfluencerCollection = vi.fn()
 const requestUgcInfluencerVerification = vi.fn()
@@ -18,7 +19,7 @@ vi.mock('../../utils/adminApi', () => ({
   getUgcStatus: vi.fn(async () => ({ success: true, data: { enabled: true, mode: 'metadata-only' } })),
   listUgcInfluencers: (...args) => listUgcInfluencers(...args),
   listUgcAnalyticsCreators: (...args) => listUgcAnalyticsCreators(...args),
-  listUgcCreators: vi.fn(async () => ({ success: true, data: { creators: [], total: 0 } })),
+  listUgcCreators: (...args) => listUgcCreators(...args),
   getUgcAnalyticsOverview: vi.fn(async () => ({ success: false })),
   getUgcOperationsOverview: vi.fn(async () => ({ success: true, data: { accounts: [] } })),
   getUgcOperationsHistory: vi.fn(async () => ({ success: true, data: { history: [] } })),
@@ -126,6 +127,15 @@ afterEach(() => {
 })
 
 describe('influencer management', () => {
+  it('keeps a deleted creator out when a secondary response still includes its account', async () => {
+    listUgcCreators.mockResolvedValueOnce({ success: true, data: { creators: [], total: 0 } })
+    listUgcInfluencers.mockResolvedValue(directory)
+    listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'No influencers registered' })).toBeInTheDocument()
+    expect(screen.queryByText('@___venkat.__.32 · instagram')).not.toBeInTheDocument()
+  })
+
   it('links the section and shows stored influencer states', async () => {
     listUgcInfluencers.mockResolvedValue(directory)
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
