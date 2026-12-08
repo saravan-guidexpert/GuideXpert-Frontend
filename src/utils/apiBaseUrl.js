@@ -1,3 +1,4 @@
+/* global __GUIDEXPERT_PREVIEW_BUILD__ */
 /**
  * Single source of truth for the backend `/api` base URL.
  *
@@ -24,6 +25,7 @@ function shouldUseSameOriginApi(hostname) {
 }
 
 export function getApiBaseUrl() {
+  if (typeof __GUIDEXPERT_PREVIEW_BUILD__ !== 'undefined' && __GUIDEXPERT_PREVIEW_BUILD__) return '/api';
   const isDev = import.meta.env.DEV;
   const envUrl = (import.meta.env.VITE_API_URL || '').trim();
   const directLocal =

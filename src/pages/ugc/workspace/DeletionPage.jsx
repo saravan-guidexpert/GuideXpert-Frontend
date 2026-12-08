@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LuArchive, LuCheck, LuChevronDown, LuCircleAlert, LuClock3, LuSearch, LuShieldCheck, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
 import {
   advanceUgcAccountDeletion,
@@ -14,7 +14,7 @@ import {
 } from '../../../utils/adminApi';
 import { formatNumber, formatTimestamp } from '../analytics/format';
 import { InstagramLogo, YouTubeLogo } from './platformLogos';
-import { OpsAlert, OpsEmpty, OpsPageHeader } from './operationsUi';
+import { OpsEmpty, OpsPageHeader } from './operationsUi';
 import PrivacyRequestsTab from './PrivacyRequestsTab';
 import './accountDeletion.css';
 
@@ -71,7 +71,7 @@ function MetricCards({ counts, loading }) {
 }
 
 function formatStatus(status) {
-  return String(status || '').replaceAll('_', ' ');
+  return String(status || '').replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
 }
 
 function impactRows(counts = {}) {
@@ -213,18 +213,55 @@ function AccountDirectory({ status, accounts, page, pages, total, loading, error
   );
 }
 
-function DeletionHistory({ rows, loading, error, canDelete, onAdvance }) {
+const PHASE_LABELS = {
+  prepare: 'Preparing',
+  cancel_work: 'Preparing',
+  settle_work: 'Waiting for active work',
+  account_records: 'Removing account records',
+  content_associations: 'Removing eligible content',
+  final_checks: 'Verifying deletion',
+};
+
+const BLOCKER_LABELS = {
+  providers: 'provider operations',
+  providerReconciliation: 'provider operations requiring reconciliation',
+  collections: 'historical collections',
+  ingestions: 'ingestions',
+  synchronizations: 'synchronizations or verifications',
+  classifications: 'classification attempts',
+  classificationReconciliation: 'classification attempts requiring reconciliation',
+  mediaRecovery: 'media recoveries',
+  mediaReconciliation: 'media recoveries requiring reconciliation',
+  mediaHandoffs: 'media handoffs',
+  multimediaUpgrades: 'multimedia upgrades',
+};
+
+function deletionStatus(row) {
+  if (row.status === 'requested') return 'Queued';
+  if (row.status === 'processing' || row.status === 'preparing') return PHASE_LABELS[row.phase] || 'Preparing';
+  return formatStatus(row.status);
+}
+
+function deletionBlocker(row) {
+  if (!['work_in_flight', 'provider_reconciliation_required', 'classification_reconciliation_required', 'media_reconciliation_required'].includes(row.failureCode)) return formatStatus(row.failureCode);
+  const blockers = Object.entries(row.blockers || {})
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => `${formatNumber(count)} ${BLOCKER_LABELS[key] || key}`);
+  return blockers.length ? `Waiting for ${blockers.join(', ')}` : 'Waiting for active work';
+}
+
+function DeletionHistory({ rows, loading, error, canDelete, onAdvance, resuming }) {
   if (loading) return <SkeletonRows />;
-  if (error) return <div className="al-directory-error" role="alert"><LuCircleAlert size={18} />{error}</div>;
+  if (error && !rows.length) return <div className="al-directory-error" role="alert"><LuCircleAlert size={18} />{error}</div>;
   if (!rows.length) return <OpsEmpty>No account deletions recorded.</OpsEmpty>;
   return (
     <div className="ops-table-wrap al-table-wrap">
+      {error ? <div className="al-directory-error" role="alert"><LuCircleAlert size={18} />{error}</div> : null}
       <table className="ops-table al-history-table">
         <thead><tr><th scope="col">Reference</th><th scope="col">Platform / scope</th><th scope="col">Requested by</th><th scope="col">Requested</th><th scope="col">Completed</th><th scope="col">Status and progress</th><th scope="col">Records removed</th></tr></thead>
         <tbody>{rows.map((row) => {
-          const totalPlanned = Object.values(row.counts?.willDelete || {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
           const totalRemoved = Object.values(row.removedCounts || {}).reduce((sum, value) => sum + (Number(value) || 0), 0);
-          const canResume = canDelete && ['blocked', 'failed', 'processing', 'requested', 'preparing'].includes(row.status);
+          const canResume = canDelete && ['blocked', 'failed'].includes(row.status);
           return (
             <tr key={row.id}>
               <th scope="row" data-label="Reference">{row.reference}</th>
@@ -232,8 +269,16 @@ function DeletionHistory({ rows, loading, error, canDelete, onAdvance }) {
               <td data-label="Requested by">{row.requestedBy || 'Administrator'}</td>
               <td data-label="Requested">{formatTimestamp(row.requestedAt)}</td>
               <td data-label="Completed">{row.completedAt ? formatTimestamp(row.completedAt) : '—'}</td>
-              <td data-label="Status and progress"><div className="al-history-state"><StatusPill tone={row.status === 'completed' ? 'success' : row.status === 'failed' ? 'danger' : row.status === 'blocked' ? 'warning' : 'pending'} icon={row.status === 'blocked' ? <LuClock3 size={13} /> : null}>{formatStatus(row.status)}</StatusPill>{row.failureCode ? <small>{formatStatus(row.failureCode)}</small> : null}{canResume && row.status !== 'completed' ? <button type="button" className="al-resume-button" onClick={() => onAdvance(row.id)}>Resume</button> : null}</div></td>
-              <td data-label="Records removed"><strong>{formatNumber(totalRemoved)}</strong><small>of {formatNumber(totalPlanned)} eligible</small>{row.status !== 'completed' && totalPlanned ? <progress value={Math.min(totalRemoved, totalPlanned)} max={totalPlanned} aria-label={`${totalRemoved} of ${totalPlanned} eligible records removed`} /> : null}</td>
+              <td data-label="Status and progress">
+                <div className="al-history-state">
+                  <StatusPill tone={row.status === 'completed' ? 'success' : row.status === 'failed' ? 'danger' : row.status === 'blocked' ? 'warning' : 'pending'} icon={row.status === 'blocked' ? <LuClock3 size={13} /> : null}>{deletionStatus(row)}</StatusPill>
+                  {row.failureCode ? <small>{deletionBlocker(row)}</small> : null}
+                  {row.status === 'blocked' && row.nextAttemptAt ? <small>Automatic retry {formatTimestamp(row.nextAttemptAt)}</small> : null}
+                  {(row.status === 'failed' || (row.status === 'blocked' && !row.nextAttemptAt)) ? <small>Administrator action required</small> : null}
+                  {canResume ? <button type="button" className="al-resume-button" disabled={Boolean(resuming)} onClick={() => onAdvance(row.id)}>{resuming === row.id ? 'Resuming…' : 'Resume'}</button> : null}
+                </div>
+              </td>
+              <td data-label="Records removed"><strong>{formatNumber(totalRemoved)}</strong></td>
             </tr>
           );
         })}</tbody>
@@ -271,33 +316,21 @@ export default function DeletionPage() {
   const [confirmError, setConfirmError] = useState('');
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
 
-  const loadCounts = useCallback(async () => {
-    const result = await getUgcAccountLifecycleDashboard();
-    if (result.success) setCounts(result.data.counts || {});
-    setCountsLoading(false);
-  }, []);
-
-  const loadHistory = useCallback(async () => {
-    const result = await listUgcAccountDeletionHistory({ page: 1, limit: 50 });
-    if (result.success) {
-      setHistory(result.data.deletions || []);
-      setHistoryError('');
-    } else setHistoryError(result.message || 'Deletion history could not be loaded.');
-    setHistoryLoading(false);
-  }, []);
+  const [resuming, setResuming] = useState('');
+  const noticeTimer = useRef(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      getUgcStatus().then((result) => {
-        const role = result.data?.operator?.role || '';
-        setCanDelete(result.success && role.toLowerCase().includes('super'));
-      });
-      loadCounts();
-      loadHistory();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [loadCounts, loadHistory]);
+    let current = true;
+    getUgcStatus().then((result) => {
+      if (current) setCanDelete(result.success && result.data?.operator?.role?.toLowerCase() === 'super admin');
+    }).catch(() => {});
+    return () => {
+      current = false;
+      clearTimeout(noticeTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (tab !== 'active' && tab !== 'archived') return undefined;
@@ -314,7 +347,7 @@ export default function DeletionPage() {
         page,
         limit: 20,
       }, undefined, { signal: controller.signal }).then((result) => {
-        if (result.aborted) return;
+        if (controller.signal.aborted || result.aborted) return;
         if (!result.success) {
           setDirectoryError(result.message || 'Accounts could not be loaded.');
           setAccounts([]);
@@ -323,52 +356,80 @@ export default function DeletionPage() {
           setDirectory({ page: result.data.page || 1, pages: result.data.pages || 0, total: result.data.total || 0 });
         }
         setDirectoryLoading(false);
+      }).catch(() => {
+        if (controller.signal.aborted) return;
+        setDirectoryError('Accounts could not be loaded.');
+        setDirectoryLoading(false);
       });
     }, 180);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [tab, search, platform, verification, sync, page, refreshKey]);
+  }, [tab, search, platform, verification, sync, page, refreshKey, directoryRevision]);
 
   useEffect(() => {
-    if (!canDelete) return undefined;
-    let stopped = false;
-    let running = false;
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    let observed;
+    let timer;
+    let idlePolls = 0;
+
     const tick = async () => {
-      if (running || stopped) return;
-      running = true;
-      const result = await listUgcPendingAccountDeletions();
-      if (!stopped && result.success) {
-        const pendingRows = result.data.deletions || [];
-        setPending(pendingRows);
-        for (const deletion of pendingRows) {
-          if (stopped) break;
-          await advanceUgcAccountDeletion(deletion.id);
+      try {
+        const result = await listUgcPendingAccountDeletions(undefined, options);
+        if (controller.signal.aborted) return;
+        const rows = result?.success ? result.data.deletions || [] : null;
+        const signature = rows && JSON.stringify(rows);
+        if (rows) setPending(rows);
+        const changed = signature !== null && signature !== observed;
+        const periodic = ++idlePolls >= 8;
+        if (observed === undefined || changed || periodic) {
+          const [dashboard, audit] = await Promise.allSettled([
+            getUgcAccountLifecycleDashboard(undefined, options),
+            listUgcAccountDeletionHistory({ page: 1, limit: 50 }, undefined, options),
+          ]);
+          if (controller.signal.aborted) return;
+          if (dashboard.value?.success) setCounts(dashboard.value.data.counts || {});
+          if (audit.value?.success) {
+            setHistory(audit.value.data.deletions || []);
+            setHistoryError('');
+          } else {
+            setHistoryError(audit.value?.message || 'Deletion history could not be loaded.');
+          }
+          setCountsLoading(false);
+          setHistoryLoading(false);
+          if (dashboard.value?.success && audit.value?.success && rows) {
+            observed = signature;
+            idlePolls = 0;
+          }
+          if (changed || periodic) setDirectoryRevision((value) => value + 1);
         }
-        if (!stopped && pendingRows.length) {
-          await Promise.all([loadCounts(), loadHistory()]);
-          const latest = await listUgcPendingAccountDeletions();
-          if (!stopped && latest.success) setPending(latest.data.deletions || []);
+      } catch {
+        if (!controller.signal.aborted) {
+          setCountsLoading(false);
+          setHistoryLoading(false);
+          setHistoryError('Deletion status could not be refreshed.');
         }
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(tick, 4000);
       }
-      running = false;
     };
-    tick();
-    const timer = setInterval(tick, 4000);
+
+    timer = setTimeout(tick, 0);
     return () => {
-      stopped = true;
-      clearInterval(timer);
+      controller.abort();
+      clearTimeout(timer);
     };
-  }, [canDelete, loadCounts, loadHistory]);
+  }, [refreshKey]);
 
   const hasDirectoryFilters = useMemo(() => Boolean(search || platform || verification || sync), [search, platform, verification, sync]);
 
-  async function afterLifecycleChange(message) {
+  function afterLifecycleChange(message) {
     setNotice(message);
-    await Promise.all([loadCounts(), loadHistory()]);
     setRefreshKey((value) => value + 1);
-    setTimeout(() => setNotice(''), 4500);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(''), 4500);
   }
 
   async function changeAccountStatus(account, action) {
@@ -381,7 +442,7 @@ export default function DeletionPage() {
       setDirectoryError(result.message || `The account could not be ${action}d.`);
       return;
     }
-    await afterLifecycleChange(action === 'archive' ? 'Account archived. Historical data is preserved.' : 'Account restored to the active workspace.');
+    afterLifecycleChange(action === 'archive' ? 'Account archived. Historical data is preserved.' : 'Account restored to the active workspace.');
   }
 
   async function openPreview(account) {
@@ -422,14 +483,22 @@ export default function DeletionPage() {
       return;
     }
     closePreview();
-    await afterLifecycleChange(`Deletion ${result.data.deletion?.reference || ''} queued. The workspace is processing it in recoverable batches.`);
+    afterLifecycleChange('Deletion has been scheduled. You can safely close this page. The system will continue processing in the background.');
     setTab('history');
   }
 
   async function resumeDeletion(id) {
-    const result = await advanceUgcAccountDeletion(id);
-    if (!result.success) setHistoryError(result.message || 'The deletion could not be resumed.');
-    await Promise.all([loadHistory(), loadCounts()]);
+    setResuming(id);
+    try {
+      const result = await advanceUgcAccountDeletion(id);
+      if (!result.success) {
+        setHistoryError(result.message || 'The deletion could not be resumed.');
+        return;
+      }
+      setRefreshKey((value) => value + 1);
+    } finally {
+      setResuming('');
+    }
   }
 
   const activeTab = TABS.find(([id]) => id === tab)?.[1] || 'Active accounts';
@@ -481,7 +550,7 @@ export default function DeletionPage() {
         {tab === 'history' ? (
           <>
             <div className="al-directory-head"><div><h2>Deletion history</h2><p>Minimal audit history for internal GuideXpert account removal.</p></div></div>
-            <DeletionHistory rows={history} loading={historyLoading} error={historyError} canDelete={canDelete} onAdvance={resumeDeletion} />
+            <DeletionHistory rows={history} loading={historyLoading} error={historyError} canDelete={canDelete} onAdvance={resumeDeletion} resuming={resuming} />
           </>
         ) : null}
         {tab === 'privacy' ? <PrivacyRequestsTab /> : null}
