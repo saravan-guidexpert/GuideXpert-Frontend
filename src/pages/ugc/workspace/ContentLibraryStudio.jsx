@@ -149,7 +149,7 @@ function classificationDisplay(item) {
   const cls = item.classification;
   if (item.platform === 'youtube') {
     return {
-      statusLabel: `YouTube category: ${item.officialCategory?.label || 'Uncategorized'}`,
+      statusLabel: `YouTube category: ${item.officialCategory?.label || 'Category unavailable'}`,
       tone: 'muted',
       genreLabel: null,
     };
@@ -1304,7 +1304,7 @@ function Advanced({ id, filters: applied, creators, onChange: apply, onClose, on
           <label>YouTube category
             <select aria-label="YouTube category" value={filters.officialCategory || ''} onChange={(event) => onChange({ officialCategory: event.target.value })}>
               <option value="">All categories</option>
-              {[...new Set([...officialCategories, 'Uncategorized', filters.officialCategory].filter(Boolean))]
+              {[...new Set([...officialCategories, 'Category unavailable', filters.officialCategory].filter(Boolean))]
                 .map((label) => <option key={label} value={label}>{label}</option>)}
             </select>
           </label>
@@ -2135,6 +2135,8 @@ function Details({ item, timezone, onClose, onPrevious, onNext }) {
               {(reviewStatusText || reviewedAtText) ? (
                 <div><dt>Classification review</dt><dd>{[reviewStatusText, reviewedAtText].filter(Boolean).join(' · ')}</dd></div>
               ) : null}
+              {item.nativeMetadata?.topics?.length ? <div><dt>YouTube topics</dt><dd>{item.nativeMetadata.topics.join(', ')}</dd></div> : null}
+              {item.nativeMetadata?.tags?.length ? <div><dt>YouTube tags</dt><dd>{item.nativeMetadata.tags.join(', ')}</dd></div> : null}
               <div><dt>Provider content ID</dt><dd className="is-mono">{item.platformContentId || 'Unavailable'}</dd></div>
             </dl>
             <p className="cs-inspector-note">— denotes unavailable or unsupported; 0 is an observed zero.</p>

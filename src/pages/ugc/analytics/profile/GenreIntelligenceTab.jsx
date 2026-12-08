@@ -250,28 +250,33 @@ function YouTubeCategories({ youtube, creatorId, filters }) {
     }
     return `/ugc/admin/content?${params}`;
   };
+  // Largest first. Videos without a category stay at the end.
+  const missing = (row) => row.label === 'Category unavailable';
+  const rows = [...youtube.categories].sort((left, right) => missing(left) - missing(right)
+    || right.count - left.count || left.label.localeCompare(right.label));
+  const most = Math.max(1, ...rows.map((row) => row.count));
   return (
     <section className="ugc-p3-gpanel ugc-p3-gportfolio" aria-labelledby="ugc-genre-youtube-title">
       <div className="ugc-p3-gpanel-head">
         <div>
-          <h3 id="ugc-genre-youtube-title">YouTube categories</h3>
-          <p>Genre source: YouTube. Open a category to see each video’s views, likes and comments.</p>
+          <h3 id="ugc-genre-youtube-title">YouTube Categories</h3>
+          <p>Official YouTube metadata</p>
         </div>
+        {rows.length > 0 && <Link className="ugc-p3-greview" to={libraryLink('')}>
+          View all {formatNumber(youtube.collected)} {youtube.collected === 1 ? 'video' : 'videos'} <LuArrowUpRight size={13} aria-hidden="true" />
+        </Link>}
       </div>
-      {!youtube.categories.length ? <PerformanceEmpty message="No YouTube videos collected for this selection." /> : (
-        <ul className="ugc-p3-grows">
-          {youtube.categories.map((row) => (
-            <li key={row.label} className="ugc-p3-grow">
-              <i style={{ background: row.label === 'Uncategorized' ? OTHER_COLOR : GENRE_COLORS[0] }} aria-hidden="true" />
-              <Link className="ugc-p3-gname" to={libraryLink(row.label)}>{row.label}</Link>
+      {!rows.length ? <PerformanceEmpty message="No YouTube videos collected for this selection." /> : (
+        <ul className="ugc-p3-ybars">
+          {rows.map((row) => (
+            <li key={row.label} className={missing(row) ? 'is-missing' : undefined}>
+              <Link to={libraryLink(row.label)}>{row.label}</Link>
+              <span className="ugc-p3-ytrack" aria-hidden="true"><span style={{ width: `${(row.count / most) * 100}%` }} /></span>
               <span className="ugc-p3-gcount">{formatNumber(row.count)} {row.count === 1 ? 'video' : 'videos'}</span>
             </li>
           ))}
         </ul>
       )}
-      {youtube.categories.length > 0 && <Link className="ugc-p3-greview" to={libraryLink('')}>
-        View all {formatNumber(youtube.collected)} YouTube videos <LuArrowUpRight size={13} aria-hidden="true" />
-      </Link>}
     </section>
   );
 }
@@ -379,6 +384,12 @@ export default function GenreIntelligenceTab({ data, error, loading, creatorId, 
   return (
     <div className="ugc-p3-gtab">
       {youtubePanel}
+      {genres.youtube ? (
+        <div className="ugc-p3-gsection">
+          <h3>Instagram Genres</h3>
+          <p>AI-classified content</p>
+        </div>
+      ) : null}
       <section className="ugc-p3-gkpi" aria-label="Genre intelligence summary">
         <div className="ugc-p3-gkpi-cell">
           <span className="ugc-p3-gkpi-label">Collected content</span>
@@ -411,7 +422,7 @@ export default function GenreIntelligenceTab({ data, error, loading, creatorId, 
           <div className="ugc-p3-gpanel-head">
             <div>
               <h3 id="ugc-genre-portfolio-title">Content portfolio</h3>
-              <p>{genres.youtube ? 'Instagram AI genre classification' : 'Distribution of classified content'}</p>
+              <p>Distribution of classified content</p>
             </div>
           </div>
           <GenrePortfolio

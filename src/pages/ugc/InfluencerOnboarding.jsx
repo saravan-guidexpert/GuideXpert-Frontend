@@ -981,7 +981,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                       <div className="ugc-onboard-finish-row">
                         <div>
                           <strong>Official YouTube categories</strong>
-                          <p>Genre source: YouTube. Videos without an official category show as Uncategorized.</p>
+                          <p>Genre source: YouTube. Videos without an official category show as Category unavailable.</p>
                         </div>
                         <span className={`ugc-onboard-pill is-${officialCount > 0 ? 'ok' : 'wait'}`}>{categoryLabel}</span>
                       </div>
