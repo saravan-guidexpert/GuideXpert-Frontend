@@ -36,7 +36,7 @@ export default function AccountReport({ report, section, timezone, contentItems,
   const pending = report.policy?.derivedAnalytics === 'approval_pending';
   if (section === 'growth') {
     if (pending || report.growth?.status === 'withheld') {
-      return <p className="text-sm text-slate-600">Historical charts are unavailable until YouTube approves derived analytics.</p>;
+      return <p className="text-sm text-slate-600">Historical charts are not offered for YouTube.</p>;
     }
     const accountGrowth = report.growth.account;
     const series = platform === 'youtube' ? accountGrowth.subscribers : accountGrowth.followers;
@@ -50,7 +50,7 @@ export default function AccountReport({ report, section, timezone, contentItems,
   }
   if (section === 'posting') {
     if (pending || report.posting?.status === 'withheld') {
-      return <p className="text-sm text-slate-600">Posting analysis is unavailable until YouTube approves derived analytics.</p>;
+      return <p className="text-sm text-slate-600">Posting analysis is not offered for YouTube.</p>;
     }
     return (
       <div className="space-y-4">

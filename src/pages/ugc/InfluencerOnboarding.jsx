@@ -601,10 +601,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
           ? { tone: 'running', label: 'Collecting', detail: `${youtubeCollection.pagesCollected} upload pages processed.` }
           : { tone: 'wait', label: 'Queued', detail: 'Public uploads are queued for background collection.' };
   const historicalRow = youtube ? youtubeHistorical : deriveHistoricalRow(status);
-  const classificationRow = youtube && status?.youtubeClassification !== 'enabled'
-    ? { tone: 'wait', label: status?.youtubeClassification === 'approval_pending' ? 'Approval pending' : 'Awaiting activation',
-      detail: 'Automatic AI genre classification requires recorded YouTube approval and an active provider.' }
-    : deriveClassificationRow(status, historicalRow);
+  const classificationRow = youtube ? null : deriveClassificationRow(status, historicalRow);
   const syncRow = deriveSyncRow(status, youtube ? youtubeAutoSync : autoSync);
   const officialCount = youtubeCollection?.officialCategoriesCollected;
   const categoryLabel = officialCount > 0 ? `${officialCount} categorized`
@@ -675,7 +672,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
               </ol>
             )}
             <p className="ugc-inf-step-foot" id="ugc-onboard-note">
-              {platform === 'youtube' ? 'Public uploads and official YouTube categories are collected after verification. Custom genres require approval.' : 'Historical archive collection and AI classification start automatically after verification succeeds.'}
+              {platform === 'youtube' ? 'Public uploads and official YouTube categories are collected after verification.' : 'Historical archive collection and AI classification start automatically after verification succeeds.'}
             </p>
           </aside>
 
@@ -976,18 +973,20 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                       <div className="ugc-onboard-finish-row">
                         <div>
                           <strong>Official YouTube categories</strong>
-                          <p>Category labels are stored with uploads when YouTube provides them.</p>
+                          <p>Genre source: YouTube. Videos without an official category show as Uncategorized.</p>
                         </div>
                         <span className={`ugc-onboard-pill is-${officialCount > 0 ? 'ok' : 'wait'}`}>{categoryLabel}</span>
                       </div>
                     ) : null}
-                    <div className="ugc-onboard-finish-row">
-                      <div>
-                        <strong>AI genre classification</strong>
-                        <p>{classificationRow.detail}</p>
+                    {classificationRow ? (
+                      <div className="ugc-onboard-finish-row">
+                        <div>
+                          <strong>AI genre classification</strong>
+                          <p>{classificationRow.detail}</p>
+                        </div>
+                        <span className={`ugc-onboard-pill is-${classificationRow.tone}`}>{classificationRow.label}</span>
                       </div>
-                      <span className={`ugc-onboard-pill is-${classificationRow.tone}`}>{classificationRow.label}</span>
-                    </div>
+                    ) : null}
                     <div className="ugc-onboard-finish-row">
                       <div>
                         <strong>Automatic synchronization</strong>

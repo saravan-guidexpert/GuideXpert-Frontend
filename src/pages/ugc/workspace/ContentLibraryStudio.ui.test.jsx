@@ -365,7 +365,7 @@ describe('Content Studio V2 UI', () => {
     expect(within(kpiRegion).getAllByText('Restricted').length).toBe(3);
 
     const activityRegion = screen.getByRole('region', { name: 'Recent content activity' });
-    expect(within(activityRegion).getByText(/YouTube activity breakdowns are approval-gated/i)).toBeInTheDocument();
+    expect(within(activityRegion).getByText(/Activity breakdowns are not available for YouTube/i)).toBeInTheDocument();
     expect(within(activityRegion).getByRole('button', { name: /New publications/i })).toBeDisabled();
   });
 });

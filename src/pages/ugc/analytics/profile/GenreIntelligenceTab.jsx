@@ -240,7 +240,43 @@ function SummarySkeleton() {
   );
 }
 
-export default function GenreIntelligenceTab({ data, error, loading }) {
+function YouTubeCategories({ youtube, creatorId, filters }) {
+  const libraryLink = (label) => {
+    const params = new URLSearchParams({ platform: 'youtube', libraryView: 'table' });
+    if (creatorId) params.set('creator', creatorId);
+    if (label) params.set('officialCategory', label);
+    for (const key of ['ownership', 'format', 'publishedFrom', 'publishedTo', 'observedAt', 'timezone']) {
+      if (filters?.[key]) params.set(key, filters[key]);
+    }
+    return `/ugc/admin/content?${params}`;
+  };
+  return (
+    <section className="ugc-p3-gpanel ugc-p3-gportfolio" aria-labelledby="ugc-genre-youtube-title">
+      <div className="ugc-p3-gpanel-head">
+        <div>
+          <h3 id="ugc-genre-youtube-title">YouTube categories</h3>
+          <p>Genre source: YouTube. Open a category to see each video’s views, likes and comments.</p>
+        </div>
+      </div>
+      {!youtube.categories.length ? <PerformanceEmpty message="No YouTube videos collected for this selection." /> : (
+        <ul className="ugc-p3-grows">
+          {youtube.categories.map((row) => (
+            <li key={row.label} className="ugc-p3-grow">
+              <i style={{ background: row.label === 'Uncategorized' ? OTHER_COLOR : GENRE_COLORS[0] }} aria-hidden="true" />
+              <Link className="ugc-p3-gname" to={libraryLink(row.label)}>{row.label}</Link>
+              <span className="ugc-p3-gcount">{formatNumber(row.count)} {row.count === 1 ? 'video' : 'videos'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {youtube.categories.length > 0 && <Link className="ugc-p3-greview" to={libraryLink('')}>
+        View all {formatNumber(youtube.collected)} YouTube videos <LuArrowUpRight size={13} aria-hidden="true" />
+      </Link>}
+    </section>
+  );
+}
+
+export default function GenreIntelligenceTab({ data, error, loading, creatorId, filters }) {
   const [metric, setMetric] = useState('views');
   const [showAll, setShowAll] = useState(false);
 
@@ -282,9 +318,8 @@ export default function GenreIntelligenceTab({ data, error, loading }) {
   const views = genres?.views;
   const viewValue = summaryValue(views, false);
   const viewContributing = views?.contributingCount || 0;
-  const restricted = genres?.youtubePerformanceRestricted;
   const viewCoverage = viewValue == null
-    ? (restricted ? 'YouTube metrics restricted' : 'No view observations')
+    ? 'No view observations'
     : viewContributing < collected
       ? `${formatNumber(viewContributing)} of ${formatNumber(collected)} posts`
       : 'Stored observations';
@@ -295,8 +330,14 @@ export default function GenreIntelligenceTab({ data, error, loading }) {
   if (loading) return <SummarySkeleton />;
   if (error || !genres) return <p className="ugc-studio-warn" role="alert">{error || 'Genre intelligence could not be loaded.'}</p>;
 
+  const youtubePanel = genres.youtube
+    ? <YouTubeCategories youtube={genres.youtube} creatorId={creatorId} filters={filters} /> : null;
+  // YouTube-only creators have no AI portfolio to describe.
+  if (genres.aiScope === false) return <div className="ugc-p3-gtab">{youtubePanel}</div>;
+
   return (
     <div className="ugc-p3-gtab">
+      {youtubePanel}
       <section className="ugc-p3-gkpi" aria-label="Genre intelligence summary">
         <div className="ugc-p3-gkpi-cell">
           <span className="ugc-p3-gkpi-label">Collected content</span>
@@ -329,9 +370,7 @@ export default function GenreIntelligenceTab({ data, error, loading }) {
           <div className="ugc-p3-gpanel-head">
             <div>
               <h3 id="ugc-genre-portfolio-title">Content portfolio</h3>
-              <p>{genres.youtubeCategorizationRestricted
-                ? 'YouTube AI genres require recorded approval. Official YouTube categories are available in the content library.'
-                : 'Distribution of classified content'}</p>
+              <p>{genres.youtube ? 'Instagram AI genre classification' : 'Distribution of classified content'}</p>
             </div>
           </div>
           <GenrePortfolio
@@ -364,7 +403,6 @@ export default function GenreIntelligenceTab({ data, error, loading }) {
             </div>
           </div>
           <GenrePerformanceChart rows={performanceRows} metric={metric} />
-          {restricted && <p className="ugc-p3-gmissing-note">YouTube performance is restricted pending analytics approval.</p>}
         </section>
       </div>
 

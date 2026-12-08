@@ -1,0 +1,24 @@
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import GenreIntelligenceTab from './GenreIntelligenceTab';
+
+const youtube = { source: 'youtube', collected: 3, categories: [{ label: 'Education', count: 2 }, { label: 'Uncategorized', count: 1 }] };
+const view = (data) => render(<MemoryRouter><GenreIntelligenceTab data={data} creatorId="c1" filters={{}} /></MemoryRouter>);
+
+describe('Genre Intelligence for YouTube', () => {
+  it('shows official categories, names the source and links to the filtered library', () => {
+    view({ aiScope: false, youtube });
+    expect(screen.getByText(/Genre source: YouTube/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Education' }))
+      .toHaveAttribute('href', '/ugc/admin/content?platform=youtube&libraryView=table&creator=c1&officialCategory=Education');
+    expect(screen.getByRole('link', { name: 'Uncategorized' })).toBeInTheDocument();
+    expect(screen.queryByText(/AI genre|Classified posts|approval/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps the AI portfolio beside the categories for a mixed creator', () => {
+    view({ aiScope: true, youtube, collected: 0, classified: 0, distribution: [], performance: [] });
+    expect(screen.getByText('YouTube categories')).toBeInTheDocument();
+    expect(screen.getByText('Instagram AI genre classification')).toBeInTheDocument();
+  });
+});

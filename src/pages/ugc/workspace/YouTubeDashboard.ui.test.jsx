@@ -190,7 +190,7 @@ describe('YouTube analytics dashboard', () => {
     expect(overview.getByText('25')).toBeInTheDocument()
     expect(overview.getByText('42,000')).toBeInTheDocument()
     expect(overview.getByText('44 of 57')).toBeInTheDocument()
-    expect(overview.getByText('Pending')).toBeInTheDocument()
+    expect(overview.queryByText(/pending|derived analytics/i)).not.toBeInTheDocument()
     expect(screen.getByRole('table')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open analytics for Aditya Music' })).toHaveAttribute('href', '/ugc/admin/accounts/acct-yt?ownership=owned')
   })
@@ -283,7 +283,7 @@ describe('YouTube analytics dashboard', () => {
       }),
     })
     expect(screen.getByRole('heading', { name: 'Analytics availability' })).toBeInTheDocument()
-    expect(screen.getByText('Derived performance metrics are currently withheld.')).toBeInTheDocument()
+    expect(screen.getByText('Derived performance metrics are not offered for YouTube.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Observed performance' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Top-performing videos' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Publishing activity' })).not.toBeInTheDocument()

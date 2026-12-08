@@ -179,7 +179,7 @@ export default function DetailedComparison({ report, subjects, timezone }) {
             <li><i className="is-present" aria-hidden="true" />Stored value</li>
             <li><i className="is-missing" aria-hidden="true" />Missing or unavailable</li>
             <li><i className="is-unsupported" aria-hidden="true" />Unsupported or not combined</li>
-            <li><i className="is-restricted" aria-hidden="true" />Withheld pending approval</li>
+            <li><i className="is-restricted" aria-hidden="true" />Not calculated for YouTube</li>
           </ul>
           <p>
             n is the number of contributing observations. Sample-limited metrics describe the collected subset

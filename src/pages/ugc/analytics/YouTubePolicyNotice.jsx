@@ -11,7 +11,8 @@ const LINES = [
 ];
 
 function policyRows(policy) {
-  return LINES.map(([key, labels]) => {
+  // Approvals that are not being pursued are not shown as outstanding work.
+  return LINES.filter(([key]) => policy[key] !== 'approval_pending').map(([key, labels]) => {
     const value = String(policy[key] || '');
     return {
       key,
