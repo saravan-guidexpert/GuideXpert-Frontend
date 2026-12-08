@@ -315,7 +315,9 @@ export default function ProfileHeroHeader({
               {kpis.map(([label, value, detail]) => (
                 <div key={label}>
                   <dt>{label}</dt>
-                  <dd>{value}</dd>
+                  <dd title={value === 'Unavailable' ? `${label} are unavailable from the provider` : undefined}>
+                    {value === 'Unavailable' ? <span aria-label={`${label} unavailable`}>—</span> : value}
+                  </dd>
                   <span className="ugc-p3-hero-kpi-meta" title={detail}>{detail}</span>
                 </div>
               ))}

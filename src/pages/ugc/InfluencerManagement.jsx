@@ -666,6 +666,7 @@ export default function InfluencerManagement() {
         {!awaitingDirectory && view === 'directory' && pagedCreators.length > 0 ? (
           <DirectoryView
             creators={pagedCreators}
+            collectionAdmission={admission}
             busyId={busyId}
             onInspect={(creator) => setInspected({ creatorId: creator.id, accountId: null })}
             onAddAccountForCreator={(creator) => setOnboardingState({ initialCreator: creator })}
