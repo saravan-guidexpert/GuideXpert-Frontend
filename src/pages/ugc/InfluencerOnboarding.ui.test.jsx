@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import InfluencerOnboarding from './InfluencerOnboarding';
 
@@ -47,6 +47,7 @@ function renderWizard(props = {}) {
 describe('4-step influencer onboarding wizard', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     registerUgcInfluencer.mockReset();
     getUgcInfluencerStatus.mockReset();
     requestUgcInfluencerVerification.mockReset();
@@ -272,9 +273,53 @@ describe('4-step influencer onboarding wizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review YouTube channel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Register YouTube channel' }));
 
-    expect(await screen.findByText(/YouTube channel @campusyt was linked/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Identity verification' })).toBeInTheDocument();
+    expect(screen.getByText('Step 3 of 4')).toBeInTheDocument();
+    expect(screen.queryByText('Successfully registered and verified')).not.toBeInTheDocument();
+    expect(createUgcCreatorAccount).toHaveBeenCalledWith('c-yt', {
+      profileUrl: 'https://www.youtube.com/@campusyt', deferYouTubeVerification: true,
+    });
     expect(registerUgcInfluencer).not.toHaveBeenCalled();
+
+    const status = (operation, identity = { verified: false }, extra = {}) => ({
+      success: true, data: {
+        account: { id: 'a-yt', creatorId: 'c-yt', platform: 'youtube', automaticSynchronization: 'enabled' },
+        identity, operation, ...extra,
+      },
+    });
+    requestUgcInfluencerVerification.mockResolvedValue({ success: true, data: { stage: 'queued' } });
+    getUgcInfluencerStatus.mockResolvedValue(status({ status: 'failed', retryable: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request verification' }));
+    expect(await screen.findByRole('button', { name: 'Retry verification' })).toBeEnabled();
+    expect(screen.queryByText('Successfully registered and verified')).not.toBeInTheDocument();
+
+    vi.useFakeTimers();
+    getUgcInfluencerStatus.mockResolvedValue(status({ status: 'queued' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry verification' })); });
+    expect(screen.getByRole('button', { name: 'Verification queued' })).toBeDisabled();
+    getUgcInfluencerStatus.mockResolvedValue(status({ status: 'verifying' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(screen.getByRole('progressbar', { name: 'Identity verification progress' })).toBeInTheDocument();
+    expect(screen.queryByText('Successfully registered and verified')).not.toBeInTheDocument();
+
+    getUgcInfluencerStatus.mockResolvedValue(status({ status: 'verified' }, {
+      verified: true, username: '@campusyt', displayName: 'Campus TV', platformAccountId: 'UCfixture',
+      canonicalProfileUrl: 'https://www.youtube.com/channel/UCfixture', biography: 'Campus public channel',
+    }, {
+      youtubeCollection: { status: 'processing', pagesCollected: 2, officialCategoriesCollected: 7 },
+      youtubeClassification: 'approval_pending',
+    }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(screen.getByText('Successfully registered and verified')).toBeInTheDocument();
+    expect(screen.getByText('Step 4 of 4')).toBeInTheDocument();
+    expect(screen.getByText('Campus TV')).toBeInTheDocument();
+    expect(screen.getByText('7 categorized')).toBeInTheDocument();
+    expect(screen.getByText('Approval pending')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Historical video collection progress' })).toBeInTheDocument();
+    expect(requestUgcInfluencerVerification).toHaveBeenCalledTimes(2);
     expect(finalizeUgcOnboarding).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    vi.useRealTimers();
     unmount();
 
     createUgcCreator.mockResolvedValue({
