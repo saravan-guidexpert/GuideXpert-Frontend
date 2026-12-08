@@ -9,7 +9,7 @@ const view = (data) => render(<MemoryRouter><GenreIntelligenceTab data={data} cr
 describe('Genre Intelligence for YouTube', () => {
   it('shows official categories, names the source and links to the filtered library', () => {
     view({ aiScope: false, youtube });
-    expect(screen.getByText(/Official YouTube metadata/)).toBeInTheDocument();
+    expect(screen.getByText(/Genre source: YouTube/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Education' }))
       .toHaveAttribute('href', '/ugc/admin/content?platform=youtube&libraryView=table&creator=c1&officialCategory=Education');
     expect(screen.getByRole('link', { name: 'Category unavailable' })).toBeInTheDocument();
@@ -19,7 +19,7 @@ describe('Genre Intelligence for YouTube', () => {
   it('keeps the AI portfolio beside the categories for a mixed creator', () => {
     view({ aiScope: true, youtube, collected: 0, classified: 0, distribution: [], performance: [] });
     expect(screen.getByText('YouTube Categories')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Instagram Genres' })).toBeInTheDocument();
+    expect(screen.getByText('Instagram AI genre classification')).toBeInTheDocument();
   });
 
   it('shows approved AI genres and subgenres separately, with shares only when supplied', () => {
