@@ -141,7 +141,6 @@ export default function GenreFilterToolbar({
     setDraft((current) => normalizeFilters({ ...current, ...next }));
   }
 
-  const youtubeOnly = draft.platform === 'youtube' || Boolean(draft.officialCategory);
   // The applied category stays listed even if the latest response no longer carries it.
   const categoryNames = [...new Set([...(youtubeCategories || []), draft.officialCategory, UNCATEGORIZED].filter(Boolean))];
   const categoryOptions = categoryNames.map((name) => (
@@ -389,15 +388,16 @@ export default function GenreFilterToolbar({
 
           <select
             className="ugc-genre-control-select"
-            aria-label={draft.platform === 'youtube' ? 'YouTube category' : 'Genre'}
+            aria-label="Genre"
             name="genre"
             value={draft.officialCategory ? `${CATEGORY_PREFIX}${draft.officialCategory}` : draft.genre}
             onChange={(event) => pickGenre(event.target.value)}
           >
             {draft.platform === 'youtube' ? (
               <>
-                <option value="">All categories</option>
-                {categoryOptions}
+                <option value="">All genres and categories</option>
+                <optgroup label="AI genres">{genreOptions}</optgroup>
+                <optgroup label="YouTube categories (supplementary)">{categoryOptions}</optgroup>
               </>
             ) : draft.platform === 'instagram' ? (
               <>
@@ -413,7 +413,7 @@ export default function GenreFilterToolbar({
             )}
           </select>
 
-          {youtubeOnly ? null : <select
+          <select
             className="ugc-genre-control-select"
             aria-label="Classification status"
             name="status"
@@ -424,7 +424,7 @@ export default function GenreFilterToolbar({
             {STATUS_OPTIONS.map(([key, label]) => (
               <option key={key} value={key}>{label}</option>
             ))}
-          </select>}
+          </select>
 
           <div className="ugc-genre-pop" ref={moreRef}>
             <button
@@ -458,8 +458,7 @@ export default function GenreFilterToolbar({
                       onChange={(event) => patch({ keyword: event.target.value })}
                     />
                   </label>
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                                      <label className="ugc-genre-field">
                       <span>Evidence level</span>
                       <select aria-label="Evidence level" value={draft.evidenceLevel} onChange={(event) => patch({ evidenceLevel: event.target.value })}>
                         <option value="">Any evidence</option>
@@ -469,19 +468,17 @@ export default function GenreFilterToolbar({
                         <option value="multimodal">Multimodal</option>
                       </select>
                     </label>
-                  )}
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                  
+                                      <label className="ugc-genre-field">
                       <span>Dominant genre</span>
                       <input aria-label="Dominant genre" value={draft.dominantGenre} onChange={(event) => patch({ dominantGenre: event.target.value })} />
                     </label>
-                  )}
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                  
+                                      <label className="ugc-genre-field">
                       <span>Secondary genre</span>
                       <input aria-label="Secondary genre" value={draft.secondaryGenre} onChange={(event) => patch({ secondaryGenre: event.target.value })} />
                     </label>
-                  )}
+                  
                   <label className="ugc-genre-field">
                     <span>Topic</span>
                     <input aria-label="Topic" value={draft.topic} onChange={(event) => patch({ topic: event.target.value })} />
@@ -490,14 +487,12 @@ export default function GenreFilterToolbar({
                     <span>Content format</span>
                     <input aria-label="Content format" value={draft.contentFormat} onChange={(event) => patch({ contentFormat: event.target.value })} />
                   </label>
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                                      <label className="ugc-genre-field">
                       <span>Language</span>
                       <input aria-label="Language" value={draft.language} onChange={(event) => patch({ language: event.target.value })} />
                     </label>
-                  )}
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                  
+                                      <label className="ugc-genre-field">
                       <span>Content intent</span>
                       <select aria-label="Content intent" value={draft.contentIntent} onChange={(event) => patch({ contentIntent: event.target.value })}>
                         <option value="">Any</option>
@@ -508,37 +503,32 @@ export default function GenreFilterToolbar({
                         <option value="unknown">unknown</option>
                       </select>
                     </label>
-                  )}
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                  
+                                      <label className="ugc-genre-field">
                       <span>Minimum followers</span>
                       <input aria-label="Minimum followers" value={draft.followerMin} onChange={(event) => patch({ followerMin: event.target.value })} />
                     </label>
-                  )}
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                  
+                                      <label className="ugc-genre-field">
                       <span>Maximum followers</span>
                       <input aria-label="Maximum followers" value={draft.followerMax} onChange={(event) => patch({ followerMax: event.target.value })} />
                     </label>
-                  )}
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                  
+                                      <label className="ugc-genre-field">
                       <span>Minimum engagement</span>
                       <input aria-label="Minimum engagement" value={draft.engagementMin} onChange={(event) => patch({ engagementMin: event.target.value })} />
                     </label>
-                  )}
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                  
+                                      <label className="ugc-genre-field">
                       <span>Minimum coverage</span>
                       <input aria-label="Minimum coverage" value={draft.coverageMin} onChange={(event) => patch({ coverageMin: event.target.value })} />
                     </label>
-                  )}
-                  {youtubeOnly ? null : (
-                    <label className="ugc-genre-field">
+                  
+                                      <label className="ugc-genre-field">
                       <span>Freshness hours</span>
                       <input aria-label="Freshness hours" value={draft.freshnessHours} onChange={(event) => patch({ freshnessHours: event.target.value })} />
                     </label>
-                  )}
+                  
                 </div>
 
                 <div className="ugc-genre-pop-actions">

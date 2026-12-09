@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthContext } from '../../../contexts/AuthContext';
@@ -212,7 +212,15 @@ function renderStudio(initialPath = '/ugc/admin/content?anchor=2026-12-07&view=c
   );
 }
 
+// The fixtures are written around 2026-12-07 and treat 2026-12-09 as an empty day. Pin the clock (Date only, so
+// timeouts still run) so the suite does not change behaviour when it happens to run on that real calendar day.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-07T10:00:00.000Z'));
+});
+
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.clearAllMocks();
 });

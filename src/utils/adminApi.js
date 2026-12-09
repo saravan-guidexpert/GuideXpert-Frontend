@@ -17,6 +17,19 @@ export function setStoredToken(token) {
   else localStorage.removeItem(ADMIN_TOKEN_KEY);
 }
 
+// UGC failures carry a server-side request reference. It is appended to the user-facing message so a support
+// request can be matched to the structured server log. Only a short, safe token is ever shown.
+function ugcRequestId(endpoint, data) {
+  if (!String(endpoint).startsWith('/ugc')) return undefined;
+  const id = data && typeof data.requestId === 'string' ? data.requestId : '';
+  return /^[A-Za-z0-9._-]{8,64}$/.test(id) ? id : undefined;
+}
+
+export function withUgcReference(endpoint, data, message) {
+  const id = ugcRequestId(endpoint, data);
+  return id ? `${message} (Reference: ${id})` : message;
+}
+
 async function adminRequest(endpoint, options = {}, token = getStoredToken()) {
   const url = `${getApiBaseUrl()}/admin${endpoint}`;
   const headers = {
@@ -48,8 +61,10 @@ async function adminRequest(endpoint, options = {}, token = getStoredToken()) {
           : 'Request failed';
       return {
         success: false,
-        message: data.message || fallbackMessage,
+        message: withUgcReference(endpoint, data, data.message || fallbackMessage),
         status: response.status,
+        code: typeof data.code === 'string' ? data.code : undefined,
+        requestId: ugcRequestId(endpoint, data),
         data,
       };
     }

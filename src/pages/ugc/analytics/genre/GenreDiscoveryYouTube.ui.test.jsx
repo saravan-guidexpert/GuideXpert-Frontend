@@ -77,15 +77,11 @@ describe('platform-aware genre filter', () => {
   );
   const names = (label) => within(screen.getByLabelText(label)).getAllByRole('option').map((option) => option.textContent);
 
-  it('offers official categories only for YouTube and hides AI filters', () => {
+  it('offers AI genres and, separately, official categories for YouTube', () => {
     toolbar({ platform: 'youtube' });
-    expect(names('YouTube category')).toEqual(['All categories', 'Education', 'Category unavailable']);
-    expect(screen.queryByLabelText('Classification status')).toBeNull();
-    fireEvent.click(screen.getByText('More filters'));
-    expect(screen.getByLabelText('Keyword')).toBeTruthy();
-    for (const label of ['Evidence level', 'Dominant genre', 'Language', 'Content intent', 'Minimum followers', 'Freshness hours']) {
-      expect(screen.queryByLabelText(label)).toBeNull();
-    }
+    expect(screen.getByRole('group', { name: 'AI genres' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'YouTube categories (supplementary)' })).toBeTruthy();
+    expect(screen.getByLabelText('Classification status')).toBeTruthy();
   });
 
   it('keeps the Instagram genre list', () => {
@@ -101,11 +97,12 @@ describe('platform-aware genre filter', () => {
     expect(screen.getByRole('group', { name: 'YouTube categories' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Genre'), { target: { value: 'youtube:Education' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-    expect(applied).toMatchObject({ officialCategory: 'Education', genre: '', status: '' });
+    // Status now applies to YouTube AI classifications too, so it is kept; only the stale genre is cleared.
+    expect(applied).toMatchObject({ officialCategory: 'Education', genre: '', status: 'classified' });
   });
 
   it('drops hidden filters carried in a link', () => {
-    expect(normalizeFilters({ ...EMPTY_FILTERS, platform: 'youtube', status: 'failed' }).status).toBe('');
+    expect(normalizeFilters({ ...EMPTY_FILTERS, platform: 'youtube', status: 'failed' }).status).toBe('failed');
     expect(normalizeFilters({ ...EMPTY_FILTERS, platform: 'instagram', officialCategory: 'Education' }).officialCategory).toBe('');
   });
 });
