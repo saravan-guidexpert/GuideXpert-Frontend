@@ -270,6 +270,54 @@ afterEach(() => {
 });
 
 describe('Unified Influencer Management Workspace', () => {
+  const directorySources = ['listUgcInfluencers', 'listUgcCreators', 'listUgcAnalyticsCreators', 'getUgcAnalyticsOverview',
+    'getUgcOperationsOverview', 'getUgcOperationsHistory', 'getUgcGenreWorkspace'];
+  const callCounts = () => Object.fromEntries(directorySources.map((name) => [name, mockApi[name].mock.calls.length]));
+
+  it('switching between Directory and Tracking loads only the automation overview', async () => {
+    seedDefaultFixtures();
+    renderWorkspace('/ugc/admin/influencers');
+    expect(await screen.findByText('Ananya Studio')).toBeInTheDocument();
+    const loaded = callCounts();
+    expect(Object.values(loaded).every((count) => count >= 1)).toBe(true);
+    expect(mockApi.getUgcAutomationOverview).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tracking' }));
+    expect(await screen.findByRole('heading', { name: 'Tracking & monitoring' })).toBeInTheDocument();
+    await waitFor(() => expect(mockApi.getUgcAutomationOverview).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole('button', { name: 'Resume tracking for @rohantalks' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Directory' }));
+    expect(await screen.findByText('Ananya Studio')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tracking' }));
+    expect(await screen.findByRole('heading', { name: 'Tracking & monitoring' })).toBeInTheDocument();
+    expect(callCounts()).toEqual(loaded);
+    expect(mockApi.getUgcAutomationOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it('regaining window focus reloads the directory only once it is a minute old', async () => {
+    seedDefaultFixtures();
+    let now = Date.parse('2026-12-05T10:00:00.000Z');
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      renderWorkspace('/ugc/admin/influencers');
+      expect(await screen.findByText('Ananya Studio')).toBeInTheDocument();
+      const loaded = callCounts();
+      now += 30000;
+      fireEvent(window, new Event('focus'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(callCounts()).toEqual(loaded);
+      now += 31000;
+      fireEvent(window, new Event('focus'));
+      await waitFor(() => expect(mockApi.getUgcGenreWorkspace.mock.calls.length).toBe(loaded.getUgcGenreWorkspace + 1));
+      expect(await screen.findByText('Ananya Studio')).toBeInTheDocument();
+      // A lifecycle change still reloads at once.
+      window.dispatchEvent(new Event('ugc-account-lifecycle-changed'));
+      await waitFor(() => expect(mockApi.getUgcGenreWorkspace.mock.calls.length).toBe(loaded.getUgcGenreWorkspace + 2));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('removes Creators from the sidebar and redirects legacy /creators URLs preserving query params', async () => {
     seedDefaultFixtures();
     renderWorkspace('/ugc/admin/creators?q=ananya&platform=instagram');

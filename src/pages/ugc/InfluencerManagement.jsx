@@ -48,6 +48,8 @@ const VIEWS = [
 const PAGE_LIMIT = 10;
 const DIRECTORY_MAX_PAGES = 10;
 const DIRECTORY_PAGE_SIZE = 100;
+// Returning to the window reloads the directory only when its last load finished at least this long ago.
+const FOCUS_REFRESH_MIN_MS = 60000;
 
 const FILTER_VALUE_LABELS = {
   status: { archived: 'Archived', all: 'All records' },
@@ -183,6 +185,9 @@ export default function InfluencerManagement() {
   const [busyId, setBusyId] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [directoryWasPartial, setDirectoryWasPartial] = useState(false);
+  const [automationState, setAutomationState] = useState({ key: '', data: null });
+  const lastLoadedAt = useRef(0);
+  const loadInFlight = useRef(false);
 
   useEffect(() => {
     if (!filtersOpen) return undefined;
@@ -236,8 +241,13 @@ export default function InfluencerManagement() {
 
   const effectiveServerQ = directoryWasPartial ? filterQ : '';
   const effectiveServerPlatform = directoryWasPartial ? filterPlatform : '';
-  const fetchKey = `${filters.status}|${view === 'tracking' ? 'tracking' : 'dir'}|${effectiveServerQ}|${effectiveServerPlatform}|${refreshKey}`;
-  const loading = loadedKey !== fetchKey;
+  // The directory sources do not depend on the view; only the tracking view adds the automation overview, loaded on its
+  // own so that switching views does not reload the other sources.
+  const fetchKey = `${filters.status}|${effectiveServerQ}|${effectiveServerPlatform}|${refreshKey}`;
+  const tracking = view === 'tracking';
+  const automationKey = tracking ? String(refreshKey) : '';
+  const automationLoading = tracking && automationState.key !== automationKey;
+  const loading = loadedKey !== fetchKey || automationLoading;
   const awaitingDirectory = loading && !bundle;
 
   function write(next) {
@@ -255,8 +265,20 @@ export default function InfluencerManagement() {
   }
 
   useEffect(() => {
+    if (!automationKey || automationState.key === automationKey) return undefined;
+    let active = true;
+    getUgcAutomationOverview().then((autoRes) => {
+      if (active) setAutomationState({ key: automationKey, data: autoRes?.success ? autoRes.data : null });
+    });
+    return () => {
+      active = false;
+    };
+  }, [automationKey, automationState.key]);
+
+  useEffect(() => {
     let active = true;
     let timer = 0;
+    loadInFlight.current = true;
     const statusParam = filters.status || 'active';
     const serverQuery = { q: effectiveServerQ, platform: effectiveServerPlatform };
 
@@ -267,10 +289,11 @@ export default function InfluencerManagement() {
       getUgcAnalyticsOverview(),
       getUgcOperationsOverview({}),
       getUgcOperationsHistory({}),
-      view === 'tracking' ? getUgcAutomationOverview() : Promise.resolve(null),
       getUgcGenreWorkspace({}),
-    ]).then(([infRes, creatorsRes, analyticsRes, overviewRes, opsRes, historyRes, autoRes, genreRes]) => {
+    ]).then(([infRes, creatorsRes, analyticsRes, overviewRes, opsRes, historyRes, genreRes]) => {
       if (!active) return;
+      loadInFlight.current = false;
+      lastLoadedAt.current = Date.now();
 
       const infFailed = infRes && !infRes.success;
       const creatorsFailed = creatorsRes && !creatorsRes.success;
@@ -286,8 +309,6 @@ export default function InfluencerManagement() {
       const analyticsCreators = analyticsRes?.success ? (analyticsRes.data?.items || analyticsRes.data?.creators || []) : [];
       const operationsAccounts = opsRes?.success ? (opsRes.data?.accounts || []) : [];
       const history = historyRes?.success ? (historyRes.data?.history || []) : [];
-      const automation = autoRes?.success ? autoRes.data : null;
-      const automationAccounts = automation?.accounts?.rows || [];
       const genreData = genreRes?.success ? genreRes.data : null;
 
       const coverage = {
@@ -319,8 +340,6 @@ export default function InfluencerManagement() {
         influencers,
         analyticsCreators,
         operationsAccounts,
-        automationAccounts,
-        automation,
         history,
         genreData,
         coverage,
@@ -341,22 +360,28 @@ export default function InfluencerManagement() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [fetchKey, filters.status, view, effectiveServerQ, effectiveServerPlatform]);
+  }, [fetchKey, filters.status, effectiveServerQ, effectiveServerPlatform]);
 
   useEffect(() => {
     const refresh = () => setRefreshKey((value) => value + 1);
+    // Every focus used to reload all sources (three paginated directories, the genre workspace and the overviews).
+    const refreshIfStale = () => {
+      if (!loadInFlight.current && Date.now() - lastLoadedAt.current >= FOCUS_REFRESH_MIN_MS) refresh();
+    };
     window.addEventListener('ugc-account-lifecycle-changed', refresh);
-    window.addEventListener('focus', refresh);
+    window.addEventListener('focus', refreshIfStale);
     return () => {
       window.removeEventListener('ugc-account-lifecycle-changed', refresh);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('focus', refreshIfStale);
     };
   }, []);
 
+  // The tracking view merges the automation overview into the rows, as the combined load used to.
+  const automation = tracking ? automationState.data : null;
   const unifiedCreators = useMemo(() => {
     if (!bundle) return [];
-    return buildUnifiedCreators(bundle);
-  }, [bundle]);
+    return buildUnifiedCreators({ ...bundle, automation, automationAccounts: automation?.accounts?.rows || [] });
+  }, [bundle, automation]);
 
   const allAccounts = useMemo(() => flattenAccountRows(unifiedCreators), [unifiedCreators]);
 
@@ -715,7 +740,7 @@ export default function InfluencerManagement() {
         {!awaitingDirectory && view === 'tracking' && pagedAccounts.length > 0 ? (
           <TrackingView
             accounts={pagedAccounts}
-            automation={bundle?.automation || null}
+            automation={automation || null}
             busyId={busyId}
             onInspect={(row) => setInspected({ creatorId: row.creatorId, accountId: row.id })}
             onPauseTracking={(row) => runAction(row.id, () => configureUgcInfluencerSchedule(row.id, { cadence: row.cadence === 'manual_only' ? 'twice_daily_ist' : (row.cadence || 'twice_daily_ist'), enabled: true, paused: true }))}

@@ -39,6 +39,29 @@ afterEach(() => {
 })
 
 describe('genre workspace', () => {
+  it('applying discovery-only filters sends one discovery request and does not reload the workspace', async () => {
+    getUgcGenreWorkspace.mockResolvedValue(workspace)
+    getUgcGenreQueue.mockResolvedValue({ success: true, data: { geminiEnabled: false, items: [] } })
+    getUgcGenreDiscovery.mockResolvedValue({
+      success: true,
+      data: { influencers: [{ accountId: 'acct-1', creatorId: 'creator-1', displayName: 'Ada', platform: 'instagram', fit: 'insufficient_data', reason: 'one_post_is_not_a_strong_fit', strong: false }] },
+    })
+    render(<MemoryRouter><GenreWorkspace /></MemoryRouter>)
+    expect(await screen.findByText(/Technology and AI/)).toBeInTheDocument()
+    const workspaceReads = getUgcGenreWorkspace.mock.calls.length
+    expect(getUgcGenreDiscovery).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /More filters/i }))
+    fireEvent.change(screen.getByLabelText('Dominant genre'), { target: { value: 'technology_ai' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Apply filters' })[0])
+    expect(await screen.findByText(/one_post_is_not_a_strong_fit/)).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(getUgcGenreDiscovery).toHaveBeenCalledTimes(1)
+    expect(getUgcGenreDiscovery).toHaveBeenCalledWith(expect.objectContaining({ dominantGenre: 'technology_ai' }))
+    // The dominant genre is a discovery filter: the workspace summary does not depend on it.
+    expect(getUgcGenreWorkspace).toHaveBeenCalledTimes(workspaceReads)
+  })
+
   it('links every discovered post to its original and never opens or copies it for the admin', async () => {
     const REEL = 'https://www.instagram.com/reel/DaxoX5GIIer/'
     getUgcGenreWorkspace.mockResolvedValue({
