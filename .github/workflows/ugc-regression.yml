@@ -1,0 +1,41 @@
+# UGC frontend regression gate. Mark "UGC frontend tests" as a required check in branch protection for `main`.
+name: UGC regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/pages/ugc/**'
+      - 'src/utils/adminApi.js'
+      - 'src/utils/apiBaseUrl.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ugc-regression.yml'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ugc-frontend-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ugc-frontend-tests:
+    name: UGC frontend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: UGC component tests
+        run: npx vitest run src/pages/ugc
+      - name: UGC unit tests
+        run: node --test $(find src/pages/ugc -name '*.test.js')
+      - name: Production build
+        run: npm run build
