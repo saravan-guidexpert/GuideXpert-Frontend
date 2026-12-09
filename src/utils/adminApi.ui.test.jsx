@@ -65,3 +65,13 @@ describe('UGC error responses', () => {
     expect(url.match(/q=/g).length).toBe(1)
   })
 })
+
+describe('AI comparison failure body', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('keeps the expenditure flag reachable on a failed request', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 409, json: async () => ({ success: false, code: 'submission_unknown', message: 'Outcome unknown.', mayIncurAiExpenditure: true }) })))
+    const result = await postUgcComparisonAi({ ids: ['a', 'b'] }, 'token')
+    expect(result.success).toBe(false)
+    expect(result.data.mayIncurAiExpenditure).toBe(true)
+  })
+})
