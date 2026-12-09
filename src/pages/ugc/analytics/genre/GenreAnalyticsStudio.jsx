@@ -70,6 +70,12 @@ export default function GenreAnalyticsStudio() {
         </p>
       ) : null}
 
+      {data?.scan?.truncated ? (
+        <p className="ugc-genre-empty" role="status">
+          Showing the newest {data.scan.scanned.toLocaleString()} posts. Narrow the date range, platform or creator to include older posts.
+        </p>
+      ) : null}
+
       <ClassificationMetrics
         data={data}
         loading={loadingWorkspace}

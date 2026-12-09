@@ -31,6 +31,14 @@ import './comparison/comparisonStudio.css';
 
 const EMPTY_RESULT = { key: '', report: null, error: '', loading: false };
 
+// When the outcome of a paid request is unknown the server says so; surface it instead of hiding the possible charge.
+function failureMessage(response, fallback) {
+  const base = response.message || fallback;
+  return response.data?.mayIncurAiExpenditure === true
+    ? `${base} The provider may have processed this request and it may have incurred AI expenditure.`
+    : base;
+}
+
 export default function ComparisonPage() {
   const [params, setParams] = useSearchParams();
   const subjectKey = params.get('subjects') || '';
@@ -306,7 +314,7 @@ export default function ComparisonPage() {
     const response = await postUgcComparisonAi(payload);
     setAiBusy(false);
     if (!response.success) {
-      setAiError(response.message || 'The AI comparison could not be generated.');
+      setAiError(failureMessage(response, 'The AI comparison could not be generated.'));
       setWorkspace('ai');
       return;
     }
@@ -338,7 +346,7 @@ export default function ComparisonPage() {
     const response = await postUgcComparisonRefresh(id);
     setAiBusy(false);
     if (!response.success) {
-      setAiError(response.message || 'Updated analysis was refused.');
+      setAiError(failureMessage(response, 'Updated analysis was refused.'));
       return;
     }
     setAiReport(response.comparison || response.data?.comparison || null);

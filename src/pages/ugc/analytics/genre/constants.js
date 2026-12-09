@@ -53,7 +53,6 @@ export const AI_FILTER_KEYS = [
 export function normalizeFilters(filters) {
   const next = { ...filters };
   if (next.platform === 'instagram') next.officialCategory = '';
-  if (next.platform === 'youtube' || next.officialCategory) AI_FILTER_KEYS.forEach((key) => { next[key] = ''; });
   return next;
 }
 
