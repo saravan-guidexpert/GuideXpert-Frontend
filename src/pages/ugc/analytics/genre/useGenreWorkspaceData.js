@@ -24,6 +24,8 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
   const pollSeq = useRef(0);
   const pollBusy = useRef(false);
   const authStopped = useRef(false);
+  // The discovery request last sent, so the URL change that follows applying filters does not send it again.
+  const discoveryRequested = useRef('');
 
   const refreshQueue = useCallback(() => {
     setLoadingQueue(true);
@@ -82,10 +84,17 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
     };
   }, [loadDiscovery]);
 
+  // The workspace is read again only when a filter it uses changes, not for discovery-only filters.
+  const workspaceRequest = useMemo(() => JSON.stringify(workspaceQuery(filters)), [filters, workspaceQuery]);
+  const currentWorkspaceRequest = useRef(workspaceRequest);
+  useEffect(() => {
+    currentWorkspaceRequest.current = workspaceRequest;
+  }, [workspaceRequest]);
+
   useEffect(() => {
     let active = true;
     setLoadingWorkspace(true);
-    getUgcGenreWorkspace(workspaceQuery(filters)).then((result) => {
+    getUgcGenreWorkspace(JSON.parse(workspaceRequest)).then((result) => {
       if (!active) return;
       setWorkspace(result);
       setLoadingWorkspace(false);
@@ -93,7 +102,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
     return () => {
       active = false;
     };
-  }, [filters, workspaceQuery]);
+  }, [workspaceRequest]);
 
   function applyQueueResult(result, seq) {
     if (pollSeq.current !== seq) return;
@@ -133,12 +142,14 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
     const seq = pollSeq.current + 1;
     pollSeq.current = seq;
     setMonitor((current) => ({ ...current, refreshing: current.phase !== 'loading' }));
+    const request = JSON.stringify(workspaceQuery(filtersForRead));
     return Promise.all([
       getUgcGenreQueue(),
-      getUgcGenreWorkspace(workspaceQuery(filtersForRead)),
+      getUgcGenreWorkspace(JSON.parse(request)),
     ]).then(([queueResult, workspaceResult]) => {
       if (pollSeq.current !== seq) return null;
-      if (workspaceResult && workspaceResult.success !== false) setWorkspace(workspaceResult);
+      // Filters changed while this poll was in flight: its workspace answers the previous filters.
+      if (workspaceResult && workspaceResult.success !== false && request === currentWorkspaceRequest.current) setWorkspace(workspaceResult);
       applyQueueResult(queueResult, seq);
       return queueResult;
     }).catch(() => {
@@ -194,15 +205,25 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
   useEffect(() => {
     if (!loadDiscovery) return undefined;
     const hasAny = Object.values(filters).some(Boolean);
-    if (!hasAny) return undefined;
+    if (!hasAny) {
+      discoveryRequested.current = '';
+      return undefined;
+    }
+    const request = JSON.stringify(discoveryQuery(filters));
+    // Applying these filters already sent this request; the URL change that followed must not send it twice.
+    if (request === discoveryRequested.current) return undefined;
+    discoveryRequested.current = request;
     const seq = discoverySeq.current + 1;
     discoverySeq.current = seq;
     let active = true;
-    getUgcGenreDiscovery(discoveryQuery(filters)).then((result) => {
+    let settled = false;
+    getUgcGenreDiscovery(JSON.parse(request)).then((result) => {
+      settled = true;
       if (active && discoverySeq.current === seq) setDiscovery(result);
     });
     return () => {
       active = false;
+      if (!settled && discoveryRequested.current === request) discoveryRequested.current = '';
     };
   }, [loadDiscovery, filters, discoveryQuery]);
 
@@ -220,10 +241,13 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
     discoverySeq.current = seq;
     const hasAny = Object.values(nextFilters).some((v) => String(v || '').trim() !== '');
     if (!hasAny) {
+      discoveryRequested.current = '';
       setDiscovery(null);
       return;
     }
-    getUgcGenreDiscovery(discoveryQuery(nextFilters)).then((result) => {
+    const request = JSON.stringify(discoveryQuery(nextFilters));
+    discoveryRequested.current = request;
+    getUgcGenreDiscovery(JSON.parse(request)).then((result) => {
       if (discoverySeq.current === seq) setDiscovery(result);
     });
   }
@@ -233,6 +257,7 @@ export function useGenreWorkspaceData({ loadDiscovery = false, pollMonitor = fal
     Object.keys(EMPTY_FILTERS).forEach((key) => next.delete(key));
     next.delete('page');
     discoverySeq.current += 1;
+    discoveryRequested.current = '';
     setParams(next);
     setDiscovery(null);
   }
