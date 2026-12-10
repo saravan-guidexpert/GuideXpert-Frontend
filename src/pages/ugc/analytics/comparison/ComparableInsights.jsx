@@ -45,7 +45,7 @@ export default function ComparableInsights({ report }) {
         </span>
         <div>
           <strong>Overall ranking · {humanize(overall?.status || 'unsupported')}</strong>
-          <p>{overall?.reason || 'No overall influencer ranking or campaign score is calculated.'}</p>
+          <p>{overall?.reason || 'No overall creator ranking or campaign score is calculated.'}</p>
         </div>
       </div>
 

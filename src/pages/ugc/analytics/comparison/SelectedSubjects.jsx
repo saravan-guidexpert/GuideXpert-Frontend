@@ -21,13 +21,13 @@ export default function SelectedSubjects({
   const atLimit = subjects.length >= MAX_SUBJECTS;
 
   return (
-    <section className="ugc-cmp-roster" aria-label="Selected influencers">
+    <section className="ugc-cmp-roster" aria-label="Selected creators">
       <div className="ugc-cmp-roster-head">
         <div className="ugc-cmp-roster-title">
           <span className="ugc-cmp-roster-eyebrow">Comparison set</span>
           <strong>
             {subjects.length} of {MAX_SUBJECTS}
-            <span> influencers selected</span>
+            <span> creators selected</span>
           </strong>
         </div>
         <div className="ugc-cmp-roster-tools">
@@ -96,14 +96,14 @@ export default function SelectedSubjects({
               <LuPlus size={16} />
             </span>
             <span>
-              <strong>Add influencer</strong>
+              <strong>Add creator</strong>
               <span>{subjects.length ? 'Creator or single account' : 'Start with a creator or account'}</span>
             </span>
           </button>
         ) : (
           <div className="ugc-cmp-roster-limit" role="status">
             <strong>Maximum reached</strong>
-            <span>Remove an influencer to add another.</span>
+            <span>Remove a creator to add another.</span>
           </div>
         )}
       </div>

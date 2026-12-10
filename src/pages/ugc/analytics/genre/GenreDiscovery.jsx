@@ -142,7 +142,7 @@ function DiscoveryResults({ discovery, content, youtubeContent, influencers, rec
       ) : discovery ? (
         <div className="ugc-discovery-empty" role="status">
           <strong>Discovery is unavailable</strong>
-          <p>Influencer discovery is not available on this API process. No influencer was labeled.</p>
+          <p>Creator discovery is not available on this API process. No creator was labeled.</p>
         </div>
       ) : null}
 

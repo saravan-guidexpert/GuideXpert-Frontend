@@ -69,7 +69,7 @@ export default function InfluencerInspectorDrawer({
   const accounts = creator?.accounts || (account ? [account] : []);
   const primary = account || creator?.primaryInstagram || accounts[0] || null;
   const ig = (account?.platform === 'instagram' ? account : null) || creator?.primaryInstagram || null;
-  const displayName = creator?.displayName || primary?.displayName || primary?.username || 'Influencer';
+  const displayName = creator?.displayName || primary?.displayName || primary?.username || 'Creator';
   const creatorId = creator?.id || primary?.creatorId;
   const isArchived = (creator?.status === 'archived') || (primary?.status === 'archived');
   const anyVerified = accounts.some((a) => a.identityStatus === 'verified');
@@ -104,7 +104,7 @@ export default function InfluencerInspectorDrawer({
               verified={anyVerified}
             />
             <div>
-              <p className="ugc-inf-kicker">Influencer details</p>
+              <p className="ugc-inf-kicker">Creator details</p>
               <h2 id="ugc-inspector-title">{displayName}</h2>
               {organization ? <p className="ugc-inspector-org">{organization}</p> : null}
             </div>
@@ -239,7 +239,7 @@ export default function InfluencerInspectorDrawer({
             <div className="ugc-inspector-actions">
               {creatorId ? (
                 <Link className="ugc-btn is-primary" to={`/ugc/admin/creators/${creatorId}`}>
-                  Open influencer <LuArrowUpRight size={14} aria-hidden="true" />
+                  Open creator <LuArrowUpRight size={14} aria-hidden="true" />
                 </Link>
               ) : null}
               {primary ? (

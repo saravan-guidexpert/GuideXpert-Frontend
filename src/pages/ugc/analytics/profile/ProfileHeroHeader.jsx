@@ -178,7 +178,7 @@ export default function ProfileHeroHeader({
       <div className="ugc-p3-crumbrow">
         <Link className="ugc-p3-back" to="/ugc/admin/influencers">
           <LuArrowLeft size={14} aria-hidden="true" />
-          <span>All influencers</span>
+          <span>All creators</span>
         </Link>
         <div className="ugc-p3-top-actions">
           {accounts.length > 1 && account ? (

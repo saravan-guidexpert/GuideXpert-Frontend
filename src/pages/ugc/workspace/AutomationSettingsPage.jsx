@@ -38,7 +38,7 @@ const AUDIT_LABELS = {
   resumed: 'Automation resumed',
   emergency_stop: 'Emergency stop turned on',
   emergency_resume: 'Emergency stop turned off',
-  account_sync_changed: 'Influencer collection changed',
+  account_sync_changed: 'Creator collection changed',
 };
 
 function usd(value) {
@@ -208,7 +208,7 @@ export default function AutomationSettingsPage() {
       </div>
 
       <div className="ops-grid-equal">
-        <OpsSurface title="Instagram sync" meta="Latest 5 posts per influencer">
+        <OpsSurface title="Instagram sync" meta="Latest 5 posts per creator">
           <OpsRows rows={[
             { label: 'Schedule', value: (schedule.windows || []).length ? schedule.windows.map((w) => `${String(w.hour).padStart(2, '0')}:${String(w.minute || 0).padStart(2, '0')}`).join(' and ') + ' IST' : '06:00 and 16:00 IST', tone: 'muted' },
             { label: 'Window open now', value: schedule.windowOpen ? `${words(schedule.windowOpen.name)}, closes ${time(schedule.windowOpen.closesAt)}` : 'No', tone: schedule.windowOpen ? 'ok' : 'muted' },
@@ -244,13 +244,13 @@ export default function AutomationSettingsPage() {
         </OpsSurface>
       </div>
 
-      <OpsSurface title="Influencers" meta={`${formatNumber(accounts.syncing || 0)} syncing · ${formatNumber(accounts.paused || 0)} paused · ${formatNumber(accounts.total || 0)} total`}>
+      <OpsSurface title="Creators" meta={`${formatNumber(accounts.syncing || 0)} syncing · ${formatNumber(accounts.paused || 0)} paused · ${formatNumber(accounts.total || 0)} total`}>
         {(accounts.rows || []).length ? (
           <div className="ops-table-wrap">
             <table className="ops-table">
               <thead>
                 <tr>
-                  <th>Influencer</th>
+                  <th>Creator</th>
                   <th>Automatic collection</th>
                   <th>Last success</th>
                   <th>Next</th>
@@ -275,8 +275,8 @@ export default function AutomationSettingsPage() {
                             type="button"
                             className="ops-btn is-ghost"
                             disabled={busy}
-                            aria-label={`${state.action.label} ${row.handle || row.creatorName || 'influencer'}`}
-                            onClick={() => run(() => putUgcAutomationAccount(row.accountId, state.action.body), `${row.handle || row.creatorName || 'Influencer'}: ${state.action.label.toLowerCase()} saved.`)}
+                            aria-label={`${state.action.label} ${row.handle || row.creatorName || 'creator'}`}
+                            onClick={() => run(() => putUgcAutomationAccount(row.accountId, state.action.body), `${row.handle || row.creatorName || 'Creator'}: ${state.action.label.toLowerCase()} saved.`)}
                           >{state.action.label}</button>
                         ) : null}
                       </td>
@@ -286,10 +286,10 @@ export default function AutomationSettingsPage() {
               </tbody>
             </table>
           </div>
-        ) : <OpsEmpty>No verified influencers are registered yet.</OpsEmpty>}
+        ) : <OpsEmpty>No verified creators are registered yet.</OpsEmpty>}
       </OpsSurface>
 
-      <OpsSurface title="Historical collection" meta="Chosen when an influencer is added">
+      <OpsSurface title="Historical collection" meta="Chosen when a creator is added">
         {(historical.active || []).length || (historical.recent || []).length ? (
           <div className="ops-table-wrap">
             <table className="ops-table">

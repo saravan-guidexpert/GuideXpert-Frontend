@@ -321,10 +321,11 @@ describe('Unified Influencer Management Workspace', () => {
   it('removes Creators from the sidebar and redirects legacy /creators URLs preserving query params', async () => {
     seedDefaultFixtures();
     renderWorkspace('/ugc/admin/creators?q=ananya&platform=instagram');
-    expect(await screen.findByRole('heading', { name: 'Influencers' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Creators' })).toBeInTheDocument();
     expect(screen.getByTestId('location-probe')).toHaveTextContent('/ugc/admin/influencers?q=ananya&platform=instagram');
-    expect(screen.getByRole('link', { name: 'Influencers' })).toHaveAttribute('href', '/ugc/admin/influencers');
-    expect(screen.queryByRole('link', { name: 'Creators' })).not.toBeInTheDocument();
+    const creatorLinks = screen.getAllByRole('link', { name: 'Creators' });
+    expect(creatorLinks).toHaveLength(1);
+    expect(creatorLinks[0]).toHaveAttribute('href', '/ugc/admin/influencers');
   });
 
   it('redirects /ugc-admin/manage directly to /ugc/admin/influencers', async () => {
@@ -405,7 +406,7 @@ describe('Unified Influencer Management Workspace', () => {
     renderWorkspace('/ugc/admin/influencers');
     await screen.findByText('Rohan Talks');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add influencer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add creator' }));
     const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Existing creator' }));
     fireEvent.change(within(dialog).getByLabelText('Existing creator'), { target: { value: 'c-ig-only' } });
@@ -430,7 +431,7 @@ describe('Unified Influencer Management Workspace', () => {
     renderWorkspace('/ugc/admin/influencers');
     await screen.findByText('Ananya Studio');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add influencer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add creator' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create creator without social account' }));
     fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Campus Brand' } });
     fireEvent.change(screen.getByLabelText('Organization or brand'), { target: { value: 'NIAT' } });
@@ -588,13 +589,13 @@ describe('Unified Influencer Management Workspace', () => {
     await screen.findByText('Ananya Studio');
 
     // New creator with organizationName
-    fireEvent.click(screen.getByRole('button', { name: 'Add influencer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add creator' }));
     let dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Display name'), { target: { value: 'Neha Sharma' } });
     fireEvent.change(within(dialog).getByLabelText('Organization or brand'), { target: { value: 'PrepHub' } });
     fireEvent.change(within(dialog).getByLabelText(/Instagram username/), { target: { value: 'neha_prep' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Review account' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Register influencer' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Register creator' }));
 
     await waitFor(() => {
       expect(mockApi.registerUgcInfluencer).toHaveBeenCalledWith(expect.objectContaining({
@@ -612,13 +613,13 @@ describe('Unified Influencer Management Workspace', () => {
       success: true,
       data: { account: { id: 'ig-linked', creatorId: 'c-ig-only', onboardingStage: 'pending_verification' } },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add influencer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add creator' }));
     dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Existing creator' }));
     fireEvent.change(within(dialog).getByLabelText('Existing creator'), { target: { value: 'c-ig-only' } });
     fireEvent.change(within(dialog).getByLabelText(/Instagram username/), { target: { value: 'rohan_second' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Review account' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Register influencer' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Register creator' }));
 
     await waitFor(() => {
       expect(mockApi.registerUgcInfluencer).toHaveBeenCalledWith(expect.objectContaining({
@@ -669,7 +670,7 @@ describe('Unified Influencer Management Workspace', () => {
     });
 
     renderWorkspace('/ugc/admin/influencers');
-    const summary = await screen.findByRole('region', { name: 'Influencer summary' });
+    const summary = await screen.findByRole('region', { name: 'Creator summary' });
     expect(within(summary).getByText('Registered accounts')).toBeInTheDocument();
     expect(within(summary).getByText('150')).toBeInTheDocument();
     expect(within(summary).getByText('Active across 95 creators')).toBeInTheDocument();
@@ -729,7 +730,7 @@ describe('Unified Influencer Management Workspace', () => {
     });
 
     renderWorkspace('/ugc/admin/influencers');
-    const summary = await screen.findByRole('region', { name: 'Influencer summary' });
+    const summary = await screen.findByRole('region', { name: 'Creator summary' });
     expect(within(summary).getAllByText('0').length).toBe(6);
     expect(within(summary).getAllByText('0% of registered').length).toBe(2);
     expect(within(summary).getByText('0 IG · 0 YT')).toBeInTheDocument();
@@ -793,7 +794,7 @@ describe('Unified Influencer Management Workspace', () => {
     fireEvent.click(within(popover).getByRole('button', { name: 'Apply filters' }));
 
     // Filtered empty state when combination has no match + removable chips
-    expect(await screen.findByRole('heading', { name: 'No matching influencers' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No matching creators' })).toBeInTheDocument();
     const chipList = screen.getByRole('list', { name: 'Active filters' });
     expect(within(chipList).getByText(/Verification:/)).toBeInTheDocument();
     expect(within(chipList).getByText(/Priority:/)).toBeInTheDocument();
@@ -835,7 +836,7 @@ describe('Unified Influencer Management Workspace', () => {
     });
 
     renderWorkspace('/ugc/admin/influencers');
-    const summary = await screen.findByRole('region', { name: 'Influencer summary' });
+    const summary = await screen.findByRole('region', { name: 'Creator summary' });
     expect(within(summary).getAllByText('Unavailable').length).toBe(6);
     expect(within(summary).queryByText('99')).not.toBeInTheDocument();
     expect(within(summary).queryByText('88')).not.toBeInTheDocument();

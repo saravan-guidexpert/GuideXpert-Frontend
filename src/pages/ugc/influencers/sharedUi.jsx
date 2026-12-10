@@ -122,7 +122,7 @@ export function ActionMenu({ name, busy = false, meta = null, children }) {
   );
 }
 
-export function WorkspaceDialog({ kicker = 'Influencer', title, note, onClose, children }) {
+export function WorkspaceDialog({ kicker = 'Creator', title, note, onClose, children }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   useEffect(() => {

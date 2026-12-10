@@ -20,7 +20,7 @@ function EmptyComparison({ subjects, onAdd }) {
       <span className="ugc-cmp-empty-icon" aria-hidden="true">
         <LuColumns3 size={25} />
       </span>
-      <strong>{empty ? 'Build your comparison' : 'One more influencer required'}</strong>
+      <strong>{empty ? 'Build your comparison' : 'One more creator required'}</strong>
       <p>
         {empty
           ? 'Choose two to five creators or single accounts. Each subject keeps one colour across every panel.'
@@ -28,7 +28,7 @@ function EmptyComparison({ subjects, onAdd }) {
       </p>
       <button type="button" className="ugc-cmp-btn is-lavender" onClick={onAdd}>
         <LuPlus size={14} aria-hidden="true" />
-        Add influencer
+        Add creator
       </button>
       <span className="ugc-cmp-empty-meta">
         {subjects.length} of {MAX_SUBJECTS} selected

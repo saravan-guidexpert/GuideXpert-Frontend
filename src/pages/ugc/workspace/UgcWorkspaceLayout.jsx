@@ -38,7 +38,7 @@ const GROUPS = [
     label: 'Workspace',
     items: [
       { to: '/ugc/admin', label: 'Overview', icon: LuLayoutDashboard, end: true },
-      { to: '/ugc/admin/influencers', label: 'Influencers', icon: LuBadgeCheck },
+      { to: '/ugc/admin/influencers', label: 'Creators', icon: LuBadgeCheck },
     ],
   },
   {
@@ -70,10 +70,10 @@ const GROUPS = [
 ];
 
 const TITLES = [
-  [/\/ugc\/admin\/influencers\/[^/]+$/, 'Influencer profile'],
-  [/\/ugc\/admin\/influencers$/, 'Influencers'],
-  [/\/ugc\/admin\/creators\/[^/]+$/, 'Influencer profile'],
-  [/\/ugc\/admin\/creators$/, 'Influencers'],
+  [/\/ugc\/admin\/influencers\/[^/]+$/, 'Creator profile'],
+  [/\/ugc\/admin\/influencers$/, 'Creators'],
+  [/\/ugc\/admin\/creators\/[^/]+$/, 'Creator profile'],
+  [/\/ugc\/admin\/creators$/, 'Creators'],
   [/\/ugc\/admin\/instagram$/, 'Instagram'],
   [/\/ugc\/admin\/youtube$/, 'YouTube'],
   [/\/ugc\/admin\/accounts\/[^/]+$/, 'Account analytics'],
@@ -98,7 +98,7 @@ function titleFor(pathname) {
 function crumbsFor(pathname) {
   const current = titleFor(pathname);
   if (/\/ugc\/admin\/(creators|influencers)\/[^/]+$/.test(pathname)) {
-    return { parent: 'Influencers', current };
+    return { parent: 'Creators', current };
   }
   let best = null;
   for (const group of GROUPS) {

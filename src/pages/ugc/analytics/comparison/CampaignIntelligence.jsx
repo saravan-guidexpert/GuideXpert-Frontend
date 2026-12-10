@@ -19,7 +19,7 @@ export default function CampaignIntelligence({
   ].filter(Boolean);
 
   let availability = 'Live execution stays disabled until UGC_AI_COMPARISON_ENABLED and financial admission allow it.';
-  if (!ready) availability = 'Select at least two influencers before generating AI analysis.';
+  if (!ready) availability = 'Select at least two creators before generating AI analysis.';
   else if (aiBusy) availability = 'Generating AI comparison…';
   else if (aiMeta?.cached || aiMeta?.fromHistory) availability = 'Latest response reused a stored report. Zero AI expenditure.';
   else if (aiMeta?.mayIncurAiExpenditure) availability = 'This request may incur AI expenditure when live execution is enabled.';

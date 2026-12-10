@@ -66,7 +66,7 @@ export function AccountComparison({ accounts, zone, onPage, onExpand, preview = 
       action={preview && <button type="button" onClick={onExpand}>All accounts <LuArrowUpRight /></button>}>
       {!rows.length ? <Empty>No tracked accounts in this scope.</Empty> : (
         <table className="igx-table">
-          <thead><tr>{['Influencer / account', 'Followers', 'Collected', 'Reported', 'Published', 'Mean engagement', 'Views', 'Latest observation', 'Analytics'].map((name) => <th scope="col" key={name}>{name}</th>)}</tr></thead>
+          <thead><tr>{['Creator / account', 'Followers', 'Collected', 'Reported', 'Published', 'Mean engagement', 'Views', 'Latest observation', 'Analytics'].map((name) => <th scope="col" key={name}>{name}</th>)}</tr></thead>
           <tbody>{rows.map((row) => (
             <tr key={row.id}>
               <th scope="row"><Identity row={row} /></th>

@@ -59,7 +59,7 @@ export default function KpiSummaryGrid({
 }) {
   if (loading && !overview) {
     return (
-      <section className="ugc-kpi-strip" role="status" aria-label="Loading influencer KPIs">
+      <section className="ugc-kpi-strip" role="status" aria-label="Loading creator KPIs">
         {[0, 1, 2, 3, 4, 5].map((index) => (
           <div key={index} className="ugc-kpi-cell is-skeleton" aria-hidden="true">
             <span className="ugc-kpi-skel-line is-sm" />
@@ -78,7 +78,7 @@ export default function KpiSummaryGrid({
     }
     return (
       <div className="ugc-kpi-unavailable-wrap">
-        <section className="ugc-kpi-strip" aria-label="Influencer summary">
+        <section className="ugc-kpi-strip" aria-label="Creator summary">
           {[
             ['Registered accounts', <LuLayers key="i" size={15} aria-hidden="true" />],
             ['Instagram accounts', <InstagramLogo key="i" size={15} />],
@@ -120,7 +120,7 @@ export default function KpiSummaryGrid({
     : 'Unique stored items';
 
   return (
-    <section className="ugc-kpi-strip" aria-label="Influencer summary">
+    <section className="ugc-kpi-strip" aria-label="Creator summary">
       <button
         type="button"
         className={`ugc-kpi-cell is-interactive${allAccountsActive ? ' is-active' : ''}`}

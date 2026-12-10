@@ -428,7 +428,7 @@ export default function CreatorStudio({
   const managementSections = new Set(['accounts', 'collection', 'settings']);
   const canRenderWithoutAnalytics = Boolean(creatorRecord && (managementSections.has(requested) || !selected));
   const section = (!selected && creatorRecord && requested !== 'genres' && !managementSections.has(requested)) ? 'accounts' : requested;
-  const effectiveName = creatorName || creatorRecord?.displayName || 'Influencer';
+  const effectiveName = creatorName || creatorRecord?.displayName || 'Creator';
 
   const sectionMeta = {
     overview: ['Performance overview', 'Stored observations across collected posts'],

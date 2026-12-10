@@ -74,7 +74,7 @@ export default function ComparisonOverview({ report, subjects }) {
           <h2>Observed at a glance</h2>
         </div>
         <span className="ugc-cmp-overview-count">
-          {rows.length} {rows.length === 1 ? 'influencer' : 'influencers'} · Stored evidence
+          {rows.length} {rows.length === 1 ? 'creator' : 'creators'} · Stored evidence
         </span>
       </div>
 

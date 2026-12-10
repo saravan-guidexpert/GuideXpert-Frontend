@@ -103,7 +103,7 @@ describe('4-step influencer onboarding wizard', () => {
     expect(screen.getByText(/Provider & AI model usage charges apply where applicable/)).toBeInTheDocument();
     expect(registerUgcInfluencer).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Register creator' }));
     await waitFor(() => {
       expect(registerUgcInfluencer).toHaveBeenCalledWith(expect.objectContaining({
         identity: '@New.Creator',
@@ -147,7 +147,7 @@ describe('4-step influencer onboarding wizard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Review account' }));
     expect(screen.getByText('Manual only')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Register creator' }));
 
     await waitFor(() => {
       expect(registerUgcInfluencer).toHaveBeenCalledWith(expect.objectContaining({
@@ -191,7 +191,7 @@ describe('4-step influencer onboarding wizard', () => {
     renderWizard();
     fireEvent.change(screen.getByLabelText(/Instagram username/), { target: { value: 'missing.creator' } });
     fireEvent.click(screen.getByRole('button', { name: 'Review account' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Register creator' }));
     await screen.findByText('Waiting for verification');
 
     fireEvent.click(screen.getByRole('button', { name: 'Request verification' }));
@@ -241,7 +241,7 @@ describe('4-step influencer onboarding wizard', () => {
     renderWizard();
     fireEvent.change(screen.getByLabelText(/Instagram username/), { target: { value: 'pause.creator' } });
     fireEvent.click(screen.getByRole('button', { name: 'Review account' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Register influencer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Register creator' }));
     await screen.findByText('Waiting for verification');
 
     fireEvent.click(screen.getByRole('button', { name: 'Request verification' }));

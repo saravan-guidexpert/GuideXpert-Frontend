@@ -160,11 +160,11 @@ describe('comparison workspace', () => {
     })
 
     renderPage()
-    expect(await screen.findByRole('heading', { name: 'Compare influencers.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Compare creators.' })).toBeInTheDocument()
     expect(postUgcComparisonAi).not.toHaveBeenCalled()
     expect(postUgcComparisonRefresh).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Add influencer/ })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: /Add creator/ })[0])
     fireEvent.click(await screen.findByRole('button', { name: 'Add Alpha' }))
     fireEvent.click(screen.getByRole('button', { name: 'Expand accounts for Beta' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add youtube beta' }))
@@ -175,7 +175,7 @@ describe('comparison workspace', () => {
     fireEvent.change(screen.getByLabelText('Search by name or handle'), { target: { value: 'alpha' } })
     await waitFor(() => expect(listUgcAnalyticsCreators).toHaveBeenCalledWith(expect.objectContaining({ q: 'alpha' }), undefined, expect.any(Object)))
     expect(postUgcComparisonAi).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Close add influencer dialog' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Close add creator dialog' }))
 
     fireEvent.click(screen.getByRole('tab', { name: 'Discovery' }))
     fireEvent.click(screen.getByRole('button', { name: 'Run discovery' }))

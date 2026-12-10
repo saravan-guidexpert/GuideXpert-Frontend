@@ -929,7 +929,7 @@ export function ProviderSettingsPage() {
               </OpsTechnicalDetails>
             </OpsSurface>
 
-            <OpsSurface title="Collection options" meta="Chosen per influencer">
+            <OpsSurface title="Collection options" meta="Chosen per creator">
               <OpsRows rows={[
                 { label: 'Latest 5 posts', value: 'Automatic, twice a day', tone: 'ok' },
                 { label: 'All historical posts', value: 'You confirm the scope. Batches with checkpoints.', tone: 'muted' },

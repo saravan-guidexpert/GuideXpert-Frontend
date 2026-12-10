@@ -163,7 +163,7 @@ function Attention({ data }) {
       {data.attention.rows.length ? <ul className="igx-attention">{data.attention.rows.map((row) => (
         <li key={row.id}><Link to={accountPath(row.id)}>{row.name}</Link><span>{row.conditions.join(' · ')}</span></li>
       ))}</ul> : <Empty>No recorded attention conditions.</Empty>}
-      <Link to="/ugc/admin/influencers">Influencer management</Link>
+      <Link to="/ugc/admin/influencers">Creator management</Link>
     </Panel>
   );
 }

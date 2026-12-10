@@ -299,7 +299,7 @@ export default function InfluencerManagement() {
       const creatorsFailed = creatorsRes && !creatorsRes.success;
       if (infFailed && creatorsFailed) {
         setBundle(null);
-        setError(infRes?.message || creatorsRes?.message || 'The influencer directory could not be loaded.');
+        setError(infRes?.message || creatorsRes?.message || 'The creator directory could not be loaded.');
         setLoadedKey(fetchKey);
         return;
       }
@@ -464,7 +464,7 @@ export default function InfluencerManagement() {
       <header className="ugc-inf-head">
         <div>
           <p className="ugc-eyebrow">Creator operations</p>
-          <h1>Influencers<span className="ugc-inf-period" aria-hidden="true">.</span></h1>
+          <h1>Creators<span className="ugc-inf-period" aria-hidden="true">.</span></h1>
           <p>Manage creator accounts, content collection, verification and monitoring.</p>
         </div>
         <button
@@ -472,7 +472,7 @@ export default function InfluencerManagement() {
           className="ugc-btn is-primary"
           onClick={() => { setOnboardingState({ initialCreator: null }); setNotice(''); setError(''); }}
         >
-          <LuPlus size={15} aria-hidden="true" /> Add influencer
+          <LuPlus size={15} aria-hidden="true" /> Add creator
         </button>
       </header>
 
@@ -508,7 +508,7 @@ export default function InfluencerManagement() {
           <div className="ugc-unified-title-row">
             <div>
               <h2 id="ugc-inf-directory-title">
-                {view === 'directory' ? 'Influencer directory' : view === 'accounts' ? 'Connected accounts' : 'Tracking & monitoring'}
+                {view === 'directory' ? 'Creator directory' : view === 'accounts' ? 'Connected accounts' : 'Tracking & monitoring'}
               </h2>
               <p>{bundle ? `${formatNumber(totalCount)} ${totalCount === 1 ? 'record' : 'records'}` : 'Loading'}</p>
             </div>
@@ -657,8 +657,8 @@ export default function InfluencerManagement() {
         </form>
 
         {awaitingDirectory ? (
-          <div className="ugc-table-wrap ugc-skel-table-wrap" role="status" aria-label="Loading influencers">
-            <p className="ugc-sr">Loading influencers</p>
+          <div className="ugc-table-wrap ugc-skel-table-wrap" role="status" aria-label="Loading creators">
+            <p className="ugc-sr">Loading creators</p>
             {Array.from({ length: 5 }, (_, idx) => (
               <div key={idx} className="ugc-skel-row">
                 <div className="ugc-skel-id">
@@ -680,11 +680,11 @@ export default function InfluencerManagement() {
 
         {!awaitingDirectory && activeItems.length === 0 ? (
           <div className="ugc-state">
-            <h3>{filtersActive ? 'No matching influencers' : (error ? 'Unable to load directory' : 'No influencers registered')}</h3>
+            <h3>{filtersActive ? 'No matching creators' : (error ? 'Unable to load directory' : 'No creators registered')}</h3>
             <p>
               {filtersActive
                 ? 'Adjust your filters or search query to view matching accounts.'
-                : (error || 'Add an influencer to start tracking creator accounts and content.')}
+                : (error || 'Add a creator to start tracking creator accounts and content.')}
             </p>
             {filtersActive ? (
               <button type="button" className="ugc-btn" onClick={resetAllFilters}>Clear filters</button>
@@ -694,7 +694,7 @@ export default function InfluencerManagement() {
                 className="ugc-btn is-primary"
                 onClick={() => { setOnboardingState({ initialCreator: null }); setNotice(''); setError(''); }}
               >
-                <LuPlus size={15} aria-hidden="true" /> Add influencer
+                <LuPlus size={15} aria-hidden="true" /> Add creator
               </button>
             ) : null)}
           </div>
@@ -752,7 +752,7 @@ export default function InfluencerManagement() {
 
         <footer className="ugc-pager">
           <p>{bundle ? `Showing ${formatNumber(totalCount)} results` : 'Showing results'}</p>
-          <nav className="ugc-pager-controls" aria-label="Influencer pagination">
+          <nav className="ugc-pager-controls" aria-label="Creator pagination">
             <button type="button" className="ugc-btn" disabled={currentPage <= 1 || loading} onClick={() => write({ page: currentPage - 1 })}>Previous</button>
             <span>{currentPage} of {bundle ? pages : '…'}</span>
             <button type="button" className="ugc-btn" disabled={!bundle || currentPage >= pages || loading} onClick={() => write({ page: currentPage + 1 })}>Next</button>
@@ -899,13 +899,13 @@ function EditInfluencer({ row, onClose, onSaved }) {
     });
     setSaving(false);
     if (!response?.success) {
-      setError(response?.message || 'The influencer was not updated.');
+      setError(response?.message || 'The creator was not updated.');
       return;
     }
-    onSaved('Influencer details were updated.');
+    onSaved('Creator details were updated.');
   }
   return (
-    <WorkspaceDialog title={`Edit @${row.username || 'influencer'}`} onClose={onClose}>
+    <WorkspaceDialog title={`Edit @${row.username || 'creator'}`} onClose={onClose}>
       <form className="ugc-inf-form" onSubmit={onSubmit}>
         <label className="ugc-field-block"><span>Display name</span><input name="displayName" defaultValue={row.displayName} /></label>
         <label className="ugc-field-block"><span>Tags</span><input name="tags" defaultValue={(row.tags || []).join(', ')} /></label>
@@ -942,12 +942,12 @@ function ScheduleInfluencer({ row, onClose, onSaved }) {
       setError(response?.message || 'The schedule was not saved.');
       return;
     }
-    onSaved(response.data?.message || (on ? 'Automatic collection is on. The latest posts are collected at 6:00 AM and 4:00 PM IST.' : 'Automatic collection is off for this influencer.'));
+    onSaved(response.data?.message || (on ? 'Automatic collection is on. The latest posts are collected at 6:00 AM and 4:00 PM IST.' : 'Automatic collection is off for this creator.'));
   }
   return (
     <WorkspaceDialog
-      title={`Schedule @${row.username || 'influencer'}`}
-      note={row.platform === 'youtube' ? 'YouTube synchronization runs at 6:00 AM and 4:00 PM IST after initial collection.' : 'Verified influencers are collected automatically at 6:00 AM and 4:00 PM IST.'}
+      title={`Schedule @${row.username || 'creator'}`}
+      note={row.platform === 'youtube' ? 'YouTube synchronization runs at 6:00 AM and 4:00 PM IST after initial collection.' : 'Verified creators are collected automatically at 6:00 AM and 4:00 PM IST.'}
       onClose={onClose}
     >
       <form className="ugc-inf-form" onSubmit={onSubmit}>

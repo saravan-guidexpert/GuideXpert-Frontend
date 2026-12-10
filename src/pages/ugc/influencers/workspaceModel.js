@@ -244,7 +244,7 @@ export function buildUnifiedCreators({
       if (!grouped.has(cid)) {
         grouped.set(cid, {
           id: cid,
-          displayName: row.displayName || row.username || 'Unnamed influencer',
+          displayName: row.displayName || row.username || 'Unnamed creator',
           organizationName: '',
           notes: row.managementNotes || '',
           status: row.status === 'archived' ? 'archived' : 'active',

@@ -90,7 +90,7 @@ export default function AddInfluencerDialog({
     const outcome = onToggleSubject(token);
     if (outcome && outcome.ok === false) {
       setNotice(outcome.reason === 'limit'
-        ? `A comparison holds up to ${MAX_SUBJECTS} influencers. Remove one before adding ${label}.`
+        ? `A comparison holds up to ${MAX_SUBJECTS} creators. Remove one before adding ${label}.`
         : `${label} belongs to a creator that is already in this comparison. Remove the existing scope first.`);
       return;
     }
@@ -109,7 +109,7 @@ export default function AddInfluencerDialog({
       <button
         type="button"
         className="ugc-cmp-dialog-backdrop"
-        aria-label="Close add influencer"
+        aria-label="Close add creator"
         onClick={closeDialog}
       />
       <div
@@ -121,10 +121,10 @@ export default function AddInfluencerDialog({
         <header className="ugc-cmp-dialog-head">
           <div>
             <span className="ugc-cmp-eyebrow">Creator directory</span>
-            <h2 id="cmp-add-influencer-title">Add influencer</h2>
+            <h2 id="cmp-add-influencer-title">Add creator</h2>
             <p>Compare a full creator or one linked account. Creator scope and account scope are never combined.</p>
           </div>
-          <button type="button" className="ugc-cmp-icon-button" aria-label="Close add influencer dialog" onClick={closeDialog}>
+          <button type="button" className="ugc-cmp-icon-button" aria-label="Close add creator dialog" onClick={closeDialog}>
             <LuX size={16} aria-hidden="true" />
           </button>
         </header>
@@ -298,7 +298,7 @@ export default function AddInfluencerDialog({
         <footer className="ugc-cmp-dialog-foot">
           <span className="ugc-cmp-dialog-foot-note">
             {atLimit
-              ? `Maximum of ${MAX_SUBJECTS} influencers reached.`
+              ? `Maximum of ${MAX_SUBJECTS} creators reached.`
               : 'Missing metrics stay distinct from zero after selection.'}
           </span>
           <div>

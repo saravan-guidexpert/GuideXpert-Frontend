@@ -532,7 +532,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
       setRegistration(null);
       setError(response.status === 404
         ? 'Registration is prepared, but the running API has not loaded it. Nothing was verified or collected.'
-        : (response.message || 'The influencer was not registered.'));
+        : (response.message || 'The creator was not registered.'));
       return;
     }
     const account = response.data.account;
@@ -638,10 +638,10 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
         <header className="ugc-inf-dialog-head">
           <div>
             <p className="ugc-inf-kicker">
-              {initialCreator ? `Link account to ${initialCreator.displayName}` : 'Influencer onboarding'}
+              {initialCreator ? `Link account to ${initialCreator.displayName}` : 'Creator onboarding'}
             </p>
             <h2 id="ugc-onboard-title">
-              {initialCreator ? 'Link platform account' : 'Add influencer'}
+              {initialCreator ? 'Link platform account' : 'Add creator'}
               <span className="ugc-inf-period" aria-hidden="true">.</span>
             </h2>
           </div>
@@ -785,7 +785,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                               value={displayName}
                               onChange={(event) => setDisplayName(event.target.value)}
                               required={platform === 'youtube'}
-                              placeholder="Creator or influencer name"
+                              placeholder="Creator name"
                             />
                           </label>
                           <label className="ugc-field-block"><span>Organization or brand</span>
@@ -947,7 +947,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
                   <div className={`ugc-inf-statusblock is-${historicalRow.tone === 'bad' ? 'wait' : 'ok'}`}>
                     <strong>Successfully registered and verified</strong>
                     <p>
-                      {verifiedHandle || status?.identity?.displayName || `@${parsed?.handle || 'influencer'}`} is verified. Processing continues automatically in the background after you close this modal.
+                      {verifiedHandle || status?.identity?.displayName || `@${parsed?.handle || 'creator'}`} is verified. Processing continues automatically in the background after you close this modal.
                     </p>
                   </div>
                   <div className="ugc-onboard-finish-rows" aria-label="Onboarding finalization status">
@@ -1027,7 +1027,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
           <div className="ugc-inf-foot-actions">
             {simpleOutcome ? (
               <>
-                {simpleOutcome.creatorId ? <Link className="ugc-btn is-primary" to={`/ugc/admin/creators/${simpleOutcome.creatorId}`}>Open influencer</Link> : null}
+                {simpleOutcome.creatorId ? <Link className="ugc-btn is-primary" to={`/ugc/admin/creators/${simpleOutcome.creatorId}`}>Open creator</Link> : null}
                 <button type="button" className="ugc-btn" onClick={() => onClose(true)}>Return to directory</button>
               </>
             ) : null}
@@ -1042,7 +1042,7 @@ export default function InfluencerOnboarding({ onClose, existingCreators = null,
               <button type="submit" form="ugc-onboard-account" className="ugc-btn is-primary">Review account</button>
             ) : null}
             {step === 1 ? <button type="button" className="ugc-btn" onClick={() => { setError(''); setStep(0); }}>Back</button> : null}
-            {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={platform === 'youtube' ? submitYouTube : submitRegistration} disabled={saving}>{saving ? 'Registering…' : (platform === 'youtube' ? 'Register YouTube channel' : 'Register influencer')}</button> : null}
+            {step === 1 ? <button type="button" className="ugc-btn is-primary" onClick={platform === 'youtube' ? submitYouTube : submitRegistration} disabled={saving}>{saving ? 'Registering…' : (platform === 'youtube' ? 'Register YouTube channel' : 'Register creator')}</button> : null}
             {step === 2 ? (
               <button type="button" className="ugc-btn is-primary" onClick={requestVerification} disabled={saving || finalizing || verified || (youtube && (running || waitingInQueue || (failedVerification && !retryable)))}>
                 {saving ? 'Verifying…' : (finalizing ? 'Finalizing…' : (waitingInQueue ? 'Verification queued' : (youtube && running ? 'Verifying…' : (retryAvailable ? 'Retry verification' : 'Request verification'))))}

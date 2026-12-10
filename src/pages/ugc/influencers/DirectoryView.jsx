@@ -173,7 +173,7 @@ export default function DirectoryView({
         </colgroup>
         <thead>
           <tr>
-            <th scope="col">Influencer / Account</th>
+            <th scope="col">Creator / Account</th>
             <th scope="col">Audience</th>
             <th scope="col">Content coverage</th>
             <th scope="col">Monitoring</th>
@@ -193,7 +193,7 @@ export default function DirectoryView({
 
             return (
               <tr key={creator.id} className={creator.status === 'archived' ? 'is-archived' : undefined}>
-                <td data-label="Influencer">
+                <td data-label="Creator">
                   <div className="ugc-id-cell">
                     <Portrait
                       src={creator.profileImageRef}

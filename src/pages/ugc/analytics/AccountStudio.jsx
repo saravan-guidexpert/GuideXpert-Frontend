@@ -189,7 +189,7 @@ export default function AccountStudio({
         </div>
       ) : null}
       <Profile report={report} filters={filters} />
-      <PerformancePanel data={performance} error={performanceError} loading={performanceLoading} title="Influencer performance" />
+      <PerformancePanel data={performance} error={performanceError} loading={performanceLoading} title="Creator performance" />
       <Filters filters={filters} onChange={onChange} onReset={onReset} />
       <div className="ugc-acct-grid">
         <Engagement report={report} />

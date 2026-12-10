@@ -9,7 +9,7 @@ export default function ComparisonHeader({ onOpenReports }) {
           Creator intelligence · UGC analytics
         </span>
         <h1>
-          Compare influencers
+          Compare creators
           <span className="ugc-cmp-period">.</span>
         </h1>
         <p>

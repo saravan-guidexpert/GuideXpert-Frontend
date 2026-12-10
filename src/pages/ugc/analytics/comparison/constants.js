@@ -18,7 +18,7 @@ export const OBJECTIVES = [
   ['product_promotion', 'Product promotion'],
   ['educational_campaigns', 'Educational campaigns'],
   ['engineering_admissions', 'Engineering admissions campaigns'],
-  ['collaboration_suitability', 'Influencer collaboration suitability'],
+  ['collaboration_suitability', 'Creator collaboration suitability'],
   ['custom', 'Custom campaign requirements'],
 ];
 

@@ -221,7 +221,7 @@ describe('UGC workspace shell', () => {
     listUgcAnalyticsCreators.mockResolvedValue({ success: true, data: { creators: [] } })
     getUgcComparison.mockResolvedValue({ success: true, data: { subjects: [], pairs: [], insights: [], warnings: [], rankings: { overall: { status: 'unsupported', reason: 'No overall influencer ranking is calculated.' } }, genres: { availability: 'unavailable' }, aiInsights: { available: false, reason: 'unavailable' }, sharedContent: { contentIds: [] } } })
     renderWorkspace('/ugc/admin/comparisons')
-    expect(await screen.findByRole('heading', { name: /^Compare influencers\.?$/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Compare creators\.?$/ })).toBeInTheDocument()
     cleanup()
     getUgcOperationsOverview.mockResolvedValue({ success: true, data: { totals: { trackedAccounts: 0, awaitingVerification: 0, analyticsAvailable: 0, synchronizationRows: 0 }, accounts: [], historyNote: 'No operational synchronization history is stored.' } })
     getUgcOperationsHistory.mockResolvedValue({ success: true, data: { history: [] } })

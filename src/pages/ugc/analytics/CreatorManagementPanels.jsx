@@ -89,7 +89,7 @@ export function ConnectedAccountsSection({
         <div className="ugc-ci-performance-head">
           <div>
             <h2>Connected platform accounts</h2>
-            <p>Manage Instagram and YouTube identities linked to {creator?.displayName || 'this influencer'}. Account archival is independent of creator archival.</p>
+            <p>Manage Instagram and YouTube identities linked to {creator?.displayName || 'this creator'}. Account archival is independent of creator archival.</p>
           </div>
           {creator?.status === 'active' ? (
             <button type="button" className="ugc-studio-btn is-primary" onClick={onLinkAccount}>
